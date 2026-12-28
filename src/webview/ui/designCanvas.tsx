@@ -9,7 +9,8 @@ import { useEditorStore } from '../store';
 import { Outline } from './outline';
 import { BindPanel } from './bindPanel';
 import { DatasetEditor, ObjectList } from './datasets';
-import { datasetsOf, newDataset } from './datasetTools';
+import { datasetsOf, memberIdProblem, newDataset } from './datasetTools';
+import { renameComponent } from './renameComponent';
 import { TextField } from './fields';
 import type { CodeEditorHandle } from '../editor/codeEditor';
 import { allocator, baseLayout, copyItems, defaults, deletionBlock, indices, newComponent, pasteItems, type Component } from './componentTools';
@@ -452,6 +453,21 @@ export function DesignCanvas({ text, theme, source, onScript, onInclude }: {
 		apply(planAttributes(xml, indices(item.element), item.element.tagName, values));
 	}
 
+	function renameActive(to: string) {
+		if (!form || !active) {
+			return;
+		}
+		try {
+			const { edits, notice } = renameComponent(xml, form.element, active, to);
+			if (apply(edits)) {
+				setSelected([active.key.slice(0, active.key.lastIndexOf('/') + 1) + to]);
+				setNotice(notice);
+			}
+		} catch (error) {
+			setError(error instanceof Error ? error.message : 'ID를 바꿀 수 없습니다.');
+		}
+	}
+
 	function objectFor(element: Element) {
 		return meta?.objects[meta.byShortName[element.tagName] ?? 'nexacro.' + element.tagName];
 	}
@@ -644,7 +660,7 @@ export function DesignCanvas({ text, theme, source, onScript, onInclude }: {
 										<button key={tab} className="fnx-tab" aria-pressed={panel === tab} onClick={() => setPanel(tab)}>{tab}</button>
 									))}
 								</div>
-								{panel === 'Property' && <Properties key={active.key} item={active} commit={commit} />}
+								{panel === 'Property' && <Properties key={active.key} item={active} commit={commit} rename={renameActive} />}
 								{panel === 'Bind' && (
 									<BindPanel key={active.key} xml={xml} form={form.element} item={active}
 										datasets={datasetsOf(form.element, globals)} apply={apply} />
@@ -711,8 +727,9 @@ function Events({ element, object, open }: { element: Element; object?: MetaObje
 	);
 }
 
-function Properties({ item, commit }: {
+function Properties({ item, commit, rename }: {
 	item: Component;
+	rename: (id: string) => void;
 	commit: (item: Component, changes: Record<string, string>) => void;
 }) {
 	const type = item.element.tagName;
@@ -726,6 +743,11 @@ function Properties({ item, commit }: {
 	return (
 		<aside className="fnx-properties">
 			<div className="fnx-property-type">{type} · {item.element.id}</div>
+			<label>
+				<span>id</span>
+				<TextField value={item.element.id} commit={rename}
+					validate={id => memberIdProblem(item.element.parentElement!.parentElement!.parentElement!, id)} />
+			</label>
 			{fields.map(name => {
 				const value = item.element.getAttribute(name) ?? '';
 				const coordinate = coordinates.some(key => key === name);

@@ -1,6 +1,7 @@
 import { insertChildren, planAttributes, planText, removeElement } from '../../core/designEdit';
 import type { DatasetSummary } from '../../core/protocol';
-import type { TextEditPlan } from '../../core/xfdl';
+import { renameInScript } from '../../core/idRename';
+import { extractScriptBlock, type TextEditPlan } from '../../core/xfdl';
 import { indices } from './componentTools';
 
 const identifier = /^[\p{L}_][\p{L}\p{N}_]*$/u;
@@ -17,8 +18,8 @@ export function datasetsOf(form: Element, globals: readonly DatasetSummary[] = [
 }
 
 // Components, Objects and BindItems are all members of the same Form.
-function memberIds(form: Element) {
-	return new Set([...form.querySelectorAll(':scope > Layouts > Layout > *, :scope > Objects > *, :scope > Bind > *')]
+function memberIds(owner: Element) {
+	return new Set([...owner.querySelectorAll(':scope > Layouts > Layout > *, :scope > Objects > *, :scope > Bind > *')]
 		.map(node => node.id));
 }
 
@@ -29,8 +30,8 @@ export function idProblem(id: string, taken: Iterable<string>) {
 	return new Set(taken).has(id) ? '이미 사용 중인 ID입니다.' : undefined;
 }
 
-export function datasetIdProblem(form: Element, id: string) {
-	return idProblem(id, memberIds(form));
+export function memberIdProblem(owner: Element, id: string) {
+	return idProblem(id, memberIds(owner));
 }
 
 function nextId(prefix: string, used: Set<string>, pad = 1) {
@@ -126,7 +127,7 @@ export function references(form: Element, dataset: string, column?: string) {
 	return found;
 }
 
-export function rename(xml: string, form: Element, dataset: Element, column: Element | undefined, id: string) {
+export function renameData(xml: string, form: Element, dataset: Element, column: Element | undefined, id: string) {
 	const target = column ?? dataset;
 	const edits = planAttributes(xml, indices(target), target.tagName, { id });
 	for (const { element, name, prefix } of references(form, dataset.id, column?.id)) {
@@ -135,14 +136,36 @@ export function rename(xml: string, form: Element, dataset: Element, column: Ele
 	for (const cell of column ? storedCells(dataset, column.id) : []) {
 		edits.push(...planAttributes(xml, indices(cell), 'Col', { id }));
 	}
-	return edits;
+	if (column) {
+		return { edits, notice: codeNotice(form, column.id) };
+	}
+	const script = renameScript(xml, form, dataset.id, id);
+	return { edits: [...edits, ...script.edits], notice: script.notice };
 }
 
-// Script and expressions are never rewritten, so tell the user when an old ID remains.
-export function codeNotice(form: Element, id: string) {
+export function renameScript(xml: string, form: Element, path: string, to: string, handlers?: ReadonlyMap<string, string>) {
+	const from = path.slice(path.lastIndexOf('.') + 1);
+	const block = extractScriptBlock(xml);
+	if (!block?.text) {
+		return { edits: [], handlers: new Map<string, string>(), notice: codeNotice(form, from) };
+	}
+	const result = renameInScript(block.text, path, to, handlers);
+	if (result.problem === 'conflict') {
+		throw new Error('Script에서 this.' + to + '에 값을 넣고 있어 이 ID로 바꿀 수 없습니다.');
+	}
+	if (block.readonlyReason || result.problem) {
+		return { edits: [], handlers: new Map<string, string>(),
+			notice: 'Script에 문법 오류가 있거나 자동으로 수정할 수 없는 형식이라 XML만 변경했습니다. Script의 ' + from + ' 참조를 확인해 주세요.' };
+	}
+	const edits = result.edits.map(edit => ({ ...edit, start: block.contentStart + edit.start, end: block.contentStart + edit.end }));
+	return { edits, handlers: result.handlers, notice: codeNotice(form, from, result.text) };
+}
+
+// Strings, aliases and expressions are not rewritten, so tell the user when an old ID remains.
+export function codeNotice(form: Element, id: string, script = form.querySelector(':scope > Script')?.textContent ?? '') {
 	const expressions = [...form.querySelectorAll('*')].flatMap(node => [...node.attributes])
 		.filter(attr => attr.name === 'expr' || attr.value.startsWith('expr:')).map(attr => attr.value);
-	const code = [form.querySelector(':scope > Script')?.textContent ?? '', ...expressions].join('\n');
+	const code = [script, ...expressions].join('\n');
 	const word = new RegExp('(?<![\\p{L}\\p{N}_$])' + id.replace(/[^\p{L}\p{N}_]/gu, '\\$&') + '(?![\\p{L}\\p{N}_$])', 'u');
 	return word.test(code) ? 'Script 또는 수식에 ' + id + '이(가) 남아 있습니다. 해당 코드를 직접 확인해 주세요.' : '';
 }

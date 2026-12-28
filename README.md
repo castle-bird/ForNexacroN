@@ -24,9 +24,11 @@ XFDL Source·Script 편집, XJS 진단과 정의 이동, 로컬 Nexacro N 24 SDK
 
 컴포넌트를 더블클릭하면 SDK에서 지정한 기본 이벤트 함수로 이동합니다. 함수가 없으면 Script에 생성하고 연결합니다. **Event** 탭에서는 이벤트명이나 함수명을 검색한 뒤 원하는 행을 클릭합니다. 기본 이벤트가 없는 컴포넌트는 더블클릭하면 Event 탭이 열립니다.
 
+Property의 **id**를 바꾸면 상대좌표, BindItem, 보조 레이아웃 등 같은 폼의 XML 참조와 Script의 `this.Button00`, `this.Div00.form.Edit00` 형태의 참조가 함께 바뀝니다. `Button00_onclick`처럼 컴포넌트 이름으로 만든 이벤트 함수의 이름도 바뀝니다. 변수에 담아 둔 참조, 문자열, 다른 파일의 참조는 직접 확인해 주세요. Ctrl+Z 한 번으로 모두 되돌립니다.
+
 **Outline**에서 기본 레이아웃의 컴포넌트를 ID 또는 유형으로 검색합니다. 항목을 선택하면 캔버스에서 해당 위치로 이동합니다. 내부 Div는 펼치거나 접을 수 있습니다. 숨김 요소와 읽기 전용 요소는 목록에 표시되며, 상단 Outline 버튼으로 목록을 닫을 수 있습니다.
 
-**Objects** 탭(오른쪽 아래)에서 폼의 Dataset을 추가합니다. Dataset을 클릭하면 컬럼 목록이 펼쳐지고, 더블클릭하면 ID·컬럼·행을 편집하는 창이 열립니다. Dataset이나 컬럼의 ID를 바꾸면 BindItem과 Grid 셀 등 같은 폼의 XML 참조도 함께 바뀝니다. Script와 수식은 바꾸지 않으며, 이전 ID가 남아 있으면 알려 드립니다. 바인딩에서 사용 중인 Dataset과 컬럼은 삭제하지 않습니다. 전역 Dataset은 목록에서 확인만 할 수 있습니다.
+**Objects** 탭(오른쪽 아래)에서 폼의 Dataset을 추가합니다. Dataset을 클릭하면 컬럼 목록이 펼쳐지고, 더블클릭하면 ID·컬럼·행을 편집하는 창이 열립니다. Dataset이나 컬럼의 ID를 바꾸면 BindItem과 Grid 셀 등 같은 폼의 XML 참조도 함께 바뀝니다. Dataset ID는 Script의 `this.Dataset00` 참조도 함께 바뀝니다. 문자열과 수식은 바꾸지 않으며, 이전 ID가 남아 있으면 알려 드립니다. 바인딩에서 사용 중인 Dataset과 컬럼은 삭제하지 않습니다. 전역 Dataset은 목록에서 확인만 할 수 있습니다.
 
 **Bind** 탭에서 선택한 컴포넌트의 속성을 Dataset 컬럼에 연결합니다. **+ 바인딩 추가**를 누르고 컴포넌트 속성, Dataset, 컬럼을 고른 뒤 **연결**을 누릅니다. Grid는 `binddataset`, Combo와 Radio는 목록용 `innerdataset`·`codecolumn`·`datacolumn`도 지정할 수 있습니다. Grid를 연결해도 셀과 컬럼은 자동으로 만들지 않습니다.
 

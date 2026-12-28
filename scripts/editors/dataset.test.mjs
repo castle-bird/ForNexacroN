@@ -7,7 +7,7 @@ const form = '<FDL><Form id="Main" width="700" height="300"><Layouts><Layout>\n'
 	'<Columns><Column size="80"/></Columns><Rows><Row size="24"/></Rows><Band id="body"><Cell text="bind:NAME" combodataset="dsUser" combocodecol="NAME"/></Band></Format></Formats></Grid>\n' +
 	'<Static id="Note" left="0" top="150" width="100" height="24" text="A&#10;B"/>\n' +
 	'</Layout></Layouts>\n' +
-	'<Script type="xscript5.1"><![CDATA[this.fn = function() { this.dsUser.getColumn(0, "NAME"); /* <Col id="NAME"> */ };]]></Script>\n' +
+	'<Script type="xscript5.1"><![CDATA[this.fn = function() { this.dsUser.getColumn(0, "NAME"); this.gfn("dsUser=dsUser"); /* <Col id="NAME"> */ };]]></Script>\n' +
 	'<Objects>\n  <Dataset id="dsUser">\n    <ColumnInfo>\n      <Column id="NAME" type="STRING" size="256"/>\n      <Column id="AGE" type="INT" size="10"/>\n    </ColumnInfo>\n' +
 	'    <Rows>\n      <Row>\n        <Col id="NAME">Kim</Col>\n        <Col id="AGE">3</Col>\n      </Row>\n      <Row/>\n    </Rows>\n  </Dataset>\n</Objects>\n' +
 	'<Bind><BindItem id="item0" compid="Box.form.Name" propid="value" datasetid="dsUser" columnid="NAME"/></Bind>\n</Form></FDL>';
@@ -41,7 +41,7 @@ export default async function (page) {
 	});
 	assert.equal(await text(), form);
 
-	// Renames follow XML references but never rewrite Script.
+	// Renames follow XML references and `this` members, but not strings or comments.
 	await click('Objects');
 	await page.click('[data-dataset="dsUser"]');
 	assert.equal(await page.$eval('.fnx-dataset-node ul', node => node.textContent), 'NAMESTRINGAGEINT');
@@ -55,7 +55,7 @@ export default async function (page) {
 		.replace('bind:NAME', 'bind:FULL_NAME').replace('<Dataset id="dsUser"', '<Dataset id="dsMember"').replace('binddataset="dsUser"', 'binddataset="dsMember"')
 		.replace('combodataset="dsUser" combocodecol="NAME"', 'combodataset="dsMember" combocodecol="FULL_NAME"')
 		.replace('datasetid="dsUser" columnid="FULL_NAME"', 'datasetid="dsMember" columnid="FULL_NAME"');
-	assert.equal(await text(), swap(form));
+	assert.equal(await text(), swap(form).replace('this.dsUser.', 'this.dsMember.'));
 	assert.match(await page.$eval('.fnx-dataset .fnx-banner', node => node.textContent), /dsUser/);
 
 	// Referenced columns stay, unused columns take their stored cells with them.

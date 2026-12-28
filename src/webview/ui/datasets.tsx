@@ -4,7 +4,7 @@ import type { DatasetSummary } from '../../core/protocol';
 import type { TextEditPlan } from '../../core/xfdl';
 import { indices } from './componentTools';
 import {
-	cellOf, codeNotice, columnsOf, datasetIdProblem, idProblem, newColumn, newRow, references, remove, rename, setCell, storedCells,
+	cellOf, codeNotice, columnsOf, idProblem, memberIdProblem, newColumn, newRow, references, remove, renameData, setCell, storedCells,
 } from './datasetTools';
 import { Choice, TextField } from './fields';
 
@@ -81,9 +81,13 @@ export function DatasetEditor({ xml, form, dataset, message, apply, fail, notify
 	const rows = [...dataset.querySelectorAll(':scope > Rows > Row')];
 
 	function changeId(column: Element | undefined, id: string) {
-		const before = (column ?? dataset).id;
-		if (apply(rename(xml, form, dataset, column, id))) {
-			notify(codeNotice(form, before));
+		try {
+			const { edits, notice } = renameData(xml, form, dataset, column, id);
+			if (apply(edits)) {
+				notify(notice);
+			}
+		} catch (error) {
+			fail(error instanceof Error ? error.message : 'ID를 바꿀 수 없습니다.');
 		}
 	}
 
@@ -111,7 +115,7 @@ export function DatasetEditor({ xml, form, dataset, message, apply, fail, notify
 		<dialog ref={dialog} className="fnx-dataset" aria-label="Dataset 편집" onClose={close}>
 			<header>
 				<strong>Dataset</strong>
-				<TextField label="Dataset ID" value={dataset.id} validate={id => datasetIdProblem(form, id)}
+				<TextField label="Dataset ID" value={dataset.id} validate={id => memberIdProblem(form, id)}
 					commit={id => changeId(undefined, id)} />
 				<button type="button" className="fnx-tool-btn" onClick={() => drop()}>Dataset 삭제</button>
 				<button type="button" className="fnx-tool-btn" onClick={close}>닫기</button>
