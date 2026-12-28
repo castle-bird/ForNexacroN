@@ -10,7 +10,7 @@ XFDL Source·Script 편집, XJS 진단과 정의 이동, 로컬 Nexacro N 24 SDK
 
 **Design** 탭에서 기본 레이아웃의 컴포넌트를 드래그해 이동하거나 선택 테두리의 핸들로 크기를 조절할 수 있습니다. 오른쪽 Property에서 위치와 표시 속성을 수정하면 Source에 반영됩니다. Enter로 입력을 적용하고 Esc로 취소합니다. Design과 Source는 실행 취소 기록을 공유합니다. QuickView 빌드에 성공하면 생성된 Desktop 테마 CSS를 적용합니다.
 
-**Palette**를 열어 Button, Static, Edit, MaskEdit, TextArea, CheckBox, Radio, Combo, Div, Grid 중 하나를 고른 뒤 Form이나 내부 Div에서 원하는 위치를 클릭합니다. Esc로 배치를 취소합니다.
+**Palette**에서 Button, Static, Edit, MaskEdit, TextArea, CheckBox, Radio, Combo, Div, Grid 중 하나를 고릅니다. Form이나 내부 Div에서 십자 커서 옆에 선택한 이름이 표시되면 원하는 위치를 클릭해 추가합니다. Esc로 배치를 취소합니다.
 
 | Design 단축키 | 동작 |
 | --- | --- |

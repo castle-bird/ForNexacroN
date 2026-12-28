@@ -13,8 +13,23 @@ export default async function (page) {
 		return { x, y };
 	});
 	await page.click('.fnx-palette button');
+	await page.mouse.move(host.x + 30, host.y + 40);
+	const hint = await page.waitForSelector('.fnx-placement-hint', { visible: true });
+	assert.match(await hint.evaluate(el => el.textContent), /Button 추가/);
+	const position = await hint.boundingBox();
+	assert.equal(position.x, host.x + 46);
+	assert.equal(position.y, host.y + 56);
+	await page.mouse.move(host.x + 90, host.y + 40);
+	assert.equal((await hint.boundingBox()).x, position.x + 60);
+	await page.mouse.move(host.x - 10, host.y);
+	await page.waitForSelector('.fnx-placement-hint', { hidden: true });
+	await page.mouse.move(host.x + 30, host.y + 40);
+	await page.keyboard.press('Escape');
+	assert.equal(await page.$('.fnx-placement-hint'), null);
+	await page.click('.fnx-palette button');
 	await page.mouse.click(host.x + 30, host.y + 40);
 	await page.waitForSelector('pierce/[data-component="Button00"]');
+	assert.equal(await page.$('.fnx-placement-hint'), null);
 	const text = () => page.evaluate(() => window.getMockState().docText);
 	assert.match(await text(), /left="30" top="40"/);
 	await page.evaluate(() => window.loadForm(window.getMockState().docText.replace('</Layout>',

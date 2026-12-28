@@ -193,6 +193,27 @@ body,
 	min-height: 0;
 }
 
+.fnx-placement-hint {
+	position: fixed;
+	inset: 0 auto auto 0;
+	z-index: 10;
+	pointer-events: none;
+	white-space: nowrap;
+	padding: 4px 9px;
+	background: var(--vscode-button-background, #0078d4);
+	color: var(--vscode-button-foreground, white);
+	border: 1px solid var(--vscode-contrastBorder, #ffffff55);
+	border-radius: var(--ctl-radius);
+	box-shadow: 0 2px 6px #0003;
+	font-size: 12px;
+}
+
+.fnx-placement-hint b {
+	font-size: 16px;
+	line-height: 1;
+	vertical-align: -1px;
+}
+
 .fnx-palette {
 	flex: 0 0 126px;
 	overflow: auto;

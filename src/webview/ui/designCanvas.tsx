@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useEffectEvent, useLayoutEffect, useMemo, useState, type PointerEvent, type RefObject } from 'react';
+import { useCallback, useEffect, useEffectEvent, useLayoutEffect, useMemo, useRef, useState, type PointerEvent, type RefObject } from 'react';
 import { createPortal } from 'react-dom';
 import { layoutRects, type Rect } from '../../core/layout';
 import { coordinates, elementRange, insertComponents, planAttributes, positionChanges, removeComponent, validPosition } from '../../core/designEdit';
@@ -90,6 +90,7 @@ const canvasStyles = [
 	'.Grid tr:first-child { background:#edf1f6 }',
 	'#nexacontainer [data-movable=true] { cursor:move; user-select:none; touch-action:none }',
 	'#nexacontainer [data-handle] { position:absolute; width:8px; height:8px; background:#0078d4; border:1px solid white; z-index:2; box-sizing:border-box }',
+	'#nexacontainer[data-placing], #nexacontainer[data-placing] * { cursor:crosshair !important }',
 ].join('\n');
 
 function GridBody({ element }: { element: Element }) {
@@ -241,6 +242,7 @@ export function DesignCanvas({ text, theme, source }: {
 	const [selected, setSelected] = useState<string[]>([]);
 	const [palette, setPalette] = useState(false);
 	const [tool, setTool] = useState<string>();
+	const placementHint = useRef<HTMLSpanElement>(null);
 	const xml = text.replace(/\r\n/g, '\n');
 	const selection = form ? selected.map(key => findItem(form.items, key)).filter((item): item is Component => !!item) : [];
 	const active = selection[0];
@@ -287,6 +289,18 @@ export function DesignCanvas({ text, theme, source }: {
 			setTool(undefined);
 			return true;
 		}
+	}
+
+	function followPointer(event: PointerEvent<HTMLDivElement>) {
+		const hint = placementHint.current;
+		if (!hint) {
+			return;
+		}
+		hint.hidden = false;
+		const { clientX, clientY } = event;
+		const x = clientX + 16 + hint.offsetWidth > window.innerWidth ? clientX - hint.offsetWidth - 16 : clientX + 16;
+		const y = clientY + 16 + hint.offsetHeight > window.innerHeight ? clientY - hint.offsetHeight - 16 : clientY + 16;
+		hint.style.transform = `translate(${Math.max(0, x)}px, ${Math.max(0, y)}px)`;
 	}
 
 	function place(event: PointerEvent<HTMLDivElement>) {
@@ -475,7 +489,7 @@ export function DesignCanvas({ text, theme, source }: {
 					setTool(undefined);
 				}}>Palette</button>
 				<strong>{selection.length > 1 ? selection.length + '개 선택' : active?.element.id ?? form.id}</strong>
-				{tool && <span>{tool} 배치 · Esc 취소</span>}
+				{tool && <span role="status">{tool} · 원하는 위치를 클릭해 추가 · Esc 취소</span>}
 				{rect && <span>X {formatPixel(rect.x)}　Y {formatPixel(rect.y)}</span>}
 				<span>{formatPixel(rect?.width ?? form.width)} × {formatPixel(rect?.height ?? form.height)}</span>
 				<span className="fnx-design-mode">{theme ? 'Desktop 테마' : '기본 스타일'}</span>
@@ -486,6 +500,11 @@ export function DesignCanvas({ text, theme, source }: {
 			{form.warnings.size > 0 && <div className="fnx-banner fnx-banner-warn">{[...form.warnings].join(' ')}</div>}
 			{error && <div className="fnx-banner fnx-banner-err">{error}</div>}
 			<div className="fnx-design-body">
+				{tool && (
+					<span ref={placementHint} className="fnx-placement-hint" hidden aria-hidden="true">
+						<b>+</b> {tool} 추가
+					</span>
+				)}
 				{palette && (
 					<aside className="fnx-palette">
 						{[...defaults.keys()].map(type => (
@@ -509,8 +528,15 @@ export function DesignCanvas({ text, theme, source }: {
 					</div>
 					{root && createPortal(
 						<div id="nexacontainer" className="Form" style={{ width: form.width, height: form.height }}
+							data-placing={tool}
 							onPointerDownCapture={place}
-							onPointerMove={event => update(event, false)}
+							onPointerEnter={followPointer}
+							onPointerLeave={() => {
+								if (placementHint.current) {
+									placementHint.current.hidden = true;
+								}
+							}}
+							onPointerMove={tool ? followPointer : event => update(event, false)}
 							onPointerUp={event => update(event, true)}
 							onPointerCancel={() => setDrag(undefined)}
 							onLostPointerCapture={() => setDrag(undefined)}
