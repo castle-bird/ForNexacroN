@@ -3,6 +3,9 @@ import { createPortal } from 'react-dom';
 import { layoutRects, type Rect } from '../../core/layout';
 import { coordinates, elementRange, insertComponents, planAttributes, positionChanges, removeComponent, validPosition } from '../../core/designEdit';
 import type { TextEditPlan } from '../../core/xfdl';
+import { planEventHandler } from '../../core/eventHandler';
+import type { MetaObject } from '../../core/metainfoTypes';
+import { useEditorStore } from '../store';
 import type { CodeEditorHandle } from '../editor/codeEditor';
 import { allocator, baseLayout, copyItems, defaults, deletionBlock, indices, newComponent, pasteItems, type Component } from './componentTools';
 
@@ -232,11 +235,16 @@ function CanvasItems({ items, selected, select, drag, begin }: {
 	});
 }
 
-export function DesignCanvas({ text, theme, source }: {
+export function DesignCanvas({ text, theme, source, onScript, onInclude }: {
 	text: string;
 	theme?: string;
 	source: RefObject<CodeEditorHandle | null>;
+	onScript: (jump: { script: string; cursor: number }) => void;
+	onInclude: (specifier: string, line?: number) => void;
 }) {
+	const meta = useEditorStore(state => state.meta);
+	const includes = useEditorStore(state => state.includes);
+	const [panel, setPanel] = useState<'Property' | 'Event'>('Property');
 	const xml = useMemo(() => text.replace(/\r\n/g, '\n'), [text]);
 	const form = useMemo(() => parseForm(xml), [xml]);
 	const [root, setRoot] = useState<ShadowRoot>();
@@ -428,6 +436,51 @@ export function DesignCanvas({ text, theme, source }: {
 		apply(planAttributes(xml, indices(item.element), item.element.tagName, values));
 	}
 
+	function objectFor(element: Element) {
+		return meta?.objects[meta.byShortName[element.tagName] ?? 'nexacro.' + element.tagName];
+	}
+
+	function openEvent(element: Element, name: string, key: string) {
+		const bound = element.getAttribute(name)?.trim();
+		const handler = bound || key.replaceAll('/', '_') + '_' + name;
+		const event = objectFor(element)?.events.find(entry => entry.name === name);
+		try {
+			const result = planEventHandler(xml, {
+				indices: indices(element), tag: element.tagName, name, handler, bound: Boolean(bound),
+				eventType: event?.eventInfoType || (name === 'onclick' ? 'nexacro.ClickEventInfo' : undefined),
+			});
+			if (bound && result.edits.length) {
+				for (const file of includes) {
+					const symbol = file.symbols.find(entry => entry.name === handler);
+					if (symbol) {
+						onInclude(file.specifier, symbol.line);
+						return;
+					}
+				}
+			}
+			if (!result.edits.length || apply(result.edits)) {
+				onScript({ script: result.script, cursor: result.cursor });
+			}
+		} catch (error) {
+			setError(error instanceof Error ? error.message : '이벤트 함수를 열 수 없습니다.');
+		}
+	}
+
+	function defaultEvent(target: HTMLElement) {
+		const node = target.closest<HTMLElement>('[data-path]');
+		const item = node && form && findItem(form.items, node.dataset.path);
+		if (!item || !defaults.has(item.element.tagName) || target.closest('[data-handle]')) {
+			return;
+		}
+		const obj = objectFor(item.element);
+		const name = obj?.dblclickEvent || (item.element.tagName === 'Button' ? 'onclick' : undefined);
+		if (name) {
+			openEvent(item.element, name, item.key.slice(item.key.indexOf('/') + 1));
+		} else {
+			setPanel('Event');
+		}
+	}
+
 	function begin(event: PointerEvent<HTMLDivElement>, item: Component) {
 		event.stopPropagation();
 		if (!event.isPrimary || event.button !== 0) {
@@ -529,6 +582,7 @@ export function DesignCanvas({ text, theme, source }: {
 					{root && createPortal(
 						<div id="nexacontainer" className="Form" style={{ width: form.width, height: form.height }}
 							data-placing={tool}
+							onDoubleClick={event => defaultEvent(event.target as HTMLElement)}
 							onPointerDownCapture={place}
 							onPointerEnter={followPointer}
 							onPointerLeave={() => {
@@ -545,7 +599,19 @@ export function DesignCanvas({ text, theme, source }: {
 						</div>, root,
 					)}
 				</div>
-				{selection.length === 1 && active && defaults.has(active.element.tagName) && <Properties key={active.key} item={active} commit={commit} />}
+				{selection.length === 1 && active && defaults.has(active.element.tagName) && (
+					<aside className="fnx-inspector">
+						<div className="fnx-inspector-tabs">
+							{(['Property', 'Event'] as const).map(tab => (
+								<button key={tab} className="fnx-tab" aria-pressed={panel === tab} onClick={() => setPanel(tab)}>{tab}</button>
+							))}
+						</div>
+						{panel === 'Property' ? <Properties key={active.key} item={active} commit={commit} /> : (
+							<Events key={active.key} element={active.element} object={objectFor(active.element)}
+								open={name => openEvent(active.element, name, active.key.slice(active.key.indexOf('/') + 1))} />
+						)}
+					</aside>
+				)}
 			</div>
 		</div>
 	);
@@ -553,6 +619,35 @@ export function DesignCanvas({ text, theme, source }: {
 
 function formatPixel(value: number): number {
 	return Number(value.toFixed(2));
+}
+
+function Events({ element, object, open }: { element: Element; object?: MetaObject; open: (name: string) => void }) {
+	const [filter, setFilter] = useState('');
+	const events = new Map(object?.events.map(event => [event.name, event.description]));
+	const names = new Set([...events.keys(), ...element.getAttributeNames().filter(name => /^(?:on|can)\w+$/.test(name))]);
+	if (object?.dblclickEvent) {
+		names.add(object.dblclickEvent);
+	}
+	if (!names.size) {
+		names.add('onclick');
+	}
+	const visible = [...names].filter(name =>
+		(name + ' ' + (element.getAttribute(name) ?? '')).toLowerCase().includes(filter.toLowerCase()))
+		.sort((a, b) => Number(element.hasAttribute(b)) - Number(element.hasAttribute(a)) || a.localeCompare(b));
+	return (
+		<div className="fnx-events">
+			<div className="fnx-property-type">{element.tagName} · {element.id}</div>
+			<input className="fnx-api-search" aria-label="이벤트 검색" placeholder="이벤트 또는 함수 검색"
+				value={filter} onChange={event => setFilter(event.target.value)} />
+			{visible.map(name => (
+				<button key={name} title={events.get(name)} onClick={() => open(name)}>
+					<span>{name}</span>
+					<span>{element.getAttribute(name) || '+ 생성'}</span>
+				</button>
+			))}
+			{!visible.length && <div className="fnx-api-empty">검색 결과가 없습니다.</div>}
+		</div>
+	);
 }
 
 function Properties({ item, commit }: {
@@ -569,7 +664,6 @@ function Properties({ item, commit }: {
 	fields.push('cssclass', 'enable', 'taborder');
 	return (
 		<aside className="fnx-properties">
-			<strong>Property</strong>
 			<div className="fnx-property-type">{type} · {item.element.id}</div>
 			{fields.map(name => {
 				const value = item.element.getAttribute(name) ?? '';

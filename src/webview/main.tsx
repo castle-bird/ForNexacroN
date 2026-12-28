@@ -39,6 +39,18 @@ function App() {
 
 	const scriptEditorRef = useRef<CodeEditorHandle | null>(null);
 	const sourceEditorRef = useRef<CodeEditorHandle | null>(null);
+	const [jump, setJump] = useState<{ script: string; cursor: number }>();
+	useEffect(() => {
+		if (!jump || doc?.scriptText.replace(/\r\n/g, '\n') !== jump.script) {
+			return;
+		}
+		setActiveTab('script');
+		const frame = requestAnimationFrame(() => {
+			scriptEditorRef.current?.reveal(jump.script, jump.cursor);
+			setJump(undefined);
+		});
+		return () => cancelAnimationFrame(frame);
+	}, [doc?.scriptText, jump, setActiveTab]);
 	const [sourceDraft, setSourceDraft] = useState<{ text: string; version?: number }>();
 	const designText = sourceDraft && (sourceDraft.version === undefined || sourceDraft.version > (doc?.version ?? 0))
 		? sourceDraft.text : doc?.text;
@@ -53,6 +65,9 @@ function App() {
 			if (msg.type === 'document') {
 				setDocument(msg);
 			} else if (msg.type === 'codeAck') {
+				if (!msg.ok) {
+					setJump(undefined);
+				}
 				setErrorBanner(msg.ok ? undefined : msg.error);
 			} else if (msg.type === 'metainfo') {
 				setMeta(msg.meta, msg.source);
@@ -188,7 +203,10 @@ function App() {
 					<div className="fnx-loading">화면을 불러오고 있습니다...</div>
 				) : (
 					<>
-						{activeTab === 'design' && <DesignCanvas text={designText ?? doc.text} theme={theme} source={sourceEditorRef} />}
+						{activeTab === 'design' && (
+							<DesignCanvas text={designText ?? doc.text} theme={theme} source={sourceEditorRef}
+								onScript={setJump} onInclude={handleOpenInclude} />
+						)}
 						{/* 두 탭을 모두 마운트 상태로 유지해 탭 전환 시 Undo 기록과 대기 중인 편집 큐를 보존한다 */}
 						<div className="fnx-tab-panel" hidden={activeTab !== 'source'}>
 							<div className="fnx-editor-wrap">

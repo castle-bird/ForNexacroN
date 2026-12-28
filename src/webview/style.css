@@ -245,7 +245,7 @@ body,
 	color: var(--vscode-list-activeSelectionForeground, white);
 }
 
-.fnx-properties {
+.fnx-inspector {
 	width: min(260px, 36%);
 	overflow: auto;
 	background: var(--vscode-sideBar-background, #252526);
@@ -253,7 +253,48 @@ body,
 	font-size: 12px;
 }
 
-.fnx-properties strong,
+.fnx-inspector-tabs {
+	display: flex;
+	gap: 4px;
+	padding: 8px;
+}
+
+.fnx-inspector-tabs button[aria-pressed=true] {
+	color: var(--vscode-foreground, white);
+	background: var(--vscode-list-activeSelectionBackground, #074c80);
+}
+
+.fnx-events input {
+	width: calc(100% - 20px);
+	box-sizing: border-box;
+	margin: 0 10px 8px;
+}
+
+.fnx-events button {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 8px;
+	width: 100%;
+	padding: 7px 10px;
+	border: 0;
+	border-top: 1px solid var(--vscode-panel-border, #383838);
+	background: transparent;
+	color: inherit;
+	font: inherit;
+	cursor: pointer;
+}
+
+.fnx-events button:hover {
+	background: var(--vscode-list-hoverBackground, #333);
+}
+
+.fnx-events button span:last-child {
+	color: var(--vscode-textLink-foreground, #4daafc);
+	overflow-wrap: anywhere;
+	text-align: right;
+}
+
 .fnx-property-type {
 	display: block;
 	padding: 10px 12px;

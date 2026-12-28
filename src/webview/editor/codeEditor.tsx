@@ -25,6 +25,7 @@ import { lintXscript, preprocessXscript } from '../../core/xscript';
 import { createScriptCompletion, createSourceCompletion, resolveScriptHover } from './completions';
 
 export interface CodeEditorHandle {
+	reveal: (text: string, offset: number) => void;
 	editDesign: (expected: string, edits: TextEditPlan[]) => boolean;
 	historyStep: (forward: boolean) => void;
 	insertText: (snippet: string) => void;
@@ -78,6 +79,13 @@ export const CodeEditor = forwardRef<CodeEditorHandle, CodeEditorProps>(function
 	onOpenIncludeRef.current = onOpenInclude;
 
 	useImperativeHandle(ref, () => ({
+		reveal(text, offset) {
+			const view = viewRef.current;
+			if (view && view.state.doc.toString() === text) {
+				view.dispatch({ selection: { anchor: offset }, effects: EditorView.scrollIntoView(offset, { y: 'center' }) });
+				view.focus();
+			}
+		},
 		editDesign(expected, edits) {
 			const view = viewRef.current;
 			if (!view || mode !== 'source' || view.state.readOnly) {

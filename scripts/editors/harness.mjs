@@ -150,9 +150,11 @@ window.acquireVsCodeApi = () => ({
 				docVersion++;
 				if (msg.target === 'script') {
 					docScript = msg.text;
-					docText = '<FDL version="2.1"><Form id="Form_Sample"><Script type="xscript5.1"><![CDATA[' + docScript + ']]><' + '/Script></Form></FDL>';
+					const start = docText.indexOf('<![CDATA[') + 9;
+					docText = docText.slice(0, start) + docScript + docText.slice(docText.indexOf(']]>', start));
 				} else {
 					docText = msg.text;
+					docScript = new DOMParser().parseFromString(docText, 'application/xml').querySelector('Form > Script')?.textContent ?? '';
 				}
 				window.send({ type: 'document', version: docVersion, fileName: 'Form_Sample.xfdl', text: docText, scriptText: docScript, hasScriptBlock: true, isFdl: true, jsVersion: 'es2015' });
 				window.send({ type: 'codeAck', requestId: msg.requestId, target: msg.target, ok: true, version: docVersion });
