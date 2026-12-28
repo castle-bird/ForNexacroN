@@ -367,8 +367,9 @@ function applyInheritanceFallback(objects: Record<string, MetaObject>): void {
 async function readNexacrolibVersion(nexacrolibDir: string): Promise<string> {
 	try {
 		const raw = stripBom(await readFile(path.join(nexacrolibDir, 'nexacrolib.json'), 'utf8'));
-		const parsed = JSON.parse(raw) as { version?: string };
-		return parsed.version?.trim() || 'unknown';
+		const parsed = JSON.parse(raw) as { version?: string; 'Nexacro N'?: { version?: string } };
+		const ver = parsed.version ?? parsed['Nexacro N']?.version;
+		return ver?.trim() || 'unknown';
 	} catch {
 		return 'unknown';
 	}

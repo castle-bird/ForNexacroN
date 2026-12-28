@@ -165,14 +165,13 @@ export function planScriptEdit(sourceText: string, nextScript: string): { edit?:
 			};
 		}
 		// 자체 닫힘 `<Script .../>` 또는 일반 텍스트 Script → CDATA로 안전하게 감싼다
-		const eol = sourceText.includes('\r\n') ? '\r\n' : '\n';
 		if (block.contentStart === block.tagStart && block.contentEnd === block.tagEnd) {
 			const openAttrs = sourceText.slice(block.tagStart, block.tagEnd).replace(/\s*\/>$/, '');
 			return {
 				edit: {
 					start: block.tagStart,
 					end: block.tagEnd,
-					text: `${openAttrs}><![CDATA[${eol}${nextScript}${eol}]]></Script>`,
+					text: `${openAttrs}><![CDATA[${nextScript}]]></Script>`,
 				},
 			};
 		}
@@ -185,7 +184,7 @@ export function planScriptEdit(sourceText: string, nextScript: string): { edit?:
 		};
 	}
 
-	// `<Script>`가 없는 `.xfdl` → `</Form>` 닫는 태그 직전에 삽입
+	// `<Script>`가 없는 `.xfdl` → `</Form>` 닫는 태그 직전에 삽입 (원문 1:1 왕복을 위해 여분 개행을 넣지 않는다)
 	const formClose = sourceText.lastIndexOf('</Form>');
 	if (formClose < 0) {
 		return { error: '<Form> 닫는 태그를 찾지 못해 Script 블록을 추가할 수 없습니다.' };
@@ -196,7 +195,7 @@ export function planScriptEdit(sourceText: string, nextScript: string): { edit?:
 		edit: {
 			start: formClose,
 			end: formClose,
-			text: `${indent}<Script type="xscript5.1"><![CDATA[${eol}${nextScript}${eol}]]></Script>${eol}`,
+			text: `${indent}<Script type="xscript5.1"><![CDATA[${nextScript}]]></Script>${eol}`,
 		},
 	};
 }

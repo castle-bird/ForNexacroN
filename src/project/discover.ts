@@ -128,9 +128,10 @@ async function inspectSingleSdkDir(dir: string): Promise<DiscoveredSdk | undefin
 	let version = path.basename(dir);
 	try {
 		const raw = stripBom(await readFile(manifestPath, 'utf8'));
-		const parsed = JSON.parse(raw) as { version?: string };
-		if (typeof parsed.version === 'string' && parsed.version.trim()) {
-			version = parsed.version.trim();
+		const parsed = JSON.parse(raw) as { version?: string; 'Nexacro N'?: { version?: string } };
+		const ver = parsed.version ?? parsed['Nexacro N']?.version;
+		if (typeof ver === 'string' && ver.trim()) {
+			version = ver.trim();
 		}
 	} catch {
 		// 버전 파싱 실패 시 폴더명 사용

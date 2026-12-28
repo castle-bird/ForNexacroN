@@ -32,14 +32,6 @@ function App() {
 	const setErrorBanner = useEditorStore(s => s.setErrorBanner);
 
 	const scriptEditorRef = useRef<CodeEditorHandle | null>(null);
-	const versionRef = useRef(0);
-	const debounceTimerRef = useRef<number | undefined>(undefined);
-
-	useEffect(() => {
-		if (doc) {
-			versionRef.current = doc.version;
-		}
-	}, [doc]);
 
 	useEffect(() => {
 		const onMessage = (event: MessageEvent<ToWebview>) => {
@@ -48,10 +40,8 @@ function App() {
 				return;
 			}
 			if (msg.type === 'document') {
-				versionRef.current = msg.version;
 				setDocument(msg);
 			} else if (msg.type === 'codeAck') {
-				versionRef.current = msg.version;
 				setErrorBanner(msg.ok ? undefined : msg.error);
 			} else if (msg.type === 'metainfo') {
 				setMeta(msg.meta, msg.source);
@@ -65,24 +55,11 @@ function App() {
 		vscodeApi.postMessage({ type: 'ready' });
 		return () => {
 			window.removeEventListener('message', onMessage);
-			if (debounceTimerRef.current !== undefined) {
-				window.clearTimeout(debounceTimerRef.current);
-			}
 		};
 	}, [setDocument, setErrorBanner, setIncludes, setMeta, setProject]);
 
-	const sendCodeChange = useCallback((target: 'source' | 'script', nextText: string) => {
-		if (debounceTimerRef.current !== undefined) {
-			window.clearTimeout(debounceTimerRef.current);
-		}
-		debounceTimerRef.current = window.setTimeout(() => {
-			vscodeApi.postMessage({
-				type: 'setCode',
-				target,
-				version: versionRef.current,
-				text: nextText,
-			});
-		}, 120);
+	const postMessage = useCallback((msg: ToExtension) => {
+		vscodeApi.postMessage(msg);
 	}, []);
 
 	const handleOpenInclude = useCallback((specifier: string, line?: number) => {
@@ -169,10 +146,11 @@ function App() {
 							key="source"
 							mode="source"
 							value={doc.text}
+							version={doc.version}
 							jsVersion={doc.jsVersion}
 							meta={meta}
 							includes={includes}
-							onChange={next => sendCodeChange('source', next)}
+							post={postMessage}
 							onOpenInclude={handleOpenInclude}
 						/>
 					</div>
@@ -184,10 +162,11 @@ function App() {
 								ref={scriptEditorRef}
 								mode="script"
 								value={doc.scriptText}
+								version={doc.version}
 								jsVersion={doc.jsVersion}
 								meta={meta}
 								includes={includes}
-								onChange={next => sendCodeChange('script', next)}
+								post={postMessage}
 								onOpenInclude={handleOpenInclude}
 							/>
 						</div>

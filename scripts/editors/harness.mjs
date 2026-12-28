@@ -35,8 +35,16 @@ export async function createHarness() {
 <link rel="stylesheet" href="/editor.css">
 </head><body class="vscode-dark"><div id="root"></div>
 <script nonce="test">
+window.leakedUndo = 0;
+window.addEventListener('keydown', e => {
+	if ((e.ctrlKey || e.metaKey) && /^[zy]$/i.test(e.key)) {
+		window.leakedUndo++;
+	}
+});
 window.sent = [];
 window.send = data => window.dispatchEvent(new MessageEvent('message', { data }));
+let docVersion = 1;
+let docScript = 'include "lib::common.xjs";\\nthis.fnRun = function(obj:nexacro.Button) {};';
 window.acquireVsCodeApi = () => ({
 	postMessage(msg) {
 		window.sent.push(msg);
@@ -44,10 +52,10 @@ window.acquireVsCodeApi = () => ({
 			setTimeout(() => {
 				window.send({
 					type: 'document',
-					version: 1,
+					version: docVersion,
 					fileName: 'Form_Sample.xfdl',
-					text: '<FDL version="2.1"><Form id="Form_Sample"><Script type="xscript5.1"><![CDATA[include "lib::common.xjs";\\nthis.fnRun = function(obj:nexacro.Button) {};]]><' + '/Script></Form></FDL>',
-					scriptText: 'include "lib::common.xjs";\\nthis.fnRun = function(obj:nexacro.Button) {};',
+					text: '<FDL version="2.1"><Form id="Form_Sample"><Script type="xscript5.1"><![CDATA[' + docScript + ']]><' + '/Script></Form></FDL>',
+					scriptText: docScript,
 					hasScriptBlock: true,
 					isFdl: true,
 					jsVersion: 'es2015',
@@ -59,6 +67,22 @@ window.acquireVsCodeApi = () => ({
 						sdkVersion: '24.0.0.1100',
 						language: 'KOR',
 						objects: {
+							'nexacro.Form': {
+								id: 'nexacro.Form',
+								shortName: 'Form',
+								inheritance: '',
+								registration: 'system',
+								container: true,
+								defaultWidth: '',
+								defaultHeight: '',
+								dblclickEvent: '',
+								description: '폼',
+								properties: [{ name: 'titletext', group: 'Action', edittype: 'String', defaultvalue: '', description: '제목' }],
+								methods: [{ name: 'transaction', syntax: 'Form.transaction(svcId, url)', returnType: '', description: '서버 통신', args: [] }],
+								events: [],
+								statuses: [],
+								controls: [],
+							},
 							'nexacro.NexacroAPI': {
 								id: 'nexacro.NexacroAPI',
 								shortName: 'NexacroAPI',
@@ -76,7 +100,7 @@ window.acquireVsCodeApi = () => ({
 								controls: [],
 							},
 						},
-						byShortName: { NexacroAPI: 'nexacro.NexacroAPI' },
+						byShortName: { Form: 'nexacro.Form', NexacroAPI: 'nexacro.NexacroAPI' },
 						enums: {},
 						units: {},
 					},
@@ -87,7 +111,29 @@ window.acquireVsCodeApi = () => ({
 				});
 			}, 10);
 		} else if (msg && msg.type === 'setCode') {
-			setTimeout(() => window.send({ type: 'codeAck', target: msg.target, ok: true, version: msg.version + 1 }), 5);
+			const ok = msg.version === docVersion;
+			if (ok) {
+				docVersion++;
+				if (msg.target === 'script') {
+					docScript = msg.text;
+				}
+			}
+			// 실제 VS Code처럼 onDidChangeTextDocument(document)와 codeAck가 함께 돌아오는 상황을 재현한다
+			setTimeout(() => {
+				if (ok) {
+					window.send({
+						type: 'document',
+						version: docVersion,
+						fileName: 'Form_Sample.xfdl',
+						text: '<FDL version="2.1"><Form id="Form_Sample"><Script type="xscript5.1"><![CDATA[' + docScript + ']]><' + '/Script></Form></FDL>',
+						scriptText: docScript,
+						hasScriptBlock: true,
+						isFdl: true,
+						jsVersion: 'es2015',
+					});
+				}
+				window.send({ type: 'codeAck', target: msg.target, ok, version: docVersion });
+			}, 5);
 		}
 	},
 });
