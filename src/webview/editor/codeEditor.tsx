@@ -1,6 +1,7 @@
 import { forwardRef, useEffect, useImperativeHandle, useRef } from 'react';
 import { acceptCompletion, autocompletion, startCompletion } from '@codemirror/autocomplete';
-import { defaultKeymap, history, historyKeymap, indentWithTab, redo } from '@codemirror/commands';
+import { defaultKeymap, history, historyKeymap, indentWithTab, isolateHistory, redo, undo } from '@codemirror/commands';
+import { planAttributes } from '../../core/designEdit';
 import { javascript } from '@codemirror/lang-javascript';
 import { xml } from '@codemirror/lang-xml';
 import { bracketMatching, foldGutter, indentOnInput } from '@codemirror/language';
@@ -24,6 +25,8 @@ import { lintXscript, preprocessXscript } from '../../core/xscript';
 import { createScriptCompletion, createSourceCompletion, resolveScriptHover } from './completions';
 
 export interface CodeEditorHandle {
+	editAttributes: (expected: string, indices: number[], tag: string, values: Record<string, string>) => boolean;
+	historyStep: (forward: boolean) => void;
 	insertText: (snippet: string) => void;
 }
 
@@ -74,6 +77,31 @@ export const CodeEditor = forwardRef<CodeEditorHandle, CodeEditorProps>(function
 	onOpenIncludeRef.current = onOpenInclude;
 
 	useImperativeHandle(ref, () => ({
+		editAttributes(expected, indices, tag, values) {
+			const view = viewRef.current;
+			if (!view || mode !== 'source' || view.state.readOnly) {
+				return false;
+			}
+			const text = view.state.doc.toString();
+			if (text !== expected.replace(/\r\n/g, '\n')) {
+				return false;
+			}
+			const edits = planAttributes(text, indices, tag, values);
+			if (!edits.length) {
+				return false;
+			}
+			view.dispatch({
+				changes: edits.map(edit => ({ from: edit.start, to: edit.end, insert: edit.text })),
+				annotations: isolateHistory.of('full'),
+			});
+			return true;
+		},
+		historyStep(forward) {
+			const view = viewRef.current;
+			if (view) {
+				(forward ? redo : undo)(view);
+			}
+		},
 		insertText(snippet: string) {
 			const view = viewRef.current;
 			if (!view || view.state.readOnly) {
@@ -86,7 +114,7 @@ export const CodeEditor = forwardRef<CodeEditorHandle, CodeEditorProps>(function
 			});
 			view.focus();
 		},
-	}), []);
+	}), [mode]);
 
 	useEffect(() => {
 		const container = hostRef.current;

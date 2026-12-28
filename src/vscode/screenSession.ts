@@ -41,6 +41,9 @@ export class ScreenSession {
 			deploy.onStatus(({ project, status, message }) => {
 				if (this.project?.xprjPath === project) {
 					this.post({ type: 'buildStatus', status, message });
+					if (status === 'ready') {
+						this.post({ type: 'designTheme', css: deploy.theme(project) });
+					}
 				}
 			}),
 			panel.webview.onDidReceiveMessage((msg: ToExtension) => {
@@ -254,6 +257,7 @@ export class ScreenSession {
 			return;
 		}
 		this.project = project;
+		this.post({ type: 'designTheme', css: project && this.deploy.theme(project.xprjPath) });
 
 		const install = await resolveInstall(this.context, this.document.uri, project?.sdkVersion);
 		if (this.disposed || gen !== this.resourceGen) {

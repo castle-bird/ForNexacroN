@@ -2,7 +2,7 @@ import { create } from 'zustand';
 import type { SdkMetaIndex } from '../core/metainfoTypes';
 import type { DocumentPayload, IncludedScriptInfo, ProjectSummary } from '../core/protocol';
 
-type EditorTab = 'script' | 'source';
+type EditorTab = 'script' | 'source' | 'design';
 
 interface EditorState {
 	doc?: DocumentPayload;

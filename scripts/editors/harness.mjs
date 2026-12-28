@@ -48,6 +48,12 @@ let docVersion = 1;
 let docScript = 'include "lib::common.xjs";\\nthis.fnRun = function(obj:nexacro.Button) {};';
 let docText = '<FDL version="2.1"><Form id="Form_Sample"><Script type="xscript5.1"><![CDATA[' + docScript + ']]><' + '/Script></Form></FDL>';
 window.getMockState = () => ({ docVersion, docScript, docText });
+window.loadForm = text => {
+	docText = text;
+	docScript = '';
+	window.send({ type: 'document', version: ++docVersion, fileName: 'Sample.xfdl', isFdl: true,
+		hasScriptBlock: false, scriptText: '', jsVersion: 'es2015', text });
+};
 window.acquireVsCodeApi = () => ({
 	postMessage(msg) {
 		window.sent.push(msg);

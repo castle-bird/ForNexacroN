@@ -5,6 +5,7 @@ import { CodeEditor, type CodeEditorHandle } from './editor/codeEditor';
 import { useEditorStore } from './store';
 import './style.css';
 import { JsApiPane } from './ui/jsApiPane';
+import { DesignCanvas } from './ui/designCanvas';
 
 interface VsCodeApi {
 	postMessage(message: ToExtension): void;
@@ -18,6 +19,7 @@ const buildLabels: Record<BuildStatus, string> = {
 };
 
 function App() {
+	const [theme, setTheme] = useState<string>();
 	const [locked, setLocked] = useState(false);
 	const doc = useEditorStore(s => s.doc);
 	const meta = useEditorStore(s => s.meta);
@@ -36,6 +38,7 @@ function App() {
 	const setErrorBanner = useEditorStore(s => s.setErrorBanner);
 
 	const scriptEditorRef = useRef<CodeEditorHandle | null>(null);
+	const sourceEditorRef = useRef<CodeEditorHandle | null>(null);
 	const [build, setBuild] = useState<{ status: BuildStatus; message?: string }>({ status: 'idle' });
 
 	useEffect(() => {
@@ -56,6 +59,8 @@ function App() {
 				setIncludes(msg.files);
 			} else if (msg.type === 'buildStatus') {
 				setBuild(msg);
+			} else if (msg.type === 'designTheme') {
+				setTheme(msg.css);
 			} else if (msg.type === 'fileLock') {
 				setLocked(msg.locked);
 			}
@@ -85,6 +90,15 @@ function App() {
 		<div className="fnx-shell">
 			<header className="fnx-tab-bar">
 				<div className="fnx-tabs">
+					{(doc?.isFdl || activeTab === 'design') && (
+						<button
+							type="button"
+							className={activeTab === 'design' ? 'fnx-tab active' : 'fnx-tab'}
+							onClick={() => setActiveTab('design')}
+						>
+							Design
+						</button>
+					)}
 					<button
 						type="button"
 						className={`fnx-tab ${activeTab === 'script' ? 'active' : ''}`}
@@ -171,11 +185,13 @@ function App() {
 					<div className="fnx-loading">화면을 불러오고 있습니다...</div>
 				) : (
 					<>
+						{activeTab === 'design' && <DesignCanvas text={doc.text} theme={theme} source={sourceEditorRef} />}
 						{/* 두 탭을 모두 마운트 상태로 유지해 탭 전환 시 Undo 기록과 대기 중인 편집 큐를 보존한다 */}
 						<div className="fnx-tab-panel" hidden={activeTab !== 'source'}>
 							<div className="fnx-editor-wrap">
 								<CodeEditor
 									mode="source"
+									ref={sourceEditorRef}
 									value={doc.text}
 									version={doc.version}
 									jsVersion={doc.jsVersion}

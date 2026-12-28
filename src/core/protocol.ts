@@ -69,6 +69,7 @@ interface IncludesPayload {
 
 export type ToWebview =
 	| { type: 'fileLock'; locked: boolean }
+	| { type: 'designTheme'; css?: string }
 	| DocumentPayload
 	| CodeAckPayload
 	| MetaInfoPayload

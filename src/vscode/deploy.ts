@@ -18,6 +18,7 @@ interface Preview {
 	status: BuildStatus;
 	message?: string;
 	output?: string;
+	theme?: string;
 	diagnosticUris: vscode.Uri[];
 }
 
@@ -39,6 +40,10 @@ export class DeployController implements vscode.Disposable {
 	private disposed = false;
 
 	constructor(private readonly context: vscode.ExtensionContext) {}
+
+	theme(project: string): string | undefined {
+		return this.previews.get(project)?.theme;
+	}
 
 	status(project: string): { status: BuildStatus; message?: string } {
 		const preview = this.previews.get(project);
@@ -151,6 +156,13 @@ export class DeployController implements vscode.Disposable {
 				}
 			}
 			const output = await preview.build.build(project, install.deployExePath, install.sdk, changes, drafts);
+			if (this.disposed) {
+				return false;
+			}
+			const themeId = project.themeId.match(/^theme::([\w-]+)$/)?.[1];
+			preview.theme = themeId ? await readFile(
+				path.join(output, '_resource_', '_theme_', themeId, 'theme_desktop_chrome.css'), 'utf8',
+			).catch(() => undefined) : undefined;
 			if (this.disposed) {
 				return false;
 			}
