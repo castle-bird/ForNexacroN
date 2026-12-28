@@ -94,25 +94,31 @@ export function storedCells(dataset: Element, column: string) {
 // Find form XML that points at a Dataset, or at one of its columns.
 export function references(form: Element, dataset: string, column?: string) {
 	const found: { element: Element; name: string; prefix: string }[] = [];
-	for (const element of form.querySelectorAll('BindItem, [binddataset], [innerdataset]')) {
-		for (const name of ['datasetid', 'binddataset', 'innerdataset']) {
-			if (element.getAttribute(name) !== dataset) {
+	for (const element of form.querySelectorAll('*')) {
+		for (const { name, value } of element.attributes) {
+			const kind = /^(\w+)dataset$|^datasetid$/.exec(name);
+			if (!kind || value !== dataset) {
 				continue;
 			}
 			if (column === undefined) {
 				found.push({ element, name, prefix: '' });
 				continue;
 			}
-			for (const attr of element.attributes) {
-				if (/column(?:id)?$/.test(attr.name) && attr.value === column) {
-					found.push({ element, name: attr.name, prefix: '' });
-				}
-			}
-			for (const cell of name === 'binddataset' ? element.querySelectorAll('Cell') : []) {
-				for (const attr of cell.attributes) {
-					if (attr.value === 'bind:' + column) {
-						found.push({ element: cell, name: attr.name, prefix: 'bind:' });
+			if (name === 'binddataset') {
+				for (const cell of element.querySelectorAll('Cell')) {
+					for (const attr of cell.attributes) {
+						if (attr.value === 'bind:' + column) {
+							found.push({ element: cell, name: attr.name, prefix: 'bind:' });
+						}
 					}
+				}
+				continue;
+			}
+			// A Cell can use several lists, e.g. combodataset with combocodecol.
+			const group = kind[1] && kind[1] !== 'inner' ? kind[1] : '';
+			for (const attr of element.attributes) {
+				if (attr.name.startsWith(group) && /col(?:umn(?:id)?)?$/.test(attr.name) && attr.value === column) {
+					found.push({ element, name: attr.name, prefix: '' });
 				}
 			}
 		}

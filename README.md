@@ -26,9 +26,9 @@ XFDL Source·Script 편집, XJS 진단과 정의 이동, 로컬 Nexacro N 24 SDK
 
 **Outline**에서 기본 레이아웃의 컴포넌트를 ID 또는 유형으로 검색합니다. 항목을 선택하면 캔버스에서 해당 위치로 이동합니다. 내부 Div는 펼치거나 접을 수 있습니다. 숨김 요소와 읽기 전용 요소는 목록에 표시되며, 상단 Outline 버튼으로 목록을 닫을 수 있습니다.
 
-**Objects** 탭(오른쪽 아래)에서 폼의 Dataset을 추가하고, 항목을 클릭해 ID·컬럼·행을 편집합니다. Dataset이나 컬럼의 ID를 바꾸면 BindItem과 Grid 셀 등 같은 폼의 XML 참조도 함께 바뀝니다. Script와 수식은 바꾸지 않으며, 이전 ID가 남아 있으면 알려 드립니다. 바인딩에서 사용 중인 Dataset과 컬럼은 삭제하지 않습니다. 전역 Dataset은 목록에서 확인만 할 수 있습니다.
+**Objects** 탭(오른쪽 아래)에서 폼의 Dataset을 추가합니다. Dataset을 클릭하면 컬럼 목록이 펼쳐지고, 더블클릭하면 ID·컬럼·행을 편집하는 창이 열립니다. Dataset이나 컬럼의 ID를 바꾸면 BindItem과 Grid 셀 등 같은 폼의 XML 참조도 함께 바뀝니다. Script와 수식은 바꾸지 않으며, 이전 ID가 남아 있으면 알려 드립니다. 바인딩에서 사용 중인 Dataset과 컬럼은 삭제하지 않습니다. 전역 Dataset은 목록에서 확인만 할 수 있습니다.
 
-**Bind** 탭에서 선택한 컴포넌트의 속성을 Dataset 컬럼에 연결합니다. 속성, Dataset, 컬럼 순으로 고르면 연결됩니다. Grid는 `binddataset`, Combo와 Radio는 목록용 `innerdataset`·`codecolumn`·`datacolumn`도 지정할 수 있습니다. Grid를 연결해도 셀과 컬럼은 자동으로 만들지 않습니다.
+**Bind** 탭에서 선택한 컴포넌트의 속성을 Dataset 컬럼에 연결합니다. **+ 바인딩 추가**를 누르고 컴포넌트 속성, Dataset, 컬럼을 고른 뒤 **연결**을 누릅니다. Grid는 `binddataset`, Combo와 Radio는 목록용 `innerdataset`·`codecolumn`·`datacolumn`도 지정할 수 있습니다. Grid를 연결해도 셀과 컬럼은 자동으로 만들지 않습니다.
 
 신뢰할 수 있는 로컬 Windows 작업 영역에서 `.xfdl`을 열고 상단의 **QuickView**를 누르면 현재 화면이 브라우저에 열립니다. 미리보기 중인 화면의 미저장 변경은 빌드용 복사본에만 반영합니다. 이후 파일을 저장하면 프로젝트를 다시 빌드합니다. 컴파일 오류는 VS Code의 문제 탭에서 확인할 수 있습니다.
 

@@ -117,6 +117,12 @@ body,
 	background: var(--vscode-toolbar-hoverBackground, #5a5d5e50);
 }
 
+.fnx-tool-btn:disabled,
+.fnx-mini-btn:disabled {
+	opacity: .45;
+	cursor: default;
+}
+
 .fnx-tool-btn.active {
 	border-color: var(--vscode-focusBorder, #007fd4);
 }
@@ -435,9 +441,37 @@ body,
 	display: grid;
 	gap: 4px;
 	margin: 8px 10px;
-	padding: 6px 8px 8px;
+	padding: 4px 6px 8px;
 	border: 1px solid var(--vscode-panel-border, #383838);
 	border-radius: var(--ctl-radius);
+}
+
+.fnx-binds fieldset label {
+	padding: 0;
+	border: 0;
+}
+
+.fnx-binds legend {
+	overflow-wrap: anywhere;
+}
+
+.fnx-binds fieldset > button {
+	justify-self: end;
+}
+
+.fnx-bind-actions {
+	display: flex;
+	justify-content: end;
+	gap: 6px;
+}
+
+.fnx-bind-add {
+	margin: 4px 10px 10px;
+}
+
+.fnx-binds .fnx-api-empty {
+	margin: 0;
+	padding: 8px 12px;
 }
 
 .fnx-objects {
@@ -445,8 +479,9 @@ body,
 	padding: 0 8px 8px;
 }
 
-.fnx-objects > button[data-dataset],
-.fnx-objects > div {
+.fnx-dataset-node > button,
+.fnx-dataset-node li,
+.fnx-objects > div:not(.fnx-dataset-node) {
 	display: flex;
 	justify-content: space-between;
 	gap: 8px;
@@ -460,12 +495,23 @@ body,
 	text-align: left;
 }
 
-.fnx-objects > button[data-dataset] {
+.fnx-dataset-node > button {
 	cursor: pointer;
 }
 
-.fnx-objects > button[data-dataset]:hover {
+.fnx-dataset-node > button:hover {
 	background: var(--vscode-list-hoverBackground, #333);
+}
+
+.fnx-dataset-node ul {
+	list-style: none;
+	margin: 0 0 4px 9px;
+	padding: 0 0 0 9px;
+	border-left: 1px solid var(--vscode-tree-indentGuidesStroke, #555);
+}
+
+.fnx-dataset-node li {
+	padding: 3px 4px;
 }
 
 .fnx-objects span {

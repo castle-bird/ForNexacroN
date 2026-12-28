@@ -4,7 +4,7 @@ const form = '<FDL><Form id="Main" width="700" height="300"><Layouts><Layout>\n'
 	'<Div id="Box" left="0" top="0" width="200" height="100"><Layouts><Layout>' +
 	'<Edit id="Name" left="10" top="10" width="100" height="24"/></Layout></Layouts></Div>\n' +
 	'<Grid id="List" left="220" top="0" width="200" height="100" binddataset="dsUser"><Formats><Format id="default">' +
-	'<Columns><Column size="80"/></Columns><Rows><Row size="24"/></Rows><Band id="body"><Cell text="bind:NAME"/></Band></Format></Formats></Grid>\n' +
+	'<Columns><Column size="80"/></Columns><Rows><Row size="24"/></Rows><Band id="body"><Cell text="bind:NAME" combodataset="dsUser" combocodecol="NAME"/></Band></Format></Formats></Grid>\n' +
 	'<Static id="Note" left="0" top="150" width="100" height="24" text="A&#10;B"/>\n' +
 	'</Layout></Layouts>\n' +
 	'<Script type="xscript5.1"><![CDATA[this.fn = function() { this.dsUser.getColumn(0, "NAME"); /* <Col id="NAME"> */ };]]></Script>\n' +
@@ -44,12 +44,16 @@ export default async function (page) {
 	// Renames follow XML references but never rewrite Script.
 	await click('Objects');
 	await page.click('[data-dataset="dsUser"]');
+	assert.equal(await page.$eval('.fnx-dataset-node ul', node => node.textContent), 'NAMESTRINGAGEINT');
+	assert.equal(await page.$('.fnx-dataset'), null);
+	await page.click('[data-dataset="dsUser"]', { count: 2 });
 	await type('NAME ID', 'FULL_NAME');
 	await has('<Col id="FULL_NAME">Kim</Col>');
 	await type('Dataset ID', 'dsMember');
 	await has('<Dataset id="dsMember">');
 	const swap = value => value.replaceAll('id="NAME"', 'id="FULL_NAME"').replace('/* <Col id="FULL_NAME"> */', '/* <Col id="NAME"> */')
 		.replace('bind:NAME', 'bind:FULL_NAME').replace('<Dataset id="dsUser"', '<Dataset id="dsMember"').replace('binddataset="dsUser"', 'binddataset="dsMember"')
+		.replace('combodataset="dsUser" combocodecol="NAME"', 'combodataset="dsMember" combocodecol="FULL_NAME"')
 		.replace('datasetid="dsUser" columnid="FULL_NAME"', 'datasetid="dsMember" columnid="FULL_NAME"');
 	assert.equal(await text(), swap(form));
 	assert.match(await page.$eval('.fnx-dataset .fnx-banner', node => node.textContent), /dsUser/);

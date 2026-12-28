@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Objects에서 Dataset을 클릭하면 컬럼 목록이 펼쳐지고 더블클릭하면 편집 창이 열립니다. Bind 탭은 항목 이름을 표시하고 연결 버튼으로 바인딩을 추가합니다. Grid 셀의 목록용 Dataset(`combodataset` 등)이 ID 변경과 삭제 검사에서 빠지던 문제를 수정했습니다.
+
 - Bind 탭에서 컴포넌트 속성과 Grid·Combo·Radio 목록을 폼 또는 전역 Dataset에 연결할 수 있습니다. 바인딩된 내부 Div 요소를 삭제하면 끊어진 BindItem이 남던 문제를 수정했습니다.
 
 - Objects 탭에서 폼 Dataset의 컬럼과 행을 편집할 수 있습니다. Property에서 줄바꿈이 있는 값을 클릭하기만 해도 줄바꿈이 사라지던 문제를 수정했습니다.

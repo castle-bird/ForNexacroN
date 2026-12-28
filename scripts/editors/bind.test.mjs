@@ -21,8 +21,15 @@ export default async function (page) {
 	// The runtime only resolves a nested component through its own form.
 	await page.click('pierce/[data-component="Name"]');
 	await page.click('.fnx-inspector-tabs button:nth-child(3)');
+	const click = name => page.evaluate(value =>
+		[...document.querySelectorAll('.fnx-binds button')].find(button => button.textContent === value).click(), name);
+	const version = await page.evaluate(() => window.getMockState().docVersion);
+	await click('+ 바인딩 추가');
+	await page.waitForSelector(label('새 바인딩 Dataset'));
 	await page.select(label('새 바인딩 Dataset'), 'dsUser');
 	await page.select(label('새 바인딩 컬럼'), 'NAME');
+	assert.equal(await page.evaluate(() => window.getMockState().docVersion), version);
+	await click('연결');
 	await has('\n  <Bind>\n    <BindItem id="item0" compid="Box.form.Name" propid="value" datasetid="dsUser" columnid="NAME"/>\n  </Bind>\n</Form>');
 
 	// Another Dataset clears a column it does not have.

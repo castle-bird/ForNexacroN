@@ -21,6 +21,39 @@ function bindableProperties(type: string) {
 	return ['Button', 'Static'].includes(type) ? ['text', ...shared] : shared;
 }
 
+type BindValues = Record<'propid' | 'datasetid' | 'columnid', string>;
+
+function BindFields({ name, values, properties, datasets, commit }: {
+	name: string;
+	values: BindValues;
+	properties: string[];
+	datasets: readonly DatasetSummary[];
+	commit: (values: Partial<BindValues>) => void;
+}) {
+	const columns = (id: string) => datasets.find(dataset => dataset.id === id)?.columns ?? [];
+	return (
+		<>
+			<label>
+				<span>컴포넌트 속성</span>
+				<Choice label={name + ' 속성'} value={values.propid} options={properties} empty="선택"
+					commit={propid => commit({ propid })} />
+			</label>
+			<label>
+				<span>Dataset</span>
+				<Choice label={name + ' Dataset'} value={values.datasetid} options={datasets.map(dataset => dataset.id)} empty="선택"
+					commit={datasetid => commit({
+						datasetid, columnid: columns(datasetid).includes(values.columnid) ? values.columnid : '',
+					})} />
+			</label>
+			<label>
+				<span>컬럼</span>
+				<Choice label={name + ' 컬럼'} value={values.columnid} options={columns(values.datasetid)} empty="선택"
+					commit={columnid => commit({ columnid })} />
+			</label>
+		</>
+	);
+}
+
 export function BindPanel({ xml, form, item, datasets, apply }: {
 	xml: string;
 	form: Element;
@@ -34,8 +67,7 @@ export function BindPanel({ xml, form, item, datasets, apply }: {
 	const binds = [...form.querySelectorAll(':scope > Bind > BindItem')].filter(node => node.getAttribute('compid') === compid);
 	const used = binds.map(node => node.getAttribute('propid') ?? '');
 	const free = bindableProperties(type).filter(name => !used.includes(name));
-	const [draft, setDraft] = useState<{ propid?: string; datasetid: string }>({ datasetid: '' });
-	const propid = draft.propid && free.includes(draft.propid) ? draft.propid : free[0] ?? '';
+	const [draft, setDraft] = useState<BindValues>();
 	const list = listFields[type];
 	const inner = list && element.querySelector(':scope > Dataset');
 
@@ -50,7 +82,7 @@ export function BindPanel({ xml, form, item, datasets, apply }: {
 			{inner && <p className="fnx-api-empty">컴포넌트 내부 Dataset을 사용 중입니다. 목록은 Source에서 수정해 주세요.</p>}
 			{list && !inner && [list.dataset, ...list.columns].map(name => {
 				const current = element.getAttribute(name) ?? '';
-				const options = name === list.dataset ? ids : columns(element.getAttribute(list.dataset) ?? '');
+				const options = name === list.dataset ? ids : datasets.find(dataset => dataset.id === element.getAttribute(list.dataset))?.columns ?? [];
 				return (
 					<label key={name}>
 						<span>{name}</span>
@@ -61,35 +93,38 @@ export function BindPanel({ xml, form, item, datasets, apply }: {
 			})}
 			{binds.map((node, index) => {
 				const get = (name: string) => node.getAttribute(name) ?? '';
+				const values = { propid: get('propid'), datasetid: get('datasetid'), columnid: get('columnid') };
 				return (
 					<fieldset key={index} data-bind={node.id}>
-						<legend>{node.id} <button type="button" className="fnx-mini-btn" aria-label={node.id + ' 삭제'}
-							onClick={() => apply(remove(xml, node))}>삭제</button></legend>
-						<Choice label={node.id + ' 속성'} value={get('propid')} options={free} empty="속성"
-							commit={value => change(node, { propid: value })} />
-						<Choice label={node.id + ' Dataset'} value={get('datasetid')} options={ids} empty="Dataset"
-							commit={value => change(node, {
-								datasetid: value, columnid: columns(value).includes(get('columnid')) ? get('columnid') : '',
-							})} />
-						<Choice label={node.id + ' 컬럼'} value={get('columnid')} options={columns(get('datasetid'))} empty="컬럼"
-							commit={value => change(node, { columnid: value })} />
+						<legend title={node.id}>{values.propid || '속성 없음'} ← {values.datasetid || 'Dataset 없음'}.{values.columnid || '컬럼 없음'}</legend>
+						<BindFields name={node.id} values={values} properties={free} datasets={datasets} commit={next => change(node, next)} />
+						<button type="button" className="fnx-mini-btn" aria-label={node.id + ' 삭제'}
+							onClick={() => apply(remove(xml, node))}>연결 해제</button>
 					</fieldset>
 				);
 			})}
-			{free.length > 0 && ids.length > 0 && (
+			{!binds.length && !draft && ids.length > 0 && (
+				<p className="fnx-api-empty">Dataset 컬럼의 값을 {element.id}의 속성에 표시하려면 바인딩을 추가해 주세요.</p>
+			)}
+			{draft && (
 				<fieldset data-bind="">
 					<legend>새 바인딩</legend>
-					<Choice label="새 바인딩 속성" value={propid} options={free} empty="속성"
-						commit={value => setDraft({ ...draft, propid: value })} />
-					<Choice label="새 바인딩 Dataset" value={draft.datasetid} options={ids} empty="Dataset"
-						commit={value => setDraft({ propid, datasetid: value })} />
-					<Choice label="새 바인딩 컬럼" value="" options={columns(draft.datasetid)} empty="컬럼을 선택하면 연결"
-						commit={columnid => {
-							if (apply(newBind(xml, form, { compid, propid, datasetid: draft.datasetid, columnid }))) {
-								setDraft({ datasetid: '' });
+					<BindFields name="새 바인딩" values={draft} properties={free} datasets={datasets}
+						commit={next => setDraft({ ...draft, ...next })} />
+					<div className="fnx-bind-actions">
+						<button type="button" className="fnx-mini-btn" disabled={!draft.propid || !draft.columnid} onClick={() => {
+							if (apply(newBind(xml, form, { compid, ...draft }))) {
+								setDraft(undefined);
 							}
-						}} />
+						}}>연결</button>
+						<button type="button" className="fnx-mini-btn" onClick={() => setDraft(undefined)}>취소</button>
+					</div>
 				</fieldset>
+			)}
+			{!draft && free.length > 0 && ids.length > 0 && (
+				<button type="button" className="fnx-tool-btn fnx-bind-add" onClick={() => setDraft({
+					propid: free[0], datasetid: ids.length === 1 ? ids[0] : '', columnid: '',
+				})}>+ 바인딩 추가</button>
 			)}
 			{!ids.length && <p className="fnx-api-empty">Objects에서 Dataset을 먼저 추가해 주세요.</p>}
 		</div>

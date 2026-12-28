@@ -18,22 +18,45 @@ export function ObjectList({ form, globals, open, add }: {
 	add: () => void;
 }) {
 	const datasets = [...form.querySelectorAll(':scope > Objects > Dataset')];
+	const [expanded, setExpanded] = useState(new Set<string>());
 	const others = [...form.querySelectorAll(':scope > Objects > *')].filter(node => node.tagName !== 'Dataset');
+	// One click unfolds the columns; a double click opens the editor.
+	function branch(id: string, detail: string, columns: string[][], edit?: () => void) {
+		const key = (edit ? '' : '::') + id;
+		const shown = expanded.has(key);
+		return (
+			<div key={key} className="fnx-dataset-node">
+				<button type="button" data-dataset={id} aria-expanded={shown} title={edit && '더블클릭하면 편집 창이 열립니다'}
+					onClick={() => {
+						const next = new Set(expanded);
+						if (!next.delete(key)) {
+							next.add(key);
+						}
+						setExpanded(next);
+					}}
+					onDoubleClick={edit}>
+					<span>{shown ? '▾' : '▸'} {id}</span>
+					<small>{columns.length}열 · {detail}</small>
+				</button>
+				{shown && (
+					<ul>
+						{columns.map(([column, type], index) => <li key={index}><span>{column}</span><small>{type}</small></li>)}
+						{!columns.length && <li className="fnx-api-empty">컬럼이 없습니다.</li>}
+					</ul>
+				)}
+			</div>
+		);
+	}
+
 	return (
 		<div className="fnx-objects">
 			<button type="button" className="fnx-tool-btn" onClick={add}>+ Dataset</button>
-			{datasets.map((node, index) => (
-				<button type="button" key={index} data-dataset={node.id} title="Dataset 편집" onClick={() => open(index)}>
-					<span>{node.id}</span>
-					<small>{columnsOf(node).length}열 · {node.querySelectorAll(':scope > Rows > Row').length}행</small>
-				</button>
-			))}
+			{datasets.map((node, index) => branch(node.id, node.querySelectorAll(':scope > Rows > Row').length + '행',
+				columnsOf(node).map(column => [column.id, column.getAttribute('type') ?? '']), () => open(index)))}
 			{others.map((node, index) => (
 				<div key={index}><span>{node.id}</span><small>{node.tagName} · 읽기 전용</small></div>
 			))}
-			{globals.map(item => (
-				<div key={item.id}><span>{item.id}</span><small>전역 · {item.columns.length}열</small></div>
-			))}
+			{globals.map(item => branch(item.id, '전역 · 읽기 전용', item.columns.map(id => [id, ''])))}
 			{!datasets.length && !others.length && !globals.length && <p className="fnx-api-empty">등록된 Dataset이 없습니다.</p>}
 		</div>
 	);
