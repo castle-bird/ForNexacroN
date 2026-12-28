@@ -13,7 +13,7 @@ export function validPosition(value: string): boolean {
 // Convert pixel deltas back to the unit and anchor used by each original attribute.
 export function positionChanges(
 	attrs: Record<string, string>, before: Rect, after: Rect,
-	parent: { width: number; height: number }, siblings: Map<string, Rect>,
+	parent: { width: number; height: number }, siblings: Map<string, Rect>, moving?: ReadonlySet<string>,
 ): Record<string, string> | undefined {
 	const changes: Record<string, string> = {};
 	const dx = after.x - before.x;
@@ -30,6 +30,9 @@ export function positionChanges(
 			return;
 		}
 		const [, id, number, unit = ''] = match;
+		if (id && moving?.has(id)) {
+			continue;
+		}
 		const base = id ? siblings.get(id) : parent;
 		const extent = key === 'left' || key === 'width' || key === 'right' ? base?.width : base?.height;
 		if (!base || (unit === '%' && !extent)) {
@@ -49,15 +52,20 @@ function encodeAttribute(value: string, quote: string): string {
 
 // Follow element indices so comments, duplicate IDs in other layouts and CDATA
 // cannot redirect an edit to another component.
-export function planAttributes(text: string, indices: number[], tag: string, changes: Record<string, string>): TextEditPlan[] {
+function elementAt(text: string, indices: number[]) {
 	const nodes = parseXmlDom(text);
 	if (nodes.some(node => node.type === 'directive' && node.name.toLowerCase() === '!doctype')) {
-		return [];
+		return undefined;
 	}
 	let node = nodes.filter(isTag)[0];
 	for (const index of indices) {
 		node = node?.children.filter(isTag)[index];
 	}
+	return node;
+}
+
+export function planAttributes(text: string, indices: number[], tag: string, changes: Record<string, string>): TextEditPlan[] {
+	const node = elementAt(text, indices);
 	if (!node || node.name !== tag || typeof node.startIndex !== 'number') {
 		return [];
 	}
@@ -88,4 +96,47 @@ export function planAttributes(text: string, indices: number[], tag: string, cha
 		}
 	}
 	return edits;
+}
+
+export function elementRange(text: string, indices: number[], tag: string) {
+	const node = elementAt(text, indices);
+	if (node?.name === tag && typeof node.startIndex === 'number' && typeof node.endIndex === 'number') {
+		return { start: node.startIndex, end: node.endIndex + 1 };
+	}
+}
+
+export function insertComponents(text: string, indices: number[], fragments: string[]): TextEditPlan[] {
+	const range = elementRange(text, indices, 'Layout');
+	if (!range || !fragments.length) {
+		return [];
+	}
+	const indent = /^[\t ]*/.exec(text.slice(text.lastIndexOf('\n', range.start) + 1))?.[0] ?? '';
+	const eol = text.includes('\r\n') ? '\r\n' : '\n';
+	const childIndent = indent + (indent.includes('\t') ? '\t' : '  ');
+	const body = fragments.map(fragment => childIndent + fragment).join(eol);
+	if (text.slice(range.end - 2, range.end) === '/>') {
+		return [{ start: range.end - 2, end: range.end, text: '>' + eol + body + eol + indent + '</Layout>' }];
+	}
+	const close = text.lastIndexOf('</Layout', range.end - 1);
+	if (close <= range.start) {
+		return [];
+	}
+	const line = text.lastIndexOf('\n', close) + 1;
+	if (!text.slice(line, close).trim()) {
+		return [{ start: line, end: line, text: body + eol }];
+	}
+	return [{ start: close, end: close, text: eol + body + eol + indent }];
+}
+
+export function removeComponent(text: string, indices: number[], tag: string): TextEditPlan | undefined {
+	const range = elementRange(text, indices, tag);
+	if (!range) {
+		return;
+	}
+	const line = text.lastIndexOf('\n', range.start) + 1;
+	const newline = text.indexOf('\n', range.end);
+	if (newline >= 0 && !text.slice(line, range.start).trim() && !text.slice(range.end, newline).trim()) {
+		return { start: line, end: newline + 1, text: '' };
+	}
+	return { ...range, text: '' };
 }

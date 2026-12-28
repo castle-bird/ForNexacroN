@@ -8,7 +8,19 @@ Nexacro N(v24 기준) 화면(`.xfdl`)과 프로젝트 리소스를 VS Code에서
 
 XFDL Source·Script 편집, XJS 진단과 정의 이동, 로컬 Nexacro N 24 SDK 기반 QuickView를 지원합니다.
 
-**Design** 탭에서 기본 레이아웃의 Button, Static, Edit, Div, Grid를 드래그해 이동하거나 선택 테두리의 핸들로 크기를 조절할 수 있습니다. 오른쪽 Property에서 위치와 표시 속성을 수정하면 Source에 반영됩니다. Enter로 입력을 적용하고 Esc로 취소합니다. Design과 Source는 실행 취소 기록을 공유합니다. QuickView 빌드에 성공하면 생성된 Desktop 테마 CSS를 적용합니다.
+**Design** 탭에서 기본 레이아웃의 컴포넌트를 드래그해 이동하거나 선택 테두리의 핸들로 크기를 조절할 수 있습니다. 오른쪽 Property에서 위치와 표시 속성을 수정하면 Source에 반영됩니다. Enter로 입력을 적용하고 Esc로 취소합니다. Design과 Source는 실행 취소 기록을 공유합니다. QuickView 빌드에 성공하면 생성된 Desktop 테마 CSS를 적용합니다.
+
+**Palette**를 열어 Button, Static, Edit, MaskEdit, TextArea, CheckBox, Radio, Combo, Div, Grid 중 하나를 고른 뒤 Form이나 내부 Div에서 원하는 위치를 클릭합니다. Esc로 배치를 취소합니다.
+
+| Design 단축키 | 동작 |
+| --- | --- |
+| Ctrl 또는 Shift + 클릭 | 같은 Layout의 선택 항목 추가·해제 |
+| Ctrl+A | Form 최상위의 편집 가능한 표시 요소 전체 선택 |
+| Ctrl+C / Ctrl+V | 현재 편집기에서 원래 Layout에 복제. 새 ID를 발급하고 함께 복사한 요소 간 상대좌표를 연결합니다. |
+| Delete | 선택 항목 삭제. 남은 요소의 상대좌표, BindItem 또는 보조 Layout에서 참조하면 삭제를 보류합니다. |
+| Ctrl+Z / Ctrl+Y | 실행 취소·다시 실행 |
+
+복제한 요소는 원래 이벤트 핸들러를 공유합니다. 삭제 시 Script 코드는 유지되므로 코드에서 삭제한 ID를 참조하는지 확인해 주세요.
 
 신뢰할 수 있는 로컬 Windows 작업 영역에서 `.xfdl`을 열고 상단의 **QuickView**를 누르면 현재 화면이 브라우저에 열립니다. 미리보기 중인 화면의 미저장 변경은 빌드용 복사본에만 반영합니다. 이후 파일을 저장하면 프로젝트를 다시 빌드합니다. 컴파일 오류는 VS Code의 문제 탭에서 확인할 수 있습니다.
 

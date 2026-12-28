@@ -193,6 +193,37 @@ body,
 	min-height: 0;
 }
 
+.fnx-palette {
+	flex: 0 0 126px;
+	overflow: auto;
+	padding: 6px;
+	background: var(--vscode-sideBar-background, #252526);
+	border-right: 1px solid var(--vscode-panel-border, #383838);
+}
+
+.fnx-palette button {
+	display: block;
+	width: 100%;
+	padding: 6px 10px;
+	border: 0;
+	border-radius: var(--ctl-radius);
+	color: inherit;
+	background: transparent;
+	font: inherit;
+	text-align: left;
+	cursor: pointer;
+}
+
+.fnx-palette button:hover {
+	background: var(--vscode-list-hoverBackground, #333);
+}
+
+.fnx-palette button[aria-pressed=true],
+.fnx-design-bar button[aria-pressed=true] {
+	background: var(--vscode-list-activeSelectionBackground, #074c80);
+	color: var(--vscode-list-activeSelectionForeground, white);
+}
+
 .fnx-properties {
 	width: min(260px, 36%);
 	overflow: auto;

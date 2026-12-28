@@ -1,22 +1,16 @@
-import { useCallback, useEffect, useLayoutEffect, useMemo, useState, type PointerEvent, type RefObject } from 'react';
+import { useCallback, useEffect, useEffectEvent, useLayoutEffect, useMemo, useState, type PointerEvent, type RefObject } from 'react';
 import { createPortal } from 'react-dom';
 import { layoutRects, type Rect } from '../../core/layout';
-import { coordinates, positionChanges, validPosition } from '../../core/designEdit';
+import { coordinates, elementRange, insertComponents, planAttributes, positionChanges, removeComponent, validPosition } from '../../core/designEdit';
+import type { TextEditPlan } from '../../core/xfdl';
 import type { CodeEditorHandle } from '../editor/codeEditor';
+import { allocator, baseLayout, copyItems, defaults, deletionBlock, indices, newComponent, pasteItems, type Component } from './componentTools';
 
-interface Component {
-	key: string;
-	element: Element;
-	rect: Rect;
-	children: Component[];
-	parent: { width: number; height: number };
-	siblings: Map<string, Rect>;
-	attrs: Record<string, string>;
-}
+// Each editor webview has its own component clipboard, retained across tab changes.
+let clipboard: { items: ReturnType<typeof copyItems>; parent: string; repeat: number } | undefined;
 
 function components(parent: Element, width: number, height: number, warnings: Set<string>, path: string): Component[] {
-	const layout = parent.querySelector(':scope > Layouts > Layout:not([name]), :scope > Layouts > Layout[name=""]')
-		?? parent.querySelector(':scope > Layouts > Layout');
+	const layout = baseLayout(parent) ?? parent.querySelector(':scope > Layouts > Layout');
 	if (!layout) {
 		return [];
 	}
@@ -63,7 +57,7 @@ function parseForm(text: string) {
 		}
 	}
 	includeChildren(items, 0, 0);
-	return { id: form.id, width, height, items, warnings, bounds };
+	return { element: form, id: form.id, width, height, items, warnings, bounds };
 }
 
 const baseStyles = [
@@ -71,7 +65,14 @@ const baseStyles = [
 	'.Form { position:relative; background:white }',
 	'.Button { background:linear-gradient(#fff,#e8edf3); border:1px solid #acb5bf; border-radius:3px }',
 	'.Edit,.Grid { background:white; border:1px solid #adb6c1 }',
-	'.Edit,.Static { padding:0 4px }',
+
+	'.Edit,.Static,.MaskEdit,.TextArea,.Combo { padding:0 4px }',
+	'.MaskEdit,.TextArea,.Combo { background:white; border:1px solid #adb6c1 }',
+	'.TextArea > span { align-items:flex-start; white-space:pre-wrap }',
+	'.Combo::after { content:"▾"; position:absolute; right:5px; top:50%; transform:translateY(-50%) }',
+	'.CheckBox > span::before,.Radio > span::before { content:""; width:12px; height:12px; margin-right:5px; border:1px solid #8592a3; background:white }',
+	'.Radio > span::before { border-radius:50% }',
+	'.CheckBox[data-checked=true] > span::before { background:#0078d4; box-shadow:inset 0 0 0 2px white }',
 	'.Div { outline:1px dashed #9ea8b4; outline-offset:-1px }',
 	'.placeholder { background:#eef3f8; color:#556579; border:1px dashed #8094ab }',
 ].join('\n');
@@ -139,11 +140,9 @@ function findItem(items: Component[], key?: string): Component | undefined {
 	}
 }
 
-const supportedTypes = new Set(['Button', 'Static', 'Edit', 'Div', 'Grid']);
-
 function movable(item: Component) {
 	const { attrs } = item;
-	return supportedTypes.has(item.element.tagName)
+	return defaults.has(item.element.tagName)
 		&& [attrs.left, attrs.width, attrs.right].filter(Boolean).length === 2
 		&& [attrs.top, attrs.height, attrs.bottom].filter(Boolean).length === 2
 		&& coordinates.every(key => !attrs[key] || validPosition(attrs[key]));
@@ -167,24 +166,33 @@ function resize(drag: Drag, dx: number, dy: number): Rect {
 
 function CanvasItems({ items, selected, select, drag, begin }: {
 	items: Component[];
-	selected?: string;
+	selected: string[];
 	select: (item: Component) => void;
 	drag?: Drag;
 	begin: (event: PointerEvent<HTMLDivElement>, item: Component) => void;
 }) {
 	return items.map(item => {
 		const { element, children } = item;
-		const rect = drag?.item === item ? drag.rect : item.rect;
+
+		const chosen = selected.includes(item.key);
+		let rect = item.rect;
+		if (drag && chosen) {
+			rect = drag.item === item ? drag.rect : resize({ ...drag, item },
+				drag.rect.x - drag.item.rect.x, drag.rect.y - drag.item.rect.y);
+		}
 		if (element.getAttribute('visible') === 'false') {
 			return null;
 		}
 		const type = element.tagName;
-		const supported = supportedTypes.has(type);
-		const text = supported ? element.getAttribute('text') ?? element.getAttribute('value') : type + ' · ' + element.id;
+		const supported = defaults.has(type);
+		const label = element.getAttribute('text') ?? (type === 'CheckBox' ? '' : element.getAttribute('value'));
+		const text = supported ? label : type + ' · ' + element.id;
 		return (
 			<div
 				key={item.key}
 				data-component={element.id}
+				data-path={item.key}
+				data-checked={type === 'CheckBox' && ['true', '1'].includes(item.attrs.value)}
 				data-movable={movable(item)}
 				onPointerDown={event => begin(event, item)}
 				data-status={element.getAttribute('enable') === 'false' ? 'disabled' : 'enabled'}
@@ -192,12 +200,14 @@ function CanvasItems({ items, selected, select, drag, begin }: {
 				title={element.id}
 				role="button"
 				aria-label={element.id}
-				aria-pressed={selected === item.key}
+				aria-pressed={chosen}
 				tabIndex={0}
 				style={{ left: rect.x, top: rect.y, width: rect.width, height: rect.height }}
 				onClick={event => {
 					event.stopPropagation();
-					select(item);
+					if (!event.detail) {
+						select(item);
+					}
 				}}
 				onKeyDown={event => {
 					if (event.key === 'Enter' || event.key === ' ') {
@@ -207,9 +217,9 @@ function CanvasItems({ items, selected, select, drag, begin }: {
 					}
 				}}
 			>
-				{type === 'Grid' ? <GridBody element={element} /> : text && <span>{text}</span>}
+				{type === 'Grid' ? <GridBody element={element} /> : <span>{text || (type === 'Radio' ? element.id : '')}</span>}
 				{children.length > 0 && <CanvasItems items={children} selected={selected} select={select} drag={drag} begin={begin} />}
-				{selected === item.key && movable(item) && ['nw', 'n', 'ne', 'e', 'se', 's', 'sw', 'w'].map(handle => (
+				{chosen && selected.length === 1 && movable(item) && ['nw', 'n', 'ne', 'e', 'se', 's', 'sw', 'w'].map(handle => (
 					<i key={handle} data-handle={handle} style={{
 						left: handle.includes('w') ? 0 : handle.includes('e') ? 'calc(100% - 8px)' : 'calc(50% - 4px)',
 						top: handle.includes('n') ? 0 : handle.includes('s') ? 'calc(100% - 8px)' : 'calc(50% - 4px)',
@@ -228,7 +238,12 @@ export function DesignCanvas({ text, theme, source }: {
 }) {
 	const form = useMemo(() => parseForm(text), [text]);
 	const [root, setRoot] = useState<ShadowRoot>();
-	const [selected, setSelected] = useState<string>();
+	const [selected, setSelected] = useState<string[]>([]);
+	const [palette, setPalette] = useState(false);
+	const [tool, setTool] = useState<string>();
+	const xml = text.replace(/\r\n/g, '\n');
+	const selection = form ? selected.map(key => findItem(form.items, key)).filter((item): item is Component => !!item) : [];
+	const active = selection[0];
 	const [drag, setDrag] = useState<Drag>();
 	const [error, setError] = useState('');
 	const [zoom, setZoom] = useState(100);
@@ -254,40 +269,149 @@ export function DesignCanvas({ text, theme, source }: {
 		}
 	}, [root, theme]);
 
-	useEffect(() => {
-		function onKey(event: KeyboardEvent) {
-			if (event.target instanceof HTMLInputElement) {
+
+	function apply(edits: TextEditPlan[]) {
+		const ok = source.current?.editDesign(xml, edits);
+		setError(ok ? '' : '문서가 변경되었습니다. 최신 화면에서 다시 시도해 주세요.');
+		return ok;
+	}
+
+	function insert(parent: Element, path: string, entries: { id: string; xml: string }[]) {
+		const layout = baseLayout(parent);
+		if (!layout) {
+			setError('기본 Layout이 있는 영역에만 추가할 수 있습니다.');
+			return;
+		}
+		if (apply(insertComponents(xml, indices(layout), entries.map(entry => entry.xml)))) {
+			setSelected(entries.map(entry => path + '/' + entry.id));
+			setTool(undefined);
+			return true;
+		}
+	}
+
+	function place(event: PointerEvent<HTMLDivElement>) {
+		if (!tool || !form || event.button !== 0) {
+			return;
+		}
+		event.stopPropagation();
+		const target = (event.target as HTMLElement).closest('.Div[data-component]');
+		const container = target ? findItem(form.items, target.getAttribute('data-path') ?? '') : undefined;
+		const parent = container?.element ?? form.element;
+		const box = (target ?? event.currentTarget).getBoundingClientRect();
+		const x = Math.round((event.clientX - box.left) * 100 / zoom);
+		const y = Math.round((event.clientY - box.top) * 100 / zoom);
+		const [width, height] = defaults.get(tool)!;
+		const layout = baseLayout(parent);
+		if (!layout && container && !parent.hasAttribute('url') && !parent.children.length) {
+			const range = elementRange(xml, indices(parent), 'Div');
+			if (range && xml.slice(range.end - 2, range.end) === '/>') {
+				const id = tool + '00';
+				const child = newComponent(tool, id, '0', { x, y, width, height });
+				const content = '><Layouts><Layout>' + child + '</Layout></Layouts></Div>';
+				if (apply([{ start: range.end - 2, end: range.end, text: content }])) {
+					setSelected([container.key + '/' + id]);
+					setTool(undefined);
+				}
 				return;
 			}
-			if (event.key === 'Escape') {
-				setDrag(undefined);
+		}
+		if (!layout) {
+			setError('기본 Layout이 있는 영역에만 추가할 수 있습니다.');
+			return;
+		}
+		const { id, taborder } = allocator(layout)(tool);
+		insert(parent, container?.key ?? form.id, [{ id, xml: newComponent(tool, id, taborder, { x, y, width, height }) }]);
+	}
+
+	function action(key: string) {
+		if (!form) {
+			return;
+		}
+		setError('');
+		setDrag(undefined);
+		setTool(undefined);
+		if (key === 'a') {
+			setSelected(form.items.filter(item => defaults.has(item.element.tagName) && item.attrs.visible !== 'false').map(item => item.key));
+			return;
+		}
+		if (key === 'v' && clipboard) {
+			const parent = clipboard.parent === form.id ? form.element : findItem(form.items, clipboard.parent)?.element;
+			const layout = parent && baseLayout(parent);
+			if (!parent || !layout) {
+				setError('복사한 요소의 원래 Layout을 찾을 수 없습니다.');
+				return;
 			}
-			if ((event.ctrlKey || event.metaKey) && /^[zy]$/i.test(event.key)) {
-				event.preventDefault();
-				event.stopPropagation();
-				setDrag(undefined);
-				source.current?.historyStep(event.shiftKey || event.key.toLowerCase() === 'y');
+			try {
+				if (insert(parent, clipboard.parent, pasteItems(layout, clipboard.items, clipboard.repeat))) {
+					clipboard.repeat++;
+				}
+			} catch (error) {
+				setError(String(error));
+			}
+			return;
+		}
+		if (!active || !selection.every(item => defaults.has(item.element.tagName))) {
+			return;
+		}
+		if (key === 'c') {
+			try {
+				const ordered = [...selection].sort((a, b) =>
+					a.element.compareDocumentPosition(b.element) & Node.DOCUMENT_POSITION_FOLLOWING ? -1 : 1);
+				clipboard = { items: copyItems(xml, ordered), parent: active.key.slice(0, active.key.lastIndexOf('/')), repeat: 0 };
+			} catch (error) {
+				setError(String(error));
+			}
+		} else if (key === 'delete') {
+			const reason = deletionBlock(selection);
+			if (reason) {
+				setError(reason);
+				return;
+			}
+			const edits = selection.map(item => removeComponent(xml, indices(item.element), item.element.tagName));
+			if (edits.every(edit => edit !== undefined) && apply(edits)) {
+				setSelected([]);
 			}
 		}
-		window.addEventListener('keydown', onKey, true);
-		return () => window.removeEventListener('keydown', onKey, true);
-	}, [source]);
+	}
+
+	const onKey = useEffectEvent((event: KeyboardEvent) => {
+		if (event.target instanceof HTMLInputElement || event.target instanceof HTMLSelectElement || event.altKey) {
+			return;
+		}
+		const key = event.key.toLowerCase();
+		if (key === 'escape') {
+			setDrag(undefined);
+			setTool(undefined);
+			setError('');
+			return;
+		}
+		if (key !== 'delete' && !((event.ctrlKey || event.metaKey) && /^[zyacv]$/.test(key))) {
+			return;
+		}
+		event.preventDefault();
+		event.stopPropagation();
+		if (key === 'z' || key === 'y') {
+			setDrag(undefined);
+			source.current?.historyStep(event.shiftKey || key === 'y');
+		} else if (!event.repeat) {
+			action(key);
+		}
+	});
+
+	useEffect(() => {
+		const listener = (event: KeyboardEvent) => onKey(event);
+		window.addEventListener('keydown', listener, true);
+		return () => window.removeEventListener('keydown', listener, true);
+	}, []);
 
 	if (!form) {
 		return <div className="fnx-loading">Source에서 Form의 XML과 크기를 확인해 주세요.</div>;
 	}
-	const active = selected ? findItem(form.items, selected) : undefined;
+
 	const rect = drag && drag.item === active ? drag.rect : active?.rect;
 
 	function commit(item: Component, values: Record<string, string>) {
-		const indices: number[] = [];
-		let node = item.element;
-		while (node.parentElement) {
-			indices.unshift([...node.parentElement.children].indexOf(node));
-			node = node.parentElement;
-		}
-		const ok = source.current?.editAttributes(text, indices, item.element.tagName, values);
-		setError(ok ? '' : '문서가 변경되었습니다. 최신 화면에서 다시 시도해 주세요.');
+		apply(planAttributes(xml, indices(item.element), item.element.tagName, values));
 	}
 
 	function begin(event: PointerEvent<HTMLDivElement>, item: Component) {
@@ -295,9 +419,14 @@ export function DesignCanvas({ text, theme, source }: {
 		if (!event.isPrimary || event.button !== 0) {
 			return;
 		}
-		setSelected(item.key);
+		if ((event.ctrlKey || event.metaKey || event.shiftKey) && active?.element.parentElement === item.element.parentElement) {
+			setSelected(selected.includes(item.key) ? selected.filter(key => key !== item.key) : [...selected, item.key]);
+			return;
+		}
+		const group = selected.includes(item.key) ? selection : [item];
+		setSelected([item.key, ...group.filter(other => other !== item).map(other => other.key)]);
 		setError('');
-		if (!movable(item)) {
+		if (!group.every(movable)) {
 			return;
 		}
 		const handle = (event.target as HTMLElement).dataset.handle ?? '';
@@ -321,17 +450,32 @@ export function DesignCanvas({ text, theme, source }: {
 			return;
 		}
 		setDrag(undefined);
-		const values = positionChanges(active.attrs, active.rect, next, active.parent, active.siblings);
-		if (!values) {
-			setError('참조한 컴포넌트의 위치와 크기를 확인해 주세요.');
-		} else if (Object.keys(values).length) {
-			commit(active, values);
+		const moving = selection.length > 1 ? new Set(selection.map(item => item.element.id)) : undefined;
+		const edits: TextEditPlan[] = [];
+		for (const item of selection) {
+			const target = item === active ? next : resize({ ...drag, item }, dx, dy);
+			const values = positionChanges(item.attrs, item.rect, target, item.parent, item.siblings, moving);
+			if (!values) {
+				setError('참조한 컴포넌트의 위치와 크기를 확인해 주세요.');
+				return;
+			}
+			if (Object.keys(values).length) {
+				edits.push(...planAttributes(xml, indices(item.element), item.element.tagName, values));
+			}
+		}
+		if (edits.length) {
+			apply(edits);
 		}
 	}
 	return (
 		<div className="fnx-design">
 			<div className="fnx-design-bar">
-				<strong>{active?.element.id ?? form.id}</strong>
+				<button className="fnx-tool-btn" aria-pressed={palette} onClick={() => {
+					setPalette(!palette);
+					setTool(undefined);
+				}}>Palette</button>
+				<strong>{selection.length > 1 ? selection.length + '개 선택' : active?.element.id ?? form.id}</strong>
+				{tool && <span>{tool} 배치 · Esc 취소</span>}
 				{rect && <span>X {formatPixel(rect.x)}　Y {formatPixel(rect.y)}</span>}
 				<span>{formatPixel(rect?.width ?? form.width)} × {formatPixel(rect?.height ?? form.height)}</span>
 				<span className="fnx-design-mode">{theme ? 'Desktop 테마' : '기본 스타일'}</span>
@@ -342,7 +486,17 @@ export function DesignCanvas({ text, theme, source }: {
 			{form.warnings.size > 0 && <div className="fnx-banner fnx-banner-warn">{[...form.warnings].join(' ')}</div>}
 			{error && <div className="fnx-banner fnx-banner-err">{error}</div>}
 			<div className="fnx-design-body">
-				<div className="fnx-design-scroll" onClick={() => setSelected(undefined)}>
+				{palette && (
+					<aside className="fnx-palette">
+						{[...defaults.keys()].map(type => (
+							<button key={type} aria-pressed={tool === type} onClick={() => {
+								setTool(tool === type ? undefined : type);
+								setError('');
+							}}>{type}</button>
+						))}
+					</aside>
+				)}
+				<div className="fnx-design-scroll" onPointerDown={() => setSelected([])}>
 					<div style={{
 						width: form.bounds.right - form.bounds.left,
 						height: form.bounds.bottom - form.bounds.top,
@@ -355,16 +509,17 @@ export function DesignCanvas({ text, theme, source }: {
 					</div>
 					{root && createPortal(
 						<div id="nexacontainer" className="Form" style={{ width: form.width, height: form.height }}
+							onPointerDownCapture={place}
 							onPointerMove={event => update(event, false)}
 							onPointerUp={event => update(event, true)}
 							onPointerCancel={() => setDrag(undefined)}
 							onLostPointerCapture={() => setDrag(undefined)}
 						>
-							<CanvasItems items={form.items} selected={active?.key} select={item => setSelected(item.key)} drag={drag} begin={begin} />
+							<CanvasItems items={form.items} selected={selected} select={item => setSelected([item.key])} drag={drag} begin={begin} />
 						</div>, root,
 					)}
 				</div>
-				{active && supportedTypes.has(active.element.tagName) && <Properties key={active.key} item={active} commit={commit} />}
+				{selection.length === 1 && active && defaults.has(active.element.tagName) && <Properties key={active.key} item={active} commit={commit} />}
 			</div>
 		</div>
 	);
@@ -380,9 +535,9 @@ function Properties({ item, commit }: {
 }) {
 	const type = item.element.tagName;
 	const fields: string[] = coordinates.filter(key => item.attrs[key]);
-	if (type === 'Button' || type === 'Static') {
+	if (['Button', 'Static', 'CheckBox', 'Combo'].includes(type)) {
 		fields.push('text');
-	} else if (type === 'Edit') {
+	} else if (['Edit', 'MaskEdit', 'TextArea'].includes(type)) {
 		fields.push('value');
 	}
 	fields.push('cssclass', 'enable', 'taborder');
