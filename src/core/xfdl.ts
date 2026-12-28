@@ -31,6 +31,24 @@ export function isXfdl(text: string): boolean {
 	return /^<FDL(?:\s|>|\/)/i.test(withoutProlog);
 }
 
+/** Studio가 저장하는 형식(UTF-8 BOM, CRLF)으로 빈 화면을 만든다. */
+export function newFormXml(name: string, width: number, height: number, screenId?: string): string {
+	const id = name.replace(/[^\p{L}\p{N}_]/gu, '_').replace(/^(?=\p{N})/u, '_');
+	const size = `width="${width}" height="${height}"`;
+	const screen = screenId ? ` screenid="${screenId}"` : '';
+	return '\ufeff' + [
+		'<?xml version="1.0" encoding="utf-8"?>',
+		'<FDL version="2.1">',
+		`  <Form id="${id}" ${size} titletext="${id}">`,
+		'    <Layouts>',
+		`      <Layout ${size}${screen}/>`,
+		'    </Layouts>',
+		'  </Form>',
+		'</FDL>',
+		'',
+	].join('\r\n');
+}
+
 /** UTF-8 BOM이 있으면 제거한 문자열을 반환한다. */
 export function stripBom(text: string): string {
 	return text.charCodeAt(0) === 0xfeff ? text.slice(1) : text;

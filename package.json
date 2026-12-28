@@ -121,8 +121,22 @@
       {
         "command": "for-nexacro-n.clearMetaCache",
         "title": "ForNexacroN: SDK 메타정보 캐시 초기화"
+      },
+      {
+        "command": "for-nexacro-n.createForm",
+        "title": "새 Nexacro N 화면...",
+        "category": "ForNexacroN"
       }
     ],
+    "menus": {
+      "explorer/context": [
+        {
+          "command": "for-nexacro-n.createForm",
+          "when": "explorerResourceIsFolder && resourceScheme == file && isWorkspaceTrusted",
+          "group": "navigation@20"
+        }
+      ]
+    },
     "configuration": {
       "title": "ForNexacroN",
       "properties": {

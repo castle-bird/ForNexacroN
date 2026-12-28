@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- 탐색기 폴더 메뉴와 명령 팔레트에서 빈 Nexacro N 화면(`.xfdl`)을 만들 수 있습니다.
+
 - Property에서 컴포넌트 ID를 바꾸면 같은 폼의 XML 참조, Script 참조와 이벤트 함수 이름이 함께 바뀝니다. Dataset ID를 바꿀 때도 Script 참조를 갱신합니다.
 
 - Objects에서 Dataset을 클릭하면 컬럼 목록이 펼쳐지고 더블클릭하면 편집 창이 열립니다. Bind 탭은 항목 이름을 표시하고 연결 버튼으로 바인딩을 추가합니다. Grid 셀의 목록용 Dataset(`combodataset` 등)이 ID 변경과 삭제 검사에서 빠지던 문제를 수정했습니다.
