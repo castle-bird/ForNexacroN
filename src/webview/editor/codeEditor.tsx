@@ -39,6 +39,7 @@ interface CodeEditorProps {
 	meta?: SdkMetaIndex;
 	includes: readonly IncludedScriptInfo[];
 	post: (msg: ToExtension) => void;
+	onDraft?: (draft: { text: string; version?: number } | undefined) => void;
 	onOpenInclude: (specifier: string) => void;
 }
 
@@ -50,7 +51,7 @@ const extraKeys = Prec.high(keymap.of([
 let globalRequestId = 0;
 
 export const CodeEditor = forwardRef<CodeEditorHandle, CodeEditorProps>(function CodeEditor(
-	{ mode, value, version, readOnly = false, jsVersion, meta, includes, post, onOpenInclude },
+	{ mode, value, version, readOnly = false, jsVersion, meta, includes, post, onOpenInclude, onDraft },
 	ref,
 ) {
 	const hostRef = useRef<HTMLDivElement | null>(null);
@@ -188,6 +189,8 @@ export const CodeEditor = forwardRef<CodeEditorHandle, CodeEditorProps>(function
 					return;
 				}
 				const nextText = update.state.doc.toString();
+				// Design must see the local transaction before the host echoes the new XML.
+				onDraft?.({ text: nextText });
 				if (syncRef.current.inFlightId !== null) {
 					syncRef.current.queued = nextText;
 				} else {
@@ -303,6 +306,7 @@ export const CodeEditor = forwardRef<CodeEditorHandle, CodeEditorProps>(function
 			s.inFlightId = null;
 
 			if (!data.ok) {
+				onDraft?.(undefined);
 				if (data.reason === 'validation') {
 					// 입력 검증 실패(예: `]]>`): 문서 버전은 그대로이므로 base를 유지하고 다음 수정이 바로 통과하게 둔다.
 					s.base = data.version;
@@ -325,10 +329,12 @@ export const CodeEditor = forwardRef<CodeEditorHandle, CodeEditorProps>(function
 				const queued = s.queued;
 				s.queued = undefined;
 				sendText(queued);
-			} else if (s.pendingExternal) {
+			} else {
 				const ext = s.pendingExternal;
 				s.pendingExternal = undefined;
-				if (ext.version > s.base) {
+				// The acknowledgement can arrive before the matching document snapshot.
+				onDraft?.({ text: view.state.doc.toString(), version: data.version });
+				if (ext && ext.version > s.base) {
 					applyExternal(view, ext.value, ext.version);
 				}
 			}
@@ -340,7 +346,7 @@ export const CodeEditor = forwardRef<CodeEditorHandle, CodeEditorProps>(function
 			view.destroy();
 			viewRef.current = null;
 		};
-	}, [mode]);
+	}, [mode, onDraft]);
 
 	useEffect(() => {
 		const view = viewRef.current;

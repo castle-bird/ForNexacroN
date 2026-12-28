@@ -237,13 +237,13 @@ export function DesignCanvas({ text, theme, source }: {
 	theme?: string;
 	source: RefObject<CodeEditorHandle | null>;
 }) {
-	const form = useMemo(() => parseForm(text), [text]);
+	const xml = useMemo(() => text.replace(/\r\n/g, '\n'), [text]);
+	const form = useMemo(() => parseForm(xml), [xml]);
 	const [root, setRoot] = useState<ShadowRoot>();
 	const [selected, setSelected] = useState<string[]>([]);
 	const [palette, setPalette] = useState(false);
 	const [tool, setTool] = useState<string>();
 	const placementHint = useRef<HTMLSpanElement>(null);
-	const xml = text.replace(/\r\n/g, '\n');
 	const selection = form ? selected.map(key => findItem(form.items, key)).filter((item): item is Component => !!item) : [];
 	const active = selection[0];
 	const [drag, setDrag] = useState<Drag>();

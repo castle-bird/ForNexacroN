@@ -32,11 +32,22 @@ export default async function (page) {
 	page.setDefaultTimeout(3000);
 	const button = await page.$('pierce/[data-component="btn"]');
 	const box = await button.boundingBox();
+	await page.evaluate(() => { window.ackDelayMs = 250; });
 	await page.mouse.move(box.x + 20, box.y + 8);
 	await page.mouse.down();
 	await page.mouse.move(box.x + 35, box.y + 18, { steps: 4 });
 	await page.mouse.up();
+	const frames = await button.evaluate(async element => {
+		const samples = [];
+		for (let i = 0; i < 4; i++) {
+			await new Promise(resolve => requestAnimationFrame(resolve));
+			samples.push([element.offsetLeft, element.offsetTop]);
+		}
+		return samples;
+	});
+	assert.deepEqual(frames, Array(4).fill([90, 24]));
 	await page.waitForFunction(() => window.getMockState().docText.includes('left="15%" top="24"'));
+	await page.evaluate(() => { window.ackDelayMs = 5; });
 	const handle = await page.$('pierce/[data-handle="se"]');
 	const corner = await handle.boundingBox();
 	await page.mouse.move(corner.x + 2, corner.y + 2);

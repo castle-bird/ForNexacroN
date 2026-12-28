@@ -39,6 +39,9 @@ function App() {
 
 	const scriptEditorRef = useRef<CodeEditorHandle | null>(null);
 	const sourceEditorRef = useRef<CodeEditorHandle | null>(null);
+	const [sourceDraft, setSourceDraft] = useState<{ text: string; version?: number }>();
+	const designText = sourceDraft && (sourceDraft.version === undefined || sourceDraft.version > (doc?.version ?? 0))
+		? sourceDraft.text : doc?.text;
 	const [build, setBuild] = useState<{ status: BuildStatus; message?: string }>({ status: 'idle' });
 
 	useEffect(() => {
@@ -185,13 +188,14 @@ function App() {
 					<div className="fnx-loading">화면을 불러오고 있습니다...</div>
 				) : (
 					<>
-						{activeTab === 'design' && <DesignCanvas text={doc.text} theme={theme} source={sourceEditorRef} />}
+						{activeTab === 'design' && <DesignCanvas text={designText ?? doc.text} theme={theme} source={sourceEditorRef} />}
 						{/* 두 탭을 모두 마운트 상태로 유지해 탭 전환 시 Undo 기록과 대기 중인 편집 큐를 보존한다 */}
 						<div className="fnx-tab-panel" hidden={activeTab !== 'source'}>
 							<div className="fnx-editor-wrap">
 								<CodeEditor
 									mode="source"
 									ref={sourceEditorRef}
+									onDraft={setSourceDraft}
 									value={doc.text}
 									version={doc.version}
 									jsVersion={doc.jsVersion}
