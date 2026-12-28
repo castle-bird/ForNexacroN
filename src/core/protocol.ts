@@ -14,12 +14,17 @@ export interface IncludedScriptInfo {
 	}>;
 }
 
+export interface DatasetSummary {
+	id: string;
+	columns: string[];
+}
+
 export interface ProjectSummary {
 	projectName: string;
 	xprjPath: string;
 	screenIds: string[];
 	servicePrefixes: string[];
-	globalDatasets: string[];
+	globalDatasets: DatasetSummary[];
 	formServiceUri?: string;
 	sdkVersion?: string;
 	toolsFound: boolean;

@@ -1,12 +1,15 @@
 import { useCallback, useEffect, useEffectEvent, useLayoutEffect, useMemo, useRef, useState, type PointerEvent, type RefObject } from 'react';
 import { createPortal } from 'react-dom';
 import { layoutRects, type Rect } from '../../core/layout';
-import { coordinates, elementRange, insertComponents, planAttributes, positionChanges, removeComponent, validPosition } from '../../core/designEdit';
+import { coordinates, elementRange, insertChildren, planAttributes, positionChanges, removeElement, validPosition } from '../../core/designEdit';
 import type { TextEditPlan } from '../../core/xfdl';
 import { planEventHandler } from '../../core/eventHandler';
 import type { MetaObject } from '../../core/metainfoTypes';
 import { useEditorStore } from '../store';
 import { Outline } from './outline';
+import { DatasetEditor, ObjectList } from './datasets';
+import { newDataset } from './datasetTools';
+import { TextField } from './fields';
 import type { CodeEditorHandle } from '../editor/codeEditor';
 import { allocator, baseLayout, copyItems, defaults, deletionBlock, indices, newComponent, pasteItems, type Component } from './componentTools';
 
@@ -246,6 +249,10 @@ export function DesignCanvas({ text, theme, source, onScript, onInclude }: {
 	const meta = useEditorStore(state => state.meta);
 	const includes = useEditorStore(state => state.includes);
 	const [panel, setPanel] = useState<'Property' | 'Event'>('Property');
+	const [lower, setLower] = useState<'Outline' | 'Objects'>('Outline');
+	const [editing, setEditing] = useState<number>();
+	const [notice, setNotice] = useState('');
+	const globals = useEditorStore(state => state.project?.globalDatasets);
 	const xml = useMemo(() => text.replace(/\r\n/g, '\n'), [text]);
 	const form = useMemo(() => parseForm(xml), [xml]);
 	const [root, setRoot] = useState<ShadowRoot>();
@@ -256,6 +263,7 @@ export function DesignCanvas({ text, theme, source, onScript, onInclude }: {
 	const placementHint = useRef<HTMLSpanElement>(null);
 	const selection = form ? selected.map(key => findItem(form.items, key)).filter((item): item is Component => !!item) : [];
 	const active = selection[0];
+	const dataset = editing === undefined ? undefined : form?.element.querySelectorAll(':scope > Objects > Dataset')[editing];
 	const [drag, setDrag] = useState<Drag>();
 	const [error, setError] = useState('');
 	const [zoom, setZoom] = useState(100);
@@ -283,7 +291,8 @@ export function DesignCanvas({ text, theme, source, onScript, onInclude }: {
 
 
 	function apply(edits: TextEditPlan[]) {
-		const ok = source.current?.editDesign(xml, edits);
+		const ok = source.current?.editDesign(xml, edits) ?? false;
+		setNotice('');
 		setError(ok ? '' : '문서가 변경되었습니다. 최신 화면에서 다시 시도해 주세요.');
 		return ok;
 	}
@@ -294,7 +303,7 @@ export function DesignCanvas({ text, theme, source, onScript, onInclude }: {
 			setError('기본 Layout이 있는 영역에만 추가할 수 있습니다.');
 			return;
 		}
-		if (apply(insertComponents(xml, indices(layout), entries.map(entry => entry.xml)))) {
+		if (apply(insertChildren(xml, indices(layout), 'Layout', entries.map(entry => entry.xml)))) {
 			setSelected(entries.map(entry => path + '/' + entry.id));
 			setTool(undefined);
 			return true;
@@ -391,7 +400,7 @@ export function DesignCanvas({ text, theme, source, onScript, onInclude }: {
 				setError(reason);
 				return;
 			}
-			const edits = selection.map(item => removeComponent(xml, indices(item.element), item.element.tagName));
+			const edits = selection.map(item => removeElement(xml, indices(item.element), item.element.tagName));
 			if (edits.every(edit => edit !== undefined) && apply(edits)) {
 				setSelected([]);
 			}
@@ -410,6 +419,10 @@ export function DesignCanvas({ text, theme, source, onScript, onInclude }: {
 			return;
 		}
 		if (key !== 'delete' && !((event.ctrlKey || event.metaKey) && /^[zyacv]$/.test(key))) {
+			return;
+		}
+		// Component shortcuts must not reach the canvas behind the Dataset editor or list.
+		if (key !== 'z' && key !== 'y' && (dataset || (event.target instanceof Element && event.target.closest('.fnx-objects')))) {
 			return;
 		}
 		event.preventDefault();
@@ -566,6 +579,14 @@ export function DesignCanvas({ text, theme, source, onScript, onInclude }: {
 			</div>
 			{form.warnings.size > 0 && <div className="fnx-banner fnx-banner-warn">{[...form.warnings].join(' ')}</div>}
 			{error && <div className="fnx-banner fnx-banner-err">{error}</div>}
+			{notice && <div className="fnx-banner fnx-banner-warn">{notice}</div>}
+			{dataset && (
+				<DatasetEditor key={editing} xml={xml} form={form.element} dataset={dataset} message={error || notice}
+					apply={apply} fail={setError} notify={setNotice} close={() => {
+						setEditing(undefined);
+						setError('');
+					}} />
+			)}
 			<div className="fnx-design-body">
 				{tool && (
 					<span ref={placementHint} className="fnx-placement-hint" hidden aria-hidden="true">
@@ -622,13 +643,29 @@ export function DesignCanvas({ text, theme, source, onScript, onInclude }: {
 										<button key={tab} className="fnx-tab" aria-pressed={panel === tab} onClick={() => setPanel(tab)}>{tab}</button>
 									))}
 								</div>
-								{panel === 'Property' ? <Properties key={active.key} item={active} commit={commit} /> : (
+								{panel === 'Property' && <Properties key={active.key} item={active} commit={commit} />}
+								{panel === 'Event' && (
 									<Events key={active.key} element={active.element} object={objectFor(active.element)}
 										open={name => openEvent(active.element, name, active.key.slice(active.key.indexOf('/') + 1))} />
 								)}
 							</div>
 						)}
-						{outline && <Outline form={form.element} items={form.items} selected={selected} select={selectFromTree} />}
+						{outline && (
+							<section className="fnx-outline">
+								<div className="fnx-inspector-tabs">
+									{(['Outline', 'Objects'] as const).map(tab => (
+										<button key={tab} className="fnx-tab" aria-pressed={lower === tab} onClick={() => setLower(tab)}>{tab}</button>
+									))}
+								</div>
+								{lower === 'Outline'
+									? <Outline form={form.element} items={form.items} selected={selected} select={selectFromTree} />
+									: <ObjectList form={form.element} globals={globals ?? []} open={setEditing} add={() => {
+										if (apply(newDataset(xml, form.element))) {
+											setEditing(form.element.querySelectorAll(':scope > Objects > Dataset').length);
+										}
+									}} />}
+							</section>
+						)}
 					</aside>
 				)}
 			</div>
@@ -696,35 +733,9 @@ function Properties({ item, commit }: {
 								<option>false</option>
 							</select>
 						) : (
-							<input
-								key={value}
-								defaultValue={value}
-								spellCheck={false}
-								onKeyDown={event => {
-									event.stopPropagation();
-									if (event.key === 'Escape') {
-										event.currentTarget.setCustomValidity('');
-										event.currentTarget.value = value;
-										event.currentTarget.blur();
-									} else if (event.key === 'Enter' && !event.nativeEvent.isComposing) {
-										event.currentTarget.blur();
-									}
-								}}
-								onInput={event => event.currentTarget.setCustomValidity('')}
-								onBlur={event => {
-									const input = event.currentTarget;
-									const next = input.value;
-									if (value === next) {
-										return;
-									}
-									if ((coordinate && !validPosition(next)) || (name === 'taborder' && !/^\d+$/.test(next))) {
-										input.setCustomValidity('올바른 값을 입력해 주세요.');
-										input.reportValidity();
-										return;
-									}
-									commit(item, { [name]: next });
-								}}
-							/>
+							<TextField value={value} commit={next => commit(item, { [name]: next })}
+								validate={next => (coordinate && !validPosition(next)) || (name === 'taborder' && !/^\d+$/.test(next))
+									? '올바른 값을 입력해 주세요.' : undefined} />
 						)}
 					</label>
 				);

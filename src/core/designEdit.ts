@@ -50,10 +50,16 @@ function encodeAttribute(value: string, quote: string): string {
 		.replaceAll('\r', '&#13;').replaceAll('\n', '&#10;').replaceAll('\t', '&#9;');
 }
 
+// One user action can plan an edit per Dataset row, so keep the last parsed source.
+let parsed: { text: string; nodes: ReturnType<typeof parseXmlDom> } | undefined;
+
 // Follow element indices so comments, duplicate IDs in other layouts and CDATA
 // cannot redirect an edit to another component.
 function elementAt(text: string, indices: number[]) {
-	const nodes = parseXmlDom(text);
+	if (parsed?.text !== text) {
+		parsed = { text, nodes: parseXmlDom(text) };
+	}
+	const { nodes } = parsed;
 	if (nodes.some(node => node.type === 'directive' && node.name.toLowerCase() === '!doctype')) {
 		return undefined;
 	}
@@ -105,19 +111,37 @@ export function elementRange(text: string, indices: number[], tag: string) {
 	}
 }
 
-export function insertComponents(text: string, indices: number[], fragments: string[]): TextEditPlan[] {
-	const range = elementRange(text, indices, 'Layout');
-	if (!range || !fragments.length) {
+export function planText(text: string, indices: number[], tag: string, value: string): TextEditPlan[] {
+	const range = elementRange(text, indices, tag);
+	if (!range) {
+		return [];
+	}
+	const raw = text.slice(range.start, range.end);
+	const open = /^<(?:[^>"']|"[^"]*"|'[^']*')*>/.exec(raw)?.[0];
+	if (!open) {
+		return [];
+	}
+	const content = value.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;');
+	if (open.endsWith('/>')) {
+		return [{ start: range.start + open.length - 2, end: range.end, text: '>' + content + '</' + tag + '>' }];
+	}
+	return [{ start: range.start + open.length, end: range.start + raw.lastIndexOf('</'), text: content }];
+}
+
+// Each line is indented one level below the parent.
+export function insertChildren(text: string, indices: number[], tag: string, lines: string[]): TextEditPlan[] {
+	const range = elementRange(text, indices, tag);
+	if (!range || !lines.length) {
 		return [];
 	}
 	const indent = /^[\t ]*/.exec(text.slice(text.lastIndexOf('\n', range.start) + 1))?.[0] ?? '';
 	const eol = text.includes('\r\n') ? '\r\n' : '\n';
 	const childIndent = indent + (indent.includes('\t') ? '\t' : '  ');
-	const body = fragments.map(fragment => childIndent + fragment).join(eol);
+	const body = lines.map(line => childIndent + line).join(eol);
 	if (text.slice(range.end - 2, range.end) === '/>') {
-		return [{ start: range.end - 2, end: range.end, text: '>' + eol + body + eol + indent + '</Layout>' }];
+		return [{ start: range.end - 2, end: range.end, text: '>' + eol + body + eol + indent + '</' + tag + '>' }];
 	}
-	const close = text.lastIndexOf('</Layout', range.end - 1);
+	const close = text.lastIndexOf('</' + tag, range.end - 1);
 	if (close <= range.start) {
 		return [];
 	}
@@ -128,7 +152,7 @@ export function insertComponents(text: string, indices: number[], fragments: str
 	return [{ start: close, end: close, text: eol + body + eol + indent }];
 }
 
-export function removeComponent(text: string, indices: number[], tag: string): TextEditPlan | undefined {
+export function removeElement(text: string, indices: number[], tag: string): TextEditPlan | undefined {
 	const range = elementRange(text, indices, tag);
 	if (!range) {
 		return;

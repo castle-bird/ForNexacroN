@@ -76,7 +76,7 @@ suite('Phase 1a core & project', () => {
 
 		const project = await loadNexacroProject(found.xprjPath);
 		assert.deepEqual(project.screenIds, ['Desktop_screen']);
-		assert.deepEqual(project.appVariables.datasets, ['gds_user']);
+		assert.deepEqual(project.appVariables.datasets, [{ id: 'gds_user', columns: ['USER_ID', 'LEVEL'] }]);
 		assert.equal(reverseServiceUri(project, fixtureForm), 'Base::Form_Sample.xfdl');
 		assert.equal(
 			resolveServiceUri(project, 'lib::common.xjs'),

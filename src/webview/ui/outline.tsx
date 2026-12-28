@@ -68,8 +68,7 @@ export function Outline({ form, items, selected, select }: OutlineProps) {
 		.map(node => [node.tagName, node.id || node.getAttribute('componentid') || node.getAttribute('name')].join(' '))
 		.filter(label => label.toLowerCase().includes(filter));
 	return (
-		<section className="fnx-outline">
-			<strong>Outline</strong>
+		<>
 			<input className="fnx-api-search" placeholder="ID 또는 유형 검색" aria-label="Outline 검색"
 				value={query} onChange={event => setQuery(event.target.value)} />
 			<div className="fnx-tree" ref={tree}>
@@ -78,6 +77,6 @@ export function Outline({ form, items, selected, select }: OutlineProps) {
 				{extra.map((label, index) => <div className="fnx-api-empty" key={index}>{label} · 읽기 전용</div>)}
 				{filter && !rows.length && !extra.length && <div className="fnx-api-empty">검색 결과가 없습니다.</div>}
 			</div>
-		</section>
+		</>
 	);
 }

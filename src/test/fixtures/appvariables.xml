@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <AppVariables version="2.0">
   <Datasets>
-    <Dataset id="gds_user"/>
+    <Dataset id="gds_user"><ColumnInfo><ConstColumn id="LEVEL"/><Column id="USER_ID"/></ColumnInfo></Dataset>
   </Datasets>
   <Variables>
     <Variable id="gv_env"/>

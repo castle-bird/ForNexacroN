@@ -1,0 +1,159 @@
+import { useEffect, useRef, useState } from 'react';
+import { planAttributes } from '../../core/designEdit';
+import type { DatasetSummary } from '../../core/protocol';
+import type { TextEditPlan } from '../../core/xfdl';
+import { indices } from './componentTools';
+import {
+	cellOf, codeNotice, columnsOf, datasetIdProblem, idProblem, newColumn, newRow, references, remove, rename, setCell, storedCells,
+} from './datasetTools';
+import { Choice, TextField } from './fields';
+
+const columnTypes = ['STRING', 'INT', 'FLOAT', 'BIGDECIMAL', 'DATE', 'TIME', 'DATETIME', 'BLOB'];
+const pageSize = 100;
+
+export function ObjectList({ form, globals, open, add }: {
+	form: Element;
+	globals: readonly DatasetSummary[];
+	open: (index: number) => void;
+	add: () => void;
+}) {
+	const datasets = [...form.querySelectorAll(':scope > Objects > Dataset')];
+	const others = [...form.querySelectorAll(':scope > Objects > *')].filter(node => node.tagName !== 'Dataset');
+	return (
+		<div className="fnx-objects">
+			<button type="button" className="fnx-tool-btn" onClick={add}>+ Dataset</button>
+			{datasets.map((node, index) => (
+				<button type="button" key={index} data-dataset={node.id} title="Dataset 편집" onClick={() => open(index)}>
+					<span>{node.id}</span>
+					<small>{columnsOf(node).length}열 · {node.querySelectorAll(':scope > Rows > Row').length}행</small>
+				</button>
+			))}
+			{others.map((node, index) => (
+				<div key={index}><span>{node.id}</span><small>{node.tagName} · 읽기 전용</small></div>
+			))}
+			{globals.map(item => (
+				<div key={item.id}><span>{item.id}</span><small>전역 · {item.columns.length}열</small></div>
+			))}
+			{!datasets.length && !others.length && !globals.length && <p className="fnx-api-empty">등록된 Dataset이 없습니다.</p>}
+		</div>
+	);
+}
+
+export function DatasetEditor({ xml, form, dataset, message, apply, fail, notify, close }: {
+	xml: string;
+	form: Element;
+	dataset: Element;
+	message: string;
+	apply: (edits: TextEditPlan[]) => boolean;
+	fail: (message: string) => void;
+	notify: (message: string) => void;
+	close: () => void;
+}) {
+	const dialog = useRef<HTMLDialogElement>(null);
+	const [limit, setLimit] = useState(pageSize);
+	useEffect(() => dialog.current?.showModal(), []);
+
+	const columns = columnsOf(dataset);
+	const fields = columns.filter(column => column.tagName === 'Column');
+	const rows = [...dataset.querySelectorAll(':scope > Rows > Row')];
+
+	function changeId(column: Element | undefined, id: string) {
+		const before = (column ?? dataset).id;
+		if (apply(rename(xml, form, dataset, column, id))) {
+			notify(codeNotice(form, before));
+		}
+	}
+
+	function drop(column?: Element) {
+		const target = column ?? dataset;
+		const used = references(form, dataset.id, column?.id);
+		if (used.length) {
+			const names = new Set(used.map(({ element }) => element.getAttribute('compid') || element.closest('[binddataset]')?.id || element.id));
+			fail([...names].join(', ') + '에서 ' + target.id + '을(를) 사용 중입니다. 바인딩을 먼저 해제해 주세요.');
+			return;
+		}
+		const edits = remove(xml, target);
+		for (const cell of column ? storedCells(dataset, column.id) : []) {
+			edits.push(...remove(xml, cell));
+		}
+		if (apply(edits)) {
+			notify(codeNotice(form, target.id));
+			if (!column) {
+				close();
+			}
+		}
+	}
+
+	return (
+		<dialog ref={dialog} className="fnx-dataset" aria-label="Dataset 편집" onClose={close}>
+			<header>
+				<strong>Dataset</strong>
+				<TextField label="Dataset ID" value={dataset.id} validate={id => datasetIdProblem(form, id)}
+					commit={id => changeId(undefined, id)} />
+				<button type="button" className="fnx-tool-btn" onClick={() => drop()}>Dataset 삭제</button>
+				<button type="button" className="fnx-tool-btn" onClick={close}>닫기</button>
+			</header>
+			{message && <div className="fnx-banner fnx-banner-warn">{message}</div>}
+			<section>
+				<h3>컬럼 {columns.length} <button type="button" className="fnx-tool-btn" onClick={() => apply(newColumn(xml, dataset))}>+ 컬럼</button></h3>
+				<div className="fnx-dataset-table">
+					<table>
+						<thead><tr><th>ID</th><th>type</th><th>size</th><th>고정값</th><th /></tr></thead>
+						<tbody>
+							{columns.map((column, index) => {
+								const change = (name: string) => (value: string) =>
+									void apply(planAttributes(xml, indices(column), column.tagName, { [name]: value }));
+								const get = (name: string) => column.getAttribute(name) ?? '';
+								return (
+									<tr key={index}>
+										<td><TextField label={column.id + ' ID'} value={column.id}
+											validate={id => idProblem(id, columns.map(other => other.id))}
+											commit={id => changeId(column, id)} /></td>
+										<td><Choice label={column.id + ' type'} value={get('type')} options={columnTypes} empty="기본"
+											commit={change('type')} /></td>
+										<td><TextField label={column.id + ' size'} value={get('size')} commit={change('size')}
+											validate={size => /^\d+$/.test(size) ? undefined : '숫자로 입력해 주세요.'} /></td>
+										<td>{column.tagName === 'ConstColumn' &&
+											<TextField label={column.id + ' 고정값'} value={get('value')} commit={change('value')} />}</td>
+										<td><button type="button" className="fnx-mini-btn" aria-label={column.id + ' 컬럼 삭제'}
+											onClick={() => drop(column)}>삭제</button></td>
+									</tr>
+								);
+							})}
+						</tbody>
+					</table>
+				</div>
+			</section>
+			<section>
+				<h3>행 {rows.length} <button type="button" className="fnx-tool-btn" disabled={!fields.length} onClick={() => {
+					if (apply(newRow(xml, dataset))) {
+						setLimit(Math.max(limit, rows.length + 1));
+					}
+				}}>+ 행</button></h3>
+				<div className="fnx-dataset-table">
+					<table>
+						<thead><tr><th>#</th>{fields.map((column, index) => <th key={index}>{column.id}</th>)}<th /></tr></thead>
+						<tbody>
+							{rows.slice(0, limit).map((row, index) => (
+								<tr key={index}>
+									<th>{index}</th>
+									{fields.map((column, position) => (
+										<td key={position}><TextField label={index + '행 ' + column.id} value={cellOf(row, column.id)?.textContent ?? ''}
+											commit={value => void apply(setCell(xml, row, column.id, value))} /></td>
+									))}
+									<td><button type="button" className="fnx-mini-btn" aria-label={index + '행 삭제'}
+										onClick={() => apply(remove(xml, row))}>삭제</button></td>
+								</tr>
+							))}
+						</tbody>
+					</table>
+				</div>
+				{rows.length > limit && (
+					<button type="button" className="fnx-tool-btn" onClick={() => setLimit(limit + pageSize)}>
+						나머지 {rows.length - limit}행 중 {Math.min(pageSize, rows.length - limit)}행 더 보기
+					</button>
+				)}
+			</section>
+		</dialog>
+	);
+}

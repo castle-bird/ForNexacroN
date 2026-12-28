@@ -268,10 +268,6 @@ body,
 	border-top: 1px solid var(--vscode-panel-border, #383838);
 }
 
-.fnx-outline strong {
-	padding: 9px 12px;
-}
-
 .fnx-outline input {
 	margin: 0 10px 6px;
 	flex-shrink: 0;
@@ -409,6 +405,8 @@ body,
 	border-top: 1px solid var(--vscode-panel-border, #383838);
 }
 
+.fnx-dataset input,
+.fnx-dataset select,
 .fnx-properties input,
 .fnx-properties select {
 	min-width: 0;
@@ -421,13 +419,120 @@ body,
 	font: inherit;
 }
 
+.fnx-dataset input:focus,
+.fnx-dataset select:focus,
 .fnx-properties input:focus,
 .fnx-properties select:focus {
 	outline: 1px solid var(--vscode-focusBorder, #0078d4);
 }
 
+.fnx-dataset input:invalid,
 .fnx-properties input:invalid {
 	outline: 1px solid var(--vscode-inputValidation-errorBorder, #f48771);
+}
+
+.fnx-objects {
+	overflow: auto;
+	padding: 0 8px 8px;
+}
+
+.fnx-objects > button[data-dataset],
+.fnx-objects > div {
+	display: flex;
+	justify-content: space-between;
+	gap: 8px;
+	width: 100%;
+	box-sizing: border-box;
+	padding: 6px 4px;
+	border: 0;
+	background: transparent;
+	color: inherit;
+	font: inherit;
+	text-align: left;
+}
+
+.fnx-objects > button[data-dataset] {
+	cursor: pointer;
+}
+
+.fnx-objects > button[data-dataset]:hover {
+	background: var(--vscode-list-hoverBackground, #333);
+}
+
+.fnx-objects span {
+	overflow: hidden;
+	text-overflow: ellipsis;
+}
+
+.fnx-objects small {
+	flex-shrink: 0;
+	opacity: .8;
+}
+
+.fnx-dataset {
+	width: min(920px, 92vw);
+	max-height: 86vh;
+	box-sizing: border-box;
+	padding: 14px 16px;
+	overflow: auto;
+	border: 1px solid var(--vscode-panel-border, #444);
+	border-radius: 6px;
+	color: var(--vscode-foreground, #ccc);
+	background: var(--vscode-editor-background, #1f1f1f);
+	font-size: 12px;
+}
+
+.fnx-dataset::backdrop {
+	background: #0008;
+}
+
+.fnx-dataset header {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+}
+
+.fnx-dataset header button:nth-of-type(1) {
+	margin-left: auto;
+}
+
+.fnx-dataset h3 {
+	margin: 16px 0 6px;
+	font-size: 12px;
+}
+
+.fnx-dataset h3 button {
+	margin-left: 8px;
+}
+
+.fnx-dataset-table {
+	max-height: 32vh;
+	overflow: auto;
+}
+
+.fnx-dataset table {
+	border-collapse: collapse;
+}
+
+.fnx-dataset th,
+.fnx-dataset td {
+	padding: 2px 4px 2px 0;
+	font-weight: normal;
+	text-align: left;
+	white-space: nowrap;
+}
+
+.fnx-dataset thead th {
+	position: sticky;
+	top: 0;
+	padding: 4px 6px 4px 0;
+	color: var(--vscode-descriptionForeground, #aaa);
+	background: var(--vscode-editor-background, #1f1f1f);
+}
+
+.fnx-dataset td input {
+	width: 130px;
+	box-sizing: border-box;
 }
 
 .fnx-form-host {

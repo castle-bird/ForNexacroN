@@ -1,0 +1,128 @@
+import { insertChildren, planAttributes, planText, removeElement } from '../../core/designEdit';
+import type { TextEditPlan } from '../../core/xfdl';
+import { indices } from './componentTools';
+
+const identifier = /^[\p{L}_][\p{L}\p{N}_]*$/u;
+
+export function columnsOf(dataset: Element) {
+	return [...dataset.querySelectorAll(':scope > ColumnInfo > Column, :scope > ColumnInfo > ConstColumn')];
+}
+
+// Components, Objects and BindItems are all members of the same Form.
+function memberIds(form: Element) {
+	return new Set([...form.querySelectorAll(':scope > Layouts > Layout > *, :scope > Objects > *, :scope > Bind > *')]
+		.map(node => node.id));
+}
+
+export function idProblem(id: string, taken: Iterable<string>) {
+	if (!identifier.test(id)) {
+		return 'ID는 문자 또는 밑줄로 시작하고 문자, 숫자, 밑줄만 사용할 수 있습니다.';
+	}
+	return new Set(taken).has(id) ? '이미 사용 중인 ID입니다.' : undefined;
+}
+
+export function datasetIdProblem(form: Element, id: string) {
+	return idProblem(id, memberIds(form));
+}
+
+function nextId(prefix: string, used: Set<string>, pad = 1) {
+	let n = 0;
+	while (used.has(prefix + String(n).padStart(pad, '0'))) {
+		n++;
+	}
+	return prefix + String(n).padStart(pad, '0');
+}
+
+function insertInto(xml: string, parent: Element, section: string, lines: string[]): TextEditPlan[] {
+	const target = parent.querySelector(':scope > ' + section);
+	return target
+		? insertChildren(xml, indices(target), section, lines)
+		: insertChildren(xml, indices(parent), parent.tagName,
+			['<' + section + '>', ...lines.map(line => '  ' + line), '</' + section + '>']);
+}
+
+export function newDataset(xml: string, form: Element) {
+	const id = nextId('Dataset', memberIds(form), 2);
+	return insertInto(xml, form, 'Objects', ['<Dataset id="' + id + '">', '  <ColumnInfo/>', '</Dataset>']);
+}
+
+export function newColumn(xml: string, dataset: Element) {
+	const id = nextId('Column', new Set(columnsOf(dataset).map(column => column.id)));
+	return insertInto(xml, dataset, 'ColumnInfo', ['<Column id="' + id + '" type="STRING" size="256"/>']);
+}
+
+export function newRow(xml: string, dataset: Element) {
+	return insertInto(xml, dataset, 'Rows', ['<Row/>']);
+}
+
+export function cellOf(row: Element, column: string) {
+	return [...row.children].find(node => node.tagName === 'Col' && node.id === column);
+}
+
+export function setCell(xml: string, row: Element, column: string, value: string): TextEditPlan[] {
+	const cell = cellOf(row, column);
+	if (!cell) {
+		const content = value.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;');
+		return insertChildren(xml, indices(row), 'Row', ['<Col id="' + column + '">' + content + '</Col>']);
+	}
+	return value ? planText(xml, indices(cell), 'Col', value) : remove(xml, cell);
+}
+
+export function remove(xml: string, node: Element): TextEditPlan[] {
+	const edit = removeElement(xml, indices(node), node.tagName);
+	return edit ? [edit] : [];
+}
+
+export function storedCells(dataset: Element, column: string) {
+	return [...dataset.querySelectorAll(':scope > Rows Col')].filter(node => node.id === column);
+}
+
+// Find form XML that points at a Dataset, or at one of its columns.
+export function references(form: Element, dataset: string, column?: string) {
+	const found: { element: Element; name: string; prefix: string }[] = [];
+	for (const element of form.querySelectorAll('BindItem, [binddataset], [innerdataset]')) {
+		for (const name of ['datasetid', 'binddataset', 'innerdataset']) {
+			if (element.getAttribute(name) !== dataset) {
+				continue;
+			}
+			if (column === undefined) {
+				found.push({ element, name, prefix: '' });
+				continue;
+			}
+			for (const attr of element.attributes) {
+				if (/column(?:id)?$/.test(attr.name) && attr.value === column) {
+					found.push({ element, name: attr.name, prefix: '' });
+				}
+			}
+			for (const cell of name === 'binddataset' ? element.querySelectorAll('Cell') : []) {
+				for (const attr of cell.attributes) {
+					if (attr.value === 'bind:' + column) {
+						found.push({ element: cell, name: attr.name, prefix: 'bind:' });
+					}
+				}
+			}
+		}
+	}
+	return found;
+}
+
+export function rename(xml: string, form: Element, dataset: Element, column: Element | undefined, id: string) {
+	const target = column ?? dataset;
+	const edits = planAttributes(xml, indices(target), target.tagName, { id });
+	for (const { element, name, prefix } of references(form, dataset.id, column?.id)) {
+		edits.push(...planAttributes(xml, indices(element), element.tagName, { [name]: prefix + id }));
+	}
+	for (const cell of column ? storedCells(dataset, column.id) : []) {
+		edits.push(...planAttributes(xml, indices(cell), 'Col', { id }));
+	}
+	return edits;
+}
+
+// Script and expressions are never rewritten, so tell the user when an old ID remains.
+export function codeNotice(form: Element, id: string) {
+	const expressions = [...form.querySelectorAll('*')].flatMap(node => [...node.attributes])
+		.filter(attr => attr.name === 'expr' || attr.value.startsWith('expr:')).map(attr => attr.value);
+	const code = [form.querySelector(':scope > Script')?.textContent ?? '', ...expressions].join('\n');
+	const word = new RegExp('(?<![\\p{L}\\p{N}_$])' + id.replace(/[^\p{L}\p{N}_]/gu, '\\$&') + '(?![\\p{L}\\p{N}_$])', 'u');
+	return word.test(code) ? 'Script 또는 수식에 ' + id + '이(가) 남아 있습니다. 해당 코드를 직접 확인해 주세요.' : '';
+}

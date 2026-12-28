@@ -23,7 +23,7 @@ export default async function (page) {
 	await page.evaluate(() => document.querySelector('.fnx-tab').click());
 	await page.waitForSelector('pierce/[data-component="Save"]');
 	await page.click('pierce/[data-component="Save"]');
-	await page.click('.fnx-inspector-tabs button:last-child');
+	await page.click('.fnx-inspector-tabs button:nth-child(2)');
 	await page.type('.fnx-events input', 'save_on');
 	assert.match(await page.$eval('.fnx-events button', el => el.textContent), /Save_onclick/);
 	const version = await page.evaluate(() => window.getMockState().docVersion);

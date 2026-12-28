@@ -2,6 +2,7 @@ import { execFile } from 'node:child_process';
 import { readdir, readFile, realpath } from 'node:fs/promises';
 import path from 'node:path';
 import { isTag, type ChildNode, type Element } from 'domhandler';
+import type { DatasetSummary } from '../core/protocol';
 import { parseXmlDom, stripBom } from '../core/xfdl';
 
 export interface ProjectRootInfo {
@@ -19,7 +20,7 @@ interface ServiceDef {
 }
 
 interface AppVariableSummary {
-	datasets: string[];
+	datasets: DatasetSummary[];
 	variables: string[];
 	dataObjects: string[];
 }
@@ -147,7 +148,9 @@ export async function loadNexacroProject(xprjPath: string): Promise<NexacroProje
 		const avDom = parseXmlDom(avText);
 		for (const ds of findAllTags(avDom, 'Dataset')) {
 			if (ds.attribs.id) {
-				appVariables.datasets.push(ds.attribs.id);
+				const columns = [...findAllTags([ds], 'Column'), ...findAllTags([ds], 'ConstColumn')]
+					.map(column => column.attribs.id).filter(Boolean);
+				appVariables.datasets.push({ id: ds.attribs.id, columns });
 			}
 		}
 		for (const v of findAllTags(avDom, 'Variable')) {
