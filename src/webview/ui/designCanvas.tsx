@@ -6,6 +6,7 @@ import type { TextEditPlan } from '../../core/xfdl';
 import { planEventHandler } from '../../core/eventHandler';
 import type { MetaObject } from '../../core/metainfoTypes';
 import { useEditorStore } from '../store';
+import { Outline } from './outline';
 import type { CodeEditorHandle } from '../editor/codeEditor';
 import { allocator, baseLayout, copyItems, defaults, deletionBlock, indices, newComponent, pasteItems, type Component } from './componentTools';
 
@@ -250,6 +251,7 @@ export function DesignCanvas({ text, theme, source, onScript, onInclude }: {
 	const [root, setRoot] = useState<ShadowRoot>();
 	const [selected, setSelected] = useState<string[]>([]);
 	const [palette, setPalette] = useState(false);
+	const [outline, setOutline] = useState(true);
 	const [tool, setTool] = useState<string>();
 	const placementHint = useRef<HTMLSpanElement>(null);
 	const selection = form ? selected.map(key => findItem(form.items, key)).filter((item): item is Component => !!item) : [];
@@ -481,6 +483,17 @@ export function DesignCanvas({ text, theme, source, onScript, onInclude }: {
 		}
 	}
 
+	function selectFromTree(item?: Component) {
+		setTool(undefined);
+		setDrag(undefined);
+		setError('');
+		setSelected(item ? [item.key] : []);
+		const selector = item ? '[data-path="' + CSS.escape(item.key) + '"]' : '#nexacontainer';
+		requestAnimationFrame(() => {
+			root?.querySelector(selector)?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+		});
+	}
+
 	function begin(event: PointerEvent<HTMLDivElement>, item: Component) {
 		event.stopPropagation();
 		if (!event.isPrimary || event.button !== 0) {
@@ -546,6 +559,7 @@ export function DesignCanvas({ text, theme, source, onScript, onInclude }: {
 				{rect && <span>X {formatPixel(rect.x)}　Y {formatPixel(rect.y)}</span>}
 				<span>{formatPixel(rect?.width ?? form.width)} × {formatPixel(rect?.height ?? form.height)}</span>
 				<span className="fnx-design-mode">{theme ? 'Desktop 테마' : '기본 스타일'}</span>
+				<button className="fnx-tool-btn" aria-pressed={outline} onClick={() => setOutline(!outline)}>Outline</button>
 				<select aria-label="배율" value={zoom} onChange={event => setZoom(Number(event.target.value))}>
 					{[25, 50, 75, 100, 125, 150, 200].map(value => <option key={value} value={value}>{value}%</option>)}
 				</select>
@@ -599,17 +613,22 @@ export function DesignCanvas({ text, theme, source, onScript, onInclude }: {
 						</div>, root,
 					)}
 				</div>
-				{selection.length === 1 && active && defaults.has(active.element.tagName) && (
+				{(outline || (selection.length === 1 && active && defaults.has(active.element.tagName))) && (
 					<aside className="fnx-inspector">
-						<div className="fnx-inspector-tabs">
-							{(['Property', 'Event'] as const).map(tab => (
-								<button key={tab} className="fnx-tab" aria-pressed={panel === tab} onClick={() => setPanel(tab)}>{tab}</button>
-							))}
-						</div>
-						{panel === 'Property' ? <Properties key={active.key} item={active} commit={commit} /> : (
-							<Events key={active.key} element={active.element} object={objectFor(active.element)}
-								open={name => openEvent(active.element, name, active.key.slice(active.key.indexOf('/') + 1))} />
+						{selection.length === 1 && active && defaults.has(active.element.tagName) && (
+							<div className="fnx-inspector-top">
+								<div className="fnx-inspector-tabs">
+									{(['Property', 'Event'] as const).map(tab => (
+										<button key={tab} className="fnx-tab" aria-pressed={panel === tab} onClick={() => setPanel(tab)}>{tab}</button>
+									))}
+								</div>
+								{panel === 'Property' ? <Properties key={active.key} item={active} commit={commit} /> : (
+									<Events key={active.key} element={active.element} object={objectFor(active.element)}
+										open={name => openEvent(active.element, name, active.key.slice(active.key.indexOf('/') + 1))} />
+								)}
+							</div>
 						)}
+						{outline && <Outline form={form.element} items={form.items} selected={selected} select={selectFromTree} />}
 					</aside>
 				)}
 			</div>

@@ -246,11 +246,106 @@ body,
 }
 
 .fnx-inspector {
+	display: flex;
+	flex-direction: column;
 	width: min(260px, 36%);
 	overflow: auto;
 	background: var(--vscode-sideBar-background, #252526);
 	border-left: 1px solid var(--vscode-panel-border, #383838);
 	font-size: 12px;
+}
+
+.fnx-inspector-top {
+	flex: 3 1 0;
+	overflow: auto;
+}
+
+.fnx-outline {
+	display: flex;
+	flex: 2 1 0;
+	flex-direction: column;
+	min-height: 0;
+	border-top: 1px solid var(--vscode-panel-border, #383838);
+}
+
+.fnx-outline strong {
+	padding: 9px 12px;
+}
+
+.fnx-outline input {
+	margin: 0 10px 6px;
+	flex-shrink: 0;
+}
+
+.fnx-tree {
+	overflow: auto;
+	padding-bottom: 6px;
+}
+
+.fnx-tree ul {
+	list-style: none;
+	padding: 0;
+	margin: 0;
+}
+
+.fnx-tree ul ul {
+	margin-left: 13px;
+	border-left: 1px solid var(--vscode-tree-indentGuidesStroke, #555);
+}
+
+.fnx-tree button {
+	border: none;
+	background: transparent;
+	color: inherit;
+	font: inherit;
+	cursor: pointer;
+	text-align: left;
+}
+
+.fnx-tree-root {
+	width: 100%;
+	padding: 5px 12px;
+}
+
+.fnx-tree-row {
+	display: flex;
+	align-items: center;
+}
+
+.fnx-tree-row:hover,
+.fnx-tree-root:hover {
+	background: var(--vscode-list-hoverBackground, #333);
+}
+
+.fnx-tree-row[data-selected=true] {
+	background: var(--vscode-list-activeSelectionBackground, #074c80);
+	color: var(--vscode-list-activeSelectionForeground, white);
+}
+
+.fnx-disclosure {
+	flex: 0 0 21px;
+}
+
+.fnx-tree button[data-outline] {
+	display: flex;
+	flex: 1;
+	justify-content: space-between;
+	align-items: center;
+	min-width: 0;
+	gap: 6px;
+	padding: 5px 10px 5px 0;
+}
+
+.fnx-tree button span {
+	white-space: nowrap;
+	overflow: hidden;
+	text-overflow: ellipsis;
+}
+
+.fnx-tree small {
+	flex-shrink: 0;
+	font-size: 11px;
+	opacity: .8;
 }
 
 .fnx-inspector-tabs {
