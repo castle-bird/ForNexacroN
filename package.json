@@ -155,6 +155,13 @@
           "default": "es2015",
           "description": "xscript5.1 호환성 검사에 적용할 ECMAScript 버전"
         },
+        "for-nexacro-n.quickViewProxyOrigins": {
+          "type": "array",
+          "items": { "type": "string" },
+          "default": [],
+          "scope": "application",
+          "description": "QuickView가 동일 출처 프록시로 연결할 백엔드 출처 목록입니다. 사용자 설정에서 HTTP(S) 출처(예: https://api.example.com)를 지정해 주세요."
+        },
         "for-nexacro-n.transactionWrappers": {
           "type": "array",
           "default": [],

@@ -1,6 +1,7 @@
 import type { SdkMetaIndex } from './metainfoTypes';
 
 export type JsVersion = 'es5' | 'es2015';
+export type BuildStatus = 'idle' | 'building' | 'ready' | 'failed' | 'blocked';
 
 export interface IncludedScriptInfo {
 	specifier: string;
@@ -67,14 +68,17 @@ interface IncludesPayload {
 }
 
 export type ToWebview =
+	| { type: 'fileLock'; locked: boolean }
 	| DocumentPayload
 	| CodeAckPayload
 	| MetaInfoPayload
 	| ProjectInfoPayload
-	| IncludesPayload;
+	| IncludesPayload
+	| { type: 'buildStatus'; status: BuildStatus; message?: string };
 
 export type ToExtension =
 	| { type: 'ready' }
 	| { type: 'setCode'; requestId: number; target: 'source' | 'script'; version: number; text: string }
 	| { type: 'openInclude'; specifier: string; line?: number }
+	| { type: 'openQuickView' }
 	| { type: 'openSetup' };

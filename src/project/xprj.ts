@@ -292,7 +292,7 @@ export interface DeployRunResult {
 /** `nexacrodeploy.exe` 또는 테스트용 스텁 프로세스를 실행한다. */
 export function runDeployCommand(executable: string, args: readonly string[], cwd?: string): Promise<DeployRunResult> {
 	return new Promise((resolve, reject) => {
-		execFile(executable, [...args], { cwd, windowsHide: true }, (error, stdout, stderr) => {
+		execFile(executable, [...args], { cwd, windowsHide: true, timeout: 120_000, maxBuffer: 16 * 1024 * 1024 }, (error, stdout, stderr) => {
 			if (error && typeof error.code !== 'number') {
 				reject(error);
 				return;

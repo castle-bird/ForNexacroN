@@ -1,6 +1,6 @@
-import { useCallback, useEffect, useRef } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
-import type { ToExtension, ToWebview } from '../core/protocol';
+import type { BuildStatus, ToExtension, ToWebview } from '../core/protocol';
 import { CodeEditor, type CodeEditorHandle } from './editor/codeEditor';
 import { useEditorStore } from './store';
 import './style.css';
@@ -13,8 +13,12 @@ interface VsCodeApi {
 declare function acquireVsCodeApi(): VsCodeApi;
 
 const vscodeApi = acquireVsCodeApi();
+const buildLabels: Record<BuildStatus, string> = {
+	idle: '미빌드', building: '빌드 중…', ready: '빌드 성공', failed: '빌드 실패', blocked: '빌드 차단',
+};
 
 function App() {
+	const [locked, setLocked] = useState(false);
 	const doc = useEditorStore(s => s.doc);
 	const meta = useEditorStore(s => s.meta);
 	const metaSource = useEditorStore(s => s.metaSource);
@@ -32,6 +36,7 @@ function App() {
 	const setErrorBanner = useEditorStore(s => s.setErrorBanner);
 
 	const scriptEditorRef = useRef<CodeEditorHandle | null>(null);
+	const [build, setBuild] = useState<{ status: BuildStatus; message?: string }>({ status: 'idle' });
 
 	useEffect(() => {
 		const onMessage = (event: MessageEvent<ToWebview>) => {
@@ -49,6 +54,10 @@ function App() {
 				setProject(msg.project);
 			} else if (msg.type === 'includes') {
 				setIncludes(msg.files);
+			} else if (msg.type === 'buildStatus') {
+				setBuild(msg);
+			} else if (msg.type === 'fileLock') {
+				setLocked(msg.locked);
 			}
 		};
 		window.addEventListener('message', onMessage);
@@ -116,8 +125,25 @@ function App() {
 							JS API
 						</button>
 					)}
+					{project?.formServiceUri && (
+						<button
+							type="button"
+							className="fnx-tool-btn"
+							disabled={build.status === 'building'}
+							title={build.message ?? buildLabels[build.status]}
+							onClick={() => vscodeApi.postMessage({ type: 'openQuickView' })}
+						>
+							QuickView · {buildLabels[build.status]}
+						</button>
+					)}
 				</div>
 			</header>
+
+			{locked && (
+				<div className="fnx-banner fnx-banner-warn">
+					다른 프로그램이 파일을 잠가 저장할 수 없습니다. Nexacro Studio 등에서 이 화면을 닫고 다시 저장해 주세요. QuickView는 저장 전에도 사용할 수 있습니다.
+				</div>
+			)}
 
 			{doc?.encodingWarning && (
 				<div className="fnx-banner fnx-banner-warn" data-testid="encoding-banner">

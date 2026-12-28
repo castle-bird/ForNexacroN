@@ -1,4 +1,4 @@
-import { readFile } from 'node:fs/promises';
+import { open, readFile } from 'node:fs/promises';
 import path from 'node:path';
 import * as vscode from 'vscode';
 import { analyzeFormCalls } from '../core/calls';
@@ -14,6 +14,7 @@ import {
 	type NexacroProject,
 } from '../project/xprj';
 import { applyTextEdit } from './documentEdit';
+import type { DeployController } from './deploy';
 import { getEditorSettings, getMetaCacheDir, pickProjectRoot, resolveInstall } from './setup';
 
 export const VIEW_TYPE = 'for-nexacro-n.designer';
@@ -27,14 +28,21 @@ export class ScreenSession {
 	private resourceGen = 0;
 	private includeGen = 0;
 	private encodingWarning?: string;
+	private lockCheck = 0;
 	private lastIncludeKey = '';
 
 	constructor(
 		private readonly context: vscode.ExtensionContext,
 		private readonly document: vscode.TextDocument,
 		private readonly panel: vscode.WebviewPanel,
+		private readonly deploy: DeployController,
 	) {
 		this.disposables.push(
+			deploy.onStatus(({ project, status, message }) => {
+				if (this.project?.xprjPath === project) {
+					this.post({ type: 'buildStatus', status, message });
+				}
+			}),
 			panel.webview.onDidReceiveMessage((msg: ToExtension) => {
 				void this.handleMessage(msg);
 			}),
@@ -46,9 +54,16 @@ export class ScreenSession {
 			}),
 			vscode.workspace.onDidSaveTextDocument(saved => {
 				if (saved.uri.toString() === this.document.uri.toString()) {
+					this.lockCheck++;
+					this.post({ type: 'fileLock', locked: false });
 					void this.refreshEncodingWarning();
 				} else if (saved.uri.fsPath.toLowerCase().endsWith('.xjs')) {
 					void this.refreshIncludes(true);
+				}
+			}),
+			vscode.window.onDidChangeWindowState(state => {
+				if (state.focused && panel.active) {
+					void this.checkFileLock();
 				}
 			}),
 			vscode.workspace.onDidChangeConfiguration(event => {
@@ -73,6 +88,7 @@ export class ScreenSession {
 			return;
 		}
 		if (msg.type === 'ready') {
+			void this.checkFileLock();
 			await this.refreshEncodingWarning(false);
 			this.sendDocumentSync();
 			if (!this.resourcesLoaded) {
@@ -85,6 +101,28 @@ export class ScreenSession {
 			await this.openIncludeFile(msg.specifier, msg.line);
 		} else if (msg.type === 'openSetup') {
 			await vscode.commands.executeCommand('for-nexacro-n.setup');
+		} else if (msg.type === 'openQuickView' && this.project) {
+			await this.editQueue;
+			void this.checkFileLock();
+			await this.deploy.open(this.project.xprjPath, this.document);
+		}
+	}
+
+	private async checkFileLock(): Promise<void> {
+		if (process.platform !== 'win32' || this.document.uri.scheme !== 'file') {
+			return;
+		}
+		const check = ++this.lockCheck;
+		let locked = false;
+		try {
+			// Open an existing file without truncating it or changing its contents.
+			const handle = await open(this.document.uri.fsPath, 'r+');
+			await handle.close();
+		} catch (error) {
+			locked = (error as NodeJS.ErrnoException).code === 'EBUSY';
+		}
+		if (!this.disposed && check === this.lockCheck) {
+			this.post({ type: 'fileLock', locked });
 		}
 	}
 
@@ -223,6 +261,7 @@ export class ScreenSession {
 		}
 
 		if (project) {
+			this.post({ type: 'buildStatus', ...this.deploy.status(project.xprjPath) });
 			this.post({
 				type: 'projectInfo',
 				project: {
