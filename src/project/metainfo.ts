@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto';
-import { mkdir, readFile, writeFile } from 'node:fs/promises';
+import { mkdir, readFile, stat, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { isTag, type ChildNode, type Element } from 'domhandler';
 import type {
@@ -19,7 +19,7 @@ export interface ParsedInfoChunk {
 	units: Record<string, string[]>;
 }
 
-const CACHE_SCHEMA_VERSION = 1;
+const CACHE_SCHEMA_VERSION = 2;
 
 /**
  * 단일 `.info` 평문 XML 파일을 파싱한다.
@@ -83,8 +83,25 @@ export async function loadSdkMetaIndex(options: {
 		? [...options.moduleUrls]
 		: ['CompBase.json', 'ComComp.json', 'Grid.json'];
 
+	const infoFiles = await collectInfoPaths(nexacrolibDir, options.language, modules);
+	const fileFingerprints = await mapLimit(infoFiles, 32, async (filePath) => {
+		try {
+			const s = await stat(filePath);
+			return `${filePath}:${s.size}:${Math.trunc(s.mtimeMs)}`;
+		} catch {
+			return `${filePath}:missing`;
+		}
+	});
+
 	const cacheKey = createHash('sha256')
-		.update(JSON.stringify({ v: CACHE_SCHEMA_VERSION, sdk: nexacrolibDir.toLowerCase(), version, lang: options.language, modules: [...modules].sort() }))
+		.update(JSON.stringify({
+			v: CACHE_SCHEMA_VERSION,
+			sdk: nexacrolibDir.toLowerCase(),
+			version,
+			lang: options.language,
+			modules,
+			fingerprints: fileFingerprints,
+		}))
 		.digest('hex')
 		.slice(0, 20);
 	const cacheFile = options.cacheDir ? path.join(options.cacheDir, `meta-${cacheKey}.json`) : undefined;
@@ -100,10 +117,10 @@ export async function loadSdkMetaIndex(options: {
 		}
 	}
 
-	const infoFiles = await collectInfoPaths(nexacrolibDir, options.language, modules);
 	const objects: Record<string, MetaObject> = {};
 	const enums: Record<string, MetaEnumValue[]> = {};
 	const units: Record<string, string[]> = {};
+	let hadReadError = false;
 
 	// 동시 파일 읽기 32개 제한
 	const chunks = await mapLimit(infoFiles, 32, async (filePath) => {
@@ -111,6 +128,7 @@ export async function loadSdkMetaIndex(options: {
 			const text = await readFile(filePath, 'utf8');
 			return parseMetaInfoXml(text);
 		} catch {
+			hadReadError = true;
 			return undefined;
 		}
 	});
@@ -146,7 +164,7 @@ export async function loadSdkMetaIndex(options: {
 		units,
 	};
 
-	if (cacheFile && options.cacheDir) {
+	if (cacheFile && options.cacheDir && !hadReadError) {
 		try {
 			await mkdir(options.cacheDir, { recursive: true });
 			await writeFile(cacheFile, JSON.stringify(index), 'utf8');
@@ -345,6 +363,7 @@ function applyInheritanceFallback(objects: Record<string, MetaObject>): void {
 			continue;
 		}
 		const ownNames = new Set(obj.properties.map(p => p.name));
+		const blockedUnused = new Set(obj.properties.filter(p => p.unused).map(p => p.name));
 		let parentId = obj.inheritance;
 		const visited = new Set<string>([obj.id]);
 		while (parentId && !visited.has(parentId)) {
@@ -354,7 +373,11 @@ function applyInheritanceFallback(objects: Record<string, MetaObject>): void {
 				break;
 			}
 			for (const prop of parent.properties) {
-				if (!ownNames.has(prop.name) && !prop.unused) {
+				if (prop.unused) {
+					blockedUnused.add(prop.name);
+					continue;
+				}
+				if (!ownNames.has(prop.name) && !blockedUnused.has(prop.name)) {
 					ownNames.add(prop.name);
 					obj.properties.push(prop);
 				}

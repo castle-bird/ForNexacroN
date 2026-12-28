@@ -120,16 +120,19 @@ function App() {
 			</header>
 
 			{doc?.encodingWarning && (
-				<div className="fnx-banner fnx-banner-warn">
+				<div className="fnx-banner fnx-banner-warn" data-testid="encoding-banner">
 					<span>{doc.encodingWarning}</span>
-					<button type="button" className="fnx-mini-btn" onClick={() => vscodeApi.postMessage({ type: 'convertUtf8' })}>
-						UTF-8로 변환
-					</button>
+				</div>
+			)}
+
+			{activeTab === 'script' && doc?.scriptReadonlyReason && (
+				<div className="fnx-banner fnx-banner-warn" data-testid="readonly-banner">
+					<span>{doc.scriptReadonlyReason}</span>
 				</div>
 			)}
 
 			{errorBanner && (
-				<div className="fnx-banner fnx-banner-err">
+				<div className="fnx-banner fnx-banner-err" data-testid="error-banner">
 					<span>{errorBanner}</span>
 					<button type="button" className="fnx-mini-btn" onClick={() => setErrorBanner(undefined)}>
 						닫기
@@ -140,45 +143,50 @@ function App() {
 			<main className="fnx-workspace">
 				{!doc ? (
 					<div className="fnx-loading">화면을 불러오고 있습니다...</div>
-				) : activeTab === 'source' ? (
-					<div className="fnx-editor-wrap">
-						<CodeEditor
-							key="source"
-							mode="source"
-							value={doc.text}
-							version={doc.version}
-							jsVersion={doc.jsVersion}
-							meta={meta}
-							includes={includes}
-							post={postMessage}
-							onOpenInclude={handleOpenInclude}
-						/>
-					</div>
 				) : (
-					<div className="fnx-script-split">
-						<div className="fnx-editor-wrap">
-							<CodeEditor
-								key="script"
-								ref={scriptEditorRef}
-								mode="script"
-								value={doc.scriptText}
-								version={doc.version}
-								jsVersion={doc.jsVersion}
-								meta={meta}
-								includes={includes}
-								post={postMessage}
-								onOpenInclude={handleOpenInclude}
-							/>
+					<>
+						{/* 두 탭을 모두 마운트 상태로 유지해 탭 전환 시 Undo 기록과 대기 중인 편집 큐를 보존한다 */}
+						<div className="fnx-tab-panel" hidden={activeTab !== 'source'}>
+							<div className="fnx-editor-wrap">
+								<CodeEditor
+									mode="source"
+									value={doc.text}
+									version={doc.version}
+									jsVersion={doc.jsVersion}
+									meta={meta}
+									includes={includes}
+									post={postMessage}
+									onOpenInclude={handleOpenInclude}
+								/>
+							</div>
 						</div>
-						{apiPanelOpen && (
-							<JsApiPane
-								meta={meta}
-								includes={includes}
-								onInsert={snippet => scriptEditorRef.current?.insertText(snippet)}
-								onOpenInclude={handleOpenInclude}
-							/>
-						)}
-					</div>
+						<div className="fnx-tab-panel" hidden={activeTab !== 'script'}>
+							<div className="fnx-script-split">
+								<div className="fnx-editor-wrap">
+									<CodeEditor
+										ref={scriptEditorRef}
+										mode="script"
+										value={doc.scriptText}
+										version={doc.version}
+										readOnly={Boolean(doc.scriptReadonlyReason)}
+										jsVersion={doc.jsVersion}
+										meta={meta}
+										includes={includes}
+										post={postMessage}
+										onOpenInclude={handleOpenInclude}
+									/>
+								</div>
+								{apiPanelOpen && (
+									<JsApiPane
+										meta={meta}
+										includes={includes}
+										onInsert={snippet => scriptEditorRef.current?.insertText(snippet)}
+										onOpenInclude={handleOpenInclude}
+									/>
+								)}
+							</div>
+						</div>
+					</>
 				)}
 			</main>
 		</div>

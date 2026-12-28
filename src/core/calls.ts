@@ -1,6 +1,6 @@
 import * as acorn from 'acorn';
 import * as acornLoose from 'acorn-loose';
-import { preprocessXscript } from './xscript';
+import { preprocessXscript, type PreprocessedXscript } from './xscript';
 
 export interface TransactionWrapperConfig {
 	name: string;
@@ -64,15 +64,19 @@ const DEFAULT_TRANSACTION: TransactionWrapperConfig = {
 	callback: 5,
 };
 
+const FUNCTION_AST_TYPES = new Set(['FunctionDeclaration', 'FunctionExpression', 'ArrowFunctionExpression']);
+
 /**
  * `xscript5.1` 스크립트에서 `this.transaction(...)`, 설정된 사내 래퍼, `nexacro.open`/`showModal`,
  * 그리고 `this.fn = function(...)` / `function fn(...)` 심볼 및 JSDoc을 추출한다.
+ * 변수 해석은 함수 스코프 단위로 분리하고, 트랜잭션은 `this.` 또는 최상위 호출만 인정한다.
  */
 export function analyzeFormCalls(
 	source: string,
 	wrappers: readonly TransactionWrapperConfig[] = [],
+	preprocessed?: PreprocessedXscript,
 ): FormCallAnalysis {
-	const pre = preprocessXscript(source);
+	const pre = preprocessed ?? preprocessXscript(source);
 	const ast = parseLooseJs(pre.js);
 	const lineStarts = computeLineStarts(source);
 	const wrapperMap = new Map<string, TransactionWrapperConfig>();
@@ -86,10 +90,34 @@ export function analyzeFormCalls(
 	const transactions: TransactionCall[] = [];
 	const popups: PopupCall[] = [];
 	const symbols: ScriptSymbol[] = [];
-	const stringConsts = collectStringVariables(ast);
 
-	walk(ast, (node) => {
-		if (node.type === 'FunctionDeclaration') {
+	const scopeStack: Array<Map<string, string>> = [new Map()];
+	const lookupStringVar = (name: string): string | undefined => {
+		for (let i = scopeStack.length - 1; i >= 0; i--) {
+			const hit = scopeStack[i].get(name);
+			if (hit !== undefined) {
+				return hit;
+			}
+		}
+		return undefined;
+	};
+
+	const visit = (node: AstNode | null | undefined): void => {
+		if (!node || typeof node !== 'object' || typeof node.type !== 'string') {
+			return;
+		}
+		const pushedScope = FUNCTION_AST_TYPES.has(node.type);
+		if (pushedScope) {
+			scopeStack.push(new Map());
+		}
+
+		if (node.type === 'VariableDeclarator') {
+			const id = node.id as AstNode | undefined;
+			const init = node.init as AstNode | undefined;
+			if (id?.type === 'Identifier' && typeof id.name === 'string' && init?.type === 'Literal' && typeof init.value === 'string') {
+				scopeStack[scopeStack.length - 1].set(id.name, init.value);
+			}
+		} else if (node.type === 'FunctionDeclaration') {
 			const id = node.id as AstNode | null;
 			if (id?.type === 'Identifier' && typeof id.name === 'string') {
 				symbols.push({
@@ -124,42 +152,63 @@ export function analyzeFormCalls(
 		} else if (node.type === 'CallExpression') {
 			const callee = node.callee as AstNode | undefined;
 			const args = (node.arguments as AstNode[] | undefined) ?? [];
-			const methodName = getCalleeMethodName(callee);
-			if (!methodName) {
-				return;
-			}
-			const txSpec = wrapperMap.get(methodName);
-			if (txSpec) {
-				const url = resolveStringArg(args[txSpec.url], stringConsts);
-				const svcId = resolveStringArg(args[txSpec.svcId], stringConsts);
-				if (url || svcId) {
-					transactions.push({
-						callee: methodName,
-						svcId,
-						url,
-						inDatasets: txSpec.inDs !== undefined ? resolveStringArg(args[txSpec.inDs], stringConsts) : undefined,
-						outDatasets: txSpec.outDs !== undefined ? resolveStringArg(args[txSpec.outDs], stringConsts) : undefined,
-						arguments: txSpec.args !== undefined ? resolveStringArg(args[txSpec.args], stringConsts) : undefined,
-						callback: txSpec.callback !== undefined ? resolveStringArg(args[txSpec.callback], stringConsts) : undefined,
-						start: node.start,
-						end: node.end,
-					});
+			const formMethod = getFormOrBareCalleeName(callee);
+			if (formMethod) {
+				const txSpec = wrapperMap.get(formMethod);
+				if (txSpec) {
+					const url = resolveStringArg(args[txSpec.url], lookupStringVar);
+					const svcId = resolveStringArg(args[txSpec.svcId], lookupStringVar);
+					if (url || svcId) {
+						transactions.push({
+							callee: formMethod,
+							svcId,
+							url,
+							inDatasets: txSpec.inDs !== undefined ? resolveStringArg(args[txSpec.inDs], lookupStringVar) : undefined,
+							outDatasets: txSpec.outDs !== undefined ? resolveStringArg(args[txSpec.outDs], lookupStringVar) : undefined,
+							arguments: txSpec.args !== undefined ? resolveStringArg(args[txSpec.args], lookupStringVar) : undefined,
+							callback: txSpec.callback !== undefined ? resolveStringArg(args[txSpec.callback], lookupStringVar) : undefined,
+							start: node.start,
+							end: node.end,
+						});
+					}
 				}
-			} else if (methodName === 'open' && isNexacroCall(callee)) {
-				const popupId = resolveStringArg(args[0], stringConsts);
-				const formUrl = resolveStringArg(args[1], stringConsts);
+			}
+
+			const memberName = getAnyMemberName(callee);
+			if (memberName === 'open' && isNexacroCall(callee)) {
+				const popupId = resolveStringArg(args[0], lookupStringVar);
+				const formUrl = resolveStringArg(args[1], lookupStringVar);
 				if (formUrl) {
 					popups.push({ kind: 'open', formUrl, popupId, start: node.start, end: node.end });
 				}
-			} else if (methodName === 'showModal') {
-				const formUrl = resolveStringArg(args[1], stringConsts) ?? resolveStringArg(args[0], stringConsts);
+			} else if (memberName === 'showModal') {
+				const formUrl = resolveStringArg(args[1], lookupStringVar) ?? resolveStringArg(args[0], lookupStringVar);
 				if (formUrl && (formUrl.includes('::') || formUrl.endsWith('.xfdl'))) {
 					popups.push({ kind: 'showModal', formUrl, start: node.start, end: node.end });
 				}
 			}
 		}
-	});
 
+		for (const key of Object.keys(node)) {
+			if (key === 'type' || key === 'start' || key === 'end' || key === 'loc') {
+				continue;
+			}
+			const value = node[key];
+			if (Array.isArray(value)) {
+				for (const item of value) {
+					visit(item as AstNode);
+				}
+			} else if (value && typeof value === 'object') {
+				visit(value as AstNode);
+			}
+		}
+
+		if (pushedScope) {
+			scopeStack.pop();
+		}
+	};
+
+	visit(ast);
 	return { transactions, popups, symbols };
 }
 
@@ -171,41 +220,7 @@ function parseLooseJs(js: string): AstNode {
 	}
 }
 
-function walk(node: AstNode | null | undefined, visit: (node: AstNode) => void): void {
-	if (!node || typeof node !== 'object' || typeof node.type !== 'string') {
-		return;
-	}
-	visit(node);
-	for (const key of Object.keys(node)) {
-		if (key === 'type' || key === 'start' || key === 'end' || key === 'loc') {
-			continue;
-		}
-		const value = node[key];
-		if (Array.isArray(value)) {
-			for (const item of value) {
-				walk(item as AstNode, visit);
-			}
-		} else if (value && typeof value === 'object') {
-			walk(value as AstNode, visit);
-		}
-	}
-}
-
-function collectStringVariables(ast: AstNode): Map<string, string> {
-	const map = new Map<string, string>();
-	walk(ast, (node) => {
-		if (node.type === 'VariableDeclarator') {
-			const id = node.id as AstNode | undefined;
-			const init = node.init as AstNode | undefined;
-			if (id?.type === 'Identifier' && typeof id.name === 'string' && init?.type === 'Literal' && typeof init.value === 'string') {
-				map.set(id.name, init.value);
-			}
-		}
-	});
-	return map;
-}
-
-function resolveStringArg(node: AstNode | undefined, vars: Map<string, string>): string | undefined {
+function resolveStringArg(node: AstNode | undefined, lookup: (name: string) => string | undefined): string | undefined {
 	if (!node) {
 		return undefined;
 	}
@@ -213,19 +228,34 @@ function resolveStringArg(node: AstNode | undefined, vars: Map<string, string>):
 		return node.value;
 	}
 	if (node.type === 'Identifier' && typeof node.name === 'string') {
-		return vars.get(node.name);
+		return lookup(node.name);
 	}
 	return undefined;
 }
 
-function getCalleeMethodName(callee: AstNode | undefined): string | undefined {
+/** `this.transaction(...)` 또는 최상위 `gfnTransaction(...)` 호출만 매칭한다(`otherObj.transaction()` 오탐 방지). */
+function getFormOrBareCalleeName(callee: AstNode | undefined): string | undefined {
 	if (!callee) {
 		return undefined;
 	}
 	if (callee.type === 'Identifier' && typeof callee.name === 'string') {
 		return callee.name;
 	}
-	if (callee.type === 'MemberExpression' && !callee.computed) {
+	if (
+		callee.type === 'MemberExpression'
+		&& !callee.computed
+		&& (callee.object as AstNode | undefined)?.type === 'ThisExpression'
+	) {
+		const prop = callee.property as AstNode | undefined;
+		if (prop?.type === 'Identifier' && typeof prop.name === 'string') {
+			return prop.name;
+		}
+	}
+	return undefined;
+}
+
+function getAnyMemberName(callee: AstNode | undefined): string | undefined {
+	if (callee?.type === 'MemberExpression' && !callee.computed) {
 		const prop = callee.property as AstNode | undefined;
 		if (prop?.type === 'Identifier' && typeof prop.name === 'string') {
 			return prop.name;

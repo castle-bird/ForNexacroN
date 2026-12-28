@@ -1,8 +1,8 @@
 import * as vscode from 'vscode';
 import { extractScriptBlock } from '../core/xfdl';
 import { lintXscript, preprocessXscript } from '../core/xscript';
-import { findProjectRoot, loadNexacroProject, resolveServiceUri } from '../project/xprj';
-import { getEditorSettings } from './setup';
+import { loadNexacroProject, resolveServiceUriSafe } from '../project/xprj';
+import { getEditorSettings, pickProjectRoot } from './setup';
 
 /**
  * 일반 VS Code 텍스트 편집기로 열린 `.xjs`(XML 래퍼) 파일에
@@ -27,6 +27,16 @@ export function registerXjsSupport(context: vscode.ExtensionContext): void {
 			]);
 			return;
 		}
+		if (block.readonlyReason) {
+			collection.set(doc.uri, [
+				new vscode.Diagnostic(
+					new vscode.Range(doc.positionAt(block.tagStart), doc.positionAt(block.tagEnd)),
+					block.readonlyReason,
+					vscode.DiagnosticSeverity.Warning,
+				),
+			]);
+			return;
+		}
 		const { jsVersion } = getEditorSettings(doc.uri);
 		const issues = lintXscript(block.text, jsVersion);
 		const diagnostics = issues.map((issue) => {
@@ -44,21 +54,29 @@ export function registerXjsSupport(context: vscode.ExtensionContext): void {
 		collection.set(doc.uri, diagnostics);
 	};
 
-	for (const doc of vscode.workspace.textDocuments) {
-		updateDiagnostics(doc);
-	}
+	const refreshAllOpen = () => {
+		for (const doc of vscode.workspace.textDocuments) {
+			updateDiagnostics(doc);
+		}
+	};
+	refreshAllOpen();
 
 	context.subscriptions.push(
 		collection,
 		vscode.workspace.onDidOpenTextDocument(updateDiagnostics),
 		vscode.workspace.onDidChangeTextDocument(event => updateDiagnostics(event.document)),
 		vscode.workspace.onDidCloseTextDocument(doc => collection.delete(doc.uri)),
+		vscode.workspace.onDidChangeConfiguration(event => {
+			if (event.affectsConfiguration('for-nexacro-n.jsVersion')) {
+				refreshAllOpen();
+			}
+		}),
 		vscode.languages.registerDefinitionProvider(
 			{ language: 'xjs', scheme: 'file' },
 			{
 				async provideDefinition(doc, position): Promise<vscode.Location | undefined> {
 					const block = extractScriptBlock(doc.getText());
-					if (!block) {
+					if (!block || block.readonlyReason) {
 						return undefined;
 					}
 					const offset = doc.offsetAt(position) - block.contentStart;
@@ -70,12 +88,12 @@ export function registerXjsSupport(context: vscode.ExtensionContext): void {
 					if (!hit) {
 						return undefined;
 					}
-					const root = await findProjectRoot(doc.uri.fsPath);
+					const root = await pickProjectRoot(context, doc.uri.fsPath);
 					if (!root) {
 						return undefined;
 					}
 					const project = await loadNexacroProject(root.xprjPath).catch(() => undefined);
-					const resolved = project ? resolveServiceUri(project, hit.specifier) : undefined;
+					const resolved = project ? await resolveServiceUriSafe(project, hit.specifier) : undefined;
 					if (!resolved) {
 						return undefined;
 					}

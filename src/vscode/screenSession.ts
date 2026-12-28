@@ -1,15 +1,15 @@
-import { readFile, writeFile } from 'node:fs/promises';
+import { readFile } from 'node:fs/promises';
 import path from 'node:path';
 import * as vscode from 'vscode';
 import { analyzeFormCalls } from '../core/calls';
 import type { IncludedScriptInfo, ToExtension, ToWebview } from '../core/protocol';
-import { extractScriptBlock, isXfdl, planMinimalReplace, planScriptEdit } from '../core/xfdl';
+import { extractScriptBlock, isXfdl, planScriptEdit, planSourceEdit } from '../core/xfdl';
 import { preprocessXscript } from '../core/xscript';
 import { inspectXmlEncoding } from '../project/encoding';
 import { loadSdkMetaIndex } from '../project/metainfo';
 import {
 	loadNexacroProject,
-	resolveServiceUri,
+	resolveServiceUriSafe,
 	reverseServiceUri,
 	type NexacroProject,
 } from '../project/xprj';
@@ -24,6 +24,10 @@ export class ScreenSession {
 	private project?: NexacroProject;
 	private editQueue: Promise<void> = Promise.resolve();
 	private resourcesLoaded = false;
+	private resourceGen = 0;
+	private includeGen = 0;
+	private encodingWarning?: string;
+	private lastIncludeKey = '';
 
 	constructor(
 		private readonly context: vscode.ExtensionContext,
@@ -36,18 +40,20 @@ export class ScreenSession {
 			}),
 			vscode.workspace.onDidChangeTextDocument(event => {
 				if (event.document.uri.toString() === this.document.uri.toString()) {
-					void this.sendDocument();
-					void this.refreshIncludes();
+					this.sendDocumentSync();
+					void this.refreshIncludes(false);
 				}
 			}),
 			vscode.workspace.onDidSaveTextDocument(saved => {
-				if (saved.uri.fsPath.toLowerCase().endsWith('.xjs')) {
-					void this.refreshIncludes();
+				if (saved.uri.toString() === this.document.uri.toString()) {
+					void this.refreshEncodingWarning();
+				} else if (saved.uri.fsPath.toLowerCase().endsWith('.xjs')) {
+					void this.refreshIncludes(true);
 				}
 			}),
 			vscode.workspace.onDidChangeConfiguration(event => {
 				if (event.affectsConfiguration('for-nexacro-n')) {
-					void this.sendDocument();
+					this.sendDocumentSync();
 					void this.loadProjectAndMeta();
 				}
 			}),
@@ -67,19 +73,18 @@ export class ScreenSession {
 			return;
 		}
 		if (msg.type === 'ready') {
-			await this.sendDocument();
+			await this.refreshEncodingWarning(false);
+			this.sendDocumentSync();
 			if (!this.resourcesLoaded) {
 				this.resourcesLoaded = true;
 				void this.loadProjectAndMeta();
 			}
 		} else if (msg.type === 'setCode') {
-			this.enqueueEdit(() => this.applyCodeChange(msg.target, msg.version, msg.text));
+			this.enqueueEdit(() => this.applyCodeChange(msg.requestId, msg.target, msg.version, msg.text));
 		} else if (msg.type === 'openInclude') {
 			await this.openIncludeFile(msg.specifier, msg.line);
 		} else if (msg.type === 'openSetup') {
 			await vscode.commands.executeCommand('for-nexacro-n.setup');
-		} else if (msg.type === 'convertUtf8') {
-			await this.convertDocumentToUtf8();
 		}
 	}
 
@@ -87,83 +92,119 @@ export class ScreenSession {
 		this.editQueue = this.editQueue.then(task, task);
 	}
 
-	private async applyCodeChange(target: 'source' | 'script', version: number, nextText: string): Promise<void> {
+	private async applyCodeChange(
+		requestId: number,
+		target: 'source' | 'script',
+		version: number,
+		nextText: string,
+	): Promise<void> {
 		if (this.disposed) {
 			return;
 		}
 		if (this.document.version !== version) {
-			this.post({ type: 'codeAck', target, ok: false, version: this.document.version });
-			await this.sendDocument();
+			this.post({
+				type: 'codeAck',
+				requestId,
+				target,
+				ok: false,
+				version: this.document.version,
+				reason: 'conflict',
+				error: '문서가 외부에서 변경되어 최신 내용으로 다시 동기화했습니다.',
+			});
+			this.sendDocumentSync();
 			return;
 		}
 		const currentText = this.document.getText();
 		let plan = target === 'source'
-			? planMinimalReplace(currentText, nextText)
+			? planSourceEdit(currentText, nextText)
 			: undefined;
 
 		if (target === 'script') {
 			const planned = planScriptEdit(currentText, nextText);
 			if (planned.error) {
-				this.post({ type: 'codeAck', target, ok: false, version: this.document.version, error: planned.error });
+				this.post({
+					type: 'codeAck',
+					requestId,
+					target,
+					ok: false,
+					version: this.document.version,
+					reason: 'validation',
+					error: planned.error,
+				});
 				return;
 			}
 			plan = planned.edit;
 		}
 
 		if (!plan) {
-			this.post({ type: 'codeAck', target, ok: true, version: this.document.version });
+			this.post({ type: 'codeAck', requestId, target, ok: true, version: this.document.version });
 			return;
 		}
 		const result = await applyTextEdit(this.document, version, plan);
 		this.post({
 			type: 'codeAck',
+			requestId,
 			target,
 			ok: result.ok,
 			version: result.version,
+			reason: result.ok ? undefined : (result.version !== version ? 'conflict' : 'applyFailed'),
 			error: result.error,
 		});
 		if (!result.ok) {
-			await this.sendDocument();
+			this.sendDocumentSync();
 		}
 	}
 
-	private async sendDocument(): Promise<void> {
+	/**
+	 * `version`과 `text`를 동기적으로 함께 캡처해 전송한다(비동기 대기 중 스냅샷·버전 역전 원천 차단).
+	 */
+	private sendDocumentSync(): void {
 		if (this.disposed) {
 			return;
 		}
+		const version = this.document.version;
 		const text = this.document.getText();
 		const scriptBlock = extractScriptBlock(text);
 		const settings = getEditorSettings(this.document.uri);
-		let encodingWarning: string | undefined;
-		if (this.document.uri.scheme === 'file') {
-			const raw = await vscode.workspace.fs.readFile(this.document.uri).then(undefined, () => undefined);
-			if (raw) {
-				const enc = inspectXmlEncoding(raw);
-				if (enc.unsupportedByDeploy) {
-					encodingWarning = `이 파일의 인코딩(${enc.declared ?? '비-UTF-8'})은 nexacrodeploy.exe에서 지원되지 않습니다. UTF-8로 변환해 주세요.`;
-				}
-			}
-		}
 		this.post({
 			type: 'document',
-			version: this.document.version,
+			version,
 			fileName: path.basename(this.document.uri.fsPath || this.document.fileName),
 			text,
 			scriptText: scriptBlock?.text ?? '',
 			hasScriptBlock: Boolean(scriptBlock),
+			scriptReadonlyReason: scriptBlock?.readonlyReason,
 			isFdl: isXfdl(text),
 			jsVersion: settings.jsVersion,
-			encodingWarning,
+			encodingWarning: this.encodingWarning,
 		});
 	}
 
-	/**
-	 * `earlySent` 패턴: 문서는 이미 웹뷰에 표시된 상태에서 프로젝트 모델·SDK `.info` 캐시·`include` 스크립트를 비동기로 채운다.
-	 */
+	/** 디스크 원본 바이트 인코딩은 최초 로드와 저장 시에만 검사한다(입력마다 디스크 재읽기 방지). */
+	private async refreshEncodingWarning(resendIfChanged = true): Promise<void> {
+		if (this.disposed || this.document.uri.scheme !== 'file') {
+			return;
+		}
+		const raw = await vscode.workspace.fs.readFile(this.document.uri).then(undefined, () => undefined);
+		let nextWarning: string | undefined;
+		if (raw) {
+			const enc = inspectXmlEncoding(raw);
+			if (enc.unsupportedByDeploy) {
+				nextWarning = `이 파일의 인코딩(${enc.declared ?? '비-UTF-8'})은 nexacrodeploy.exe에서 지원되지 않습니다. 한글 손상을 막기 위해 VS Code 상태 표시줄의 인코딩 메뉴에서 "인코딩하여 다시 열기(EUC-KR)" 후 "인코딩하여 저장(UTF-8)"을 사용해 변환해 주세요.`;
+			}
+		}
+		const changed = nextWarning !== this.encodingWarning;
+		this.encodingWarning = nextWarning;
+		if (changed && resendIfChanged) {
+			this.sendDocumentSync();
+		}
+	}
+
 	private async loadProjectAndMeta(): Promise<void> {
+		const gen = ++this.resourceGen;
 		const fsPath = this.document.uri.fsPath;
 		const rootInfo = fsPath ? await pickProjectRoot(this.context, fsPath) : undefined;
-		if (this.disposed) {
+		if (this.disposed || gen !== this.resourceGen) {
 			return;
 		}
 
@@ -171,10 +212,13 @@ export class ScreenSession {
 		if (rootInfo) {
 			project = await loadNexacroProject(rootInfo.xprjPath).catch(() => undefined);
 		}
+		if (this.disposed || gen !== this.resourceGen) {
+			return;
+		}
 		this.project = project;
 
 		const install = await resolveInstall(this.context, this.document.uri, project?.sdkVersion);
-		if (this.disposed) {
+		if (this.disposed || gen !== this.resourceGen) {
 			return;
 		}
 
@@ -197,7 +241,10 @@ export class ScreenSession {
 			this.post({ type: 'projectInfo', project: undefined });
 		}
 
-		await this.refreshIncludes();
+		await this.refreshIncludes(true);
+		if (this.disposed || gen !== this.resourceGen) {
+			return;
+		}
 
 		if (!install.sdk) {
 			this.post({ type: 'metainfo', meta: undefined, source: 'missing' });
@@ -212,49 +259,63 @@ export class ScreenSession {
 				moduleUrls: project?.modules,
 				cacheDir: getMetaCacheDir(this.context),
 			});
-			if (!this.disposed) {
+			if (!this.disposed && gen === this.resourceGen) {
 				this.post({ type: 'metainfo', meta: index, source: fromCache ? 'cache' : 'parsed' });
 			}
 		} catch {
-			if (!this.disposed) {
+			if (!this.disposed && gen === this.resourceGen) {
 				this.post({ type: 'metainfo', meta: undefined, source: 'missing' });
 			}
 		}
 	}
 
-	private async refreshIncludes(): Promise<void> {
+	private async refreshIncludes(force: boolean): Promise<void> {
 		if (this.disposed) {
 			return;
 		}
 		const scriptBlock = extractScriptBlock(this.document.getText());
 		if (!scriptBlock) {
+			this.lastIncludeKey = '';
 			this.post({ type: 'includes', files: [] });
 			return;
 		}
 		const pre = preprocessXscript(scriptBlock.text);
+		const includeKey = `${this.project?.xprjPath ?? ''}|${pre.includes.map(i => i.specifier).join(',')}`;
+		if (!force && includeKey === this.lastIncludeKey) {
+			return;
+		}
+		this.lastIncludeKey = includeKey;
+		const gen = ++this.includeGen;
+		const settings = getEditorSettings(this.document.uri);
+
 		const files: IncludedScriptInfo[] = [];
 		for (const inc of pre.includes) {
-			const resolvedPath = this.project ? resolveServiceUri(this.project, inc.specifier) : undefined;
+			const resolved = this.project ? await resolveServiceUriSafe(this.project, inc.specifier) : undefined;
+			if (this.disposed || gen !== this.includeGen) {
+				return;
+			}
 			let symbols: IncludedScriptInfo['symbols'] = [];
-			if (resolvedPath) {
+			let validPath: string | undefined;
+			if (resolved) {
 				try {
-					const rawXjs = await readFile(resolvedPath, 'utf8');
+					const rawXjs = await readFile(resolved, 'utf8');
 					const xjsScript = extractScriptBlock(rawXjs);
 					const code = xjsScript ? xjsScript.text : rawXjs;
-					const analyzed = analyzeFormCalls(code);
+					const analyzed = analyzeFormCalls(code, settings.transactionWrappers);
 					symbols = analyzed.symbols.map(sym => ({
 						name: sym.name,
 						params: sym.params,
 						doc: sym.doc,
 						line: sym.line,
 					}));
+					validPath = resolved;
 				} catch {
-					// 누락 파일은 resolvedPath만 전달해 경고 표시 가능
+					validPath = undefined;
 				}
 			}
-			files.push({ specifier: inc.specifier, resolvedPath, symbols });
+			files.push({ specifier: inc.specifier, resolvedPath: validPath, symbols });
 		}
-		if (!this.disposed) {
+		if (!this.disposed && gen === this.includeGen) {
 			this.post({ type: 'includes', files });
 		}
 	}
@@ -264,9 +325,9 @@ export class ScreenSession {
 			void vscode.window.showWarningMessage('프로젝트(.xprj)를 찾지 못해 include 경로를 열 수 없습니다.');
 			return;
 		}
-		const resolved = resolveServiceUri(this.project, specifier);
+		const resolved = await resolveServiceUriSafe(this.project, specifier);
 		if (!resolved) {
-			void vscode.window.showWarningMessage(`서비스 경로를 해석할 수 없습니다: ${specifier}`);
+			void vscode.window.showWarningMessage(`서비스 경로에서 파일을 찾지 못했거나 접근할 수 없습니다: ${specifier}`);
 			return;
 		}
 		try {
@@ -274,7 +335,7 @@ export class ScreenSession {
 			const editor = await vscode.window.showTextDocument(doc, { preview: false });
 			if (line && line > 0) {
 				const block = extractScriptBlock(doc.getText());
-				const baseLine = block ? doc.positionAt(block.contentStart).line : 0;
+				const baseLine = block && !block.readonlyReason ? doc.positionAt(block.contentStart).line : 0;
 				const pos = new vscode.Position(baseLine + line - 1, 0);
 				editor.selection = new vscode.Selection(pos, pos);
 				editor.revealRange(new vscode.Range(pos, pos), vscode.TextEditorRevealType.InCenter);
@@ -282,24 +343,6 @@ export class ScreenSession {
 		} catch {
 			void vscode.window.showWarningMessage(`파일을 열 수 없습니다: ${resolved}`);
 		}
-	}
-
-	private async convertDocumentToUtf8(): Promise<void> {
-		if (this.document.uri.scheme !== 'file') {
-			return;
-		}
-		if (this.document.isDirty) {
-			void vscode.window.showWarningMessage('저장하지 않은 변경이 있습니다. 먼저 저장하거나 되돌린 뒤 UTF-8로 변환해 주세요.');
-			return;
-		}
-		const text = this.document.getText().replace(
-			/(<\?xml[^>]*encoding\s*=\s*["'])([^"']+)(["'])/i,
-			'$1utf-8$3',
-		);
-		const bom = Buffer.from([0xef, 0xbb, 0xbf]);
-		await writeFile(this.document.uri.fsPath, Buffer.concat([bom, Buffer.from(text, 'utf8')]));
-		void vscode.window.showInformationMessage('파일을 UTF-8(BOM)으로 변환했습니다.');
-		await this.sendDocument();
 	}
 
 	private post(msg: ToWebview): void {

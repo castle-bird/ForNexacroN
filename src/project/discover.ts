@@ -76,9 +76,9 @@ export async function validateToolsPath(dirOrExe: string): Promise<{ toolsPath: 
 	return resolveToolsDir(resolved);
 }
 
-/** 사용자가 직접 지정한 SDK 경로에서 `nexacrolib`과 `generate`를 검증한다. */
+/** 사용자가 직접 지정한 SDK 경로에서 `nexacrolib`과 `generate`를 검증한다(복수 버전이면 최신순). */
 export async function validateSdkPath(dir: string): Promise<DiscoveredSdk | undefined> {
-	const list = await resolveSdkDirs(path.resolve(dir));
+	const list = (await resolveSdkDirs(path.resolve(dir))).sort((a, b) => compareVersionDesc(a.version, b.version));
 	return list[0];
 }
 
@@ -172,7 +172,8 @@ function runRegQuery(key: string): Promise<string> {
 	});
 }
 
-function pickPreferredSdk(sdks: readonly DiscoveredSdk[], preferred?: string): DiscoveredSdk | undefined {
+/** 후보 SDK 목록 중 프로젝트가 요구하는 `sdkversion`에 가장 맞는 항목을 고른다. */
+export function pickPreferredSdk(sdks: readonly DiscoveredSdk[], preferred?: string): DiscoveredSdk | undefined {
 	if (sdks.length === 0) {
 		return undefined;
 	}

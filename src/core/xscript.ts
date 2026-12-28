@@ -18,6 +18,9 @@ interface XscriptParamType {
 	typeName: string;
 	from: number;
 	to: number;
+	/** 이 파라미터가 속한 함수의 스코프 범위(다른 함수로 타입 누출 방지) */
+	scopeFrom: number;
+	scopeTo: number;
 }
 
 export interface PreprocessedXscript {
@@ -38,10 +41,16 @@ export interface XscriptDiagnostic {
 
 const tsParser = jsParser.configure({ dialect: 'ts' });
 
+const FUNCTION_NODES = new Set([
+	'FunctionExpression',
+	'FunctionDeclaration',
+	'ArrowFunction',
+	'MethodDeclaration',
+]);
+
 /**
  * Lezer TypeScript/JavaScript CST를 이용해 `xscript5.1`의 파라미터/반환 타입 표기와
  * `include "Prefix::file.xjs";` 문장을 원문과 **정확히 같은 UTF-16 길이의 공백(개행 유지)**으로 치환한다.
- * 문자열 리터럴·주석·삼항 연산자·객체 키·정규식 안의 콜론을 오인하지 않는다.
  */
 export function preprocessXscript(source: string): PreprocessedXscript {
 	const tree = tsParser.parse(source);
@@ -50,7 +59,6 @@ export function preprocessXscript(source: string): PreprocessedXscript {
 	const varTypeAnnotations: Array<{ from: number; to: number; text: string }> = [];
 	const includes: XscriptInclude[] = [];
 
-	// 1. Lezer CST에서 TypeAnnotation과 비표준 include 문장 추출
 	const cursor = tree.cursor();
 	do {
 		if (cursor.name === 'TypeAnnotation') {
@@ -59,25 +67,35 @@ export function preprocessXscript(source: string): PreprocessedXscript {
 			const to = cursor.to;
 			const raw = source.slice(from, to);
 			if (parentName === 'VariableDeclaration') {
-				// `var a:String = "x"` — nexacrodeploy.exe가 거부하는 구문
 				varTypeAnnotations.push({ from, to, text: raw });
 				blanks.push({ from, to });
 			} else {
-				// 함수 파라미터(`obj:nexacro.Button`) 또는 반환 타입(`):void`)
 				blanks.push({ from, to });
 				const prev = cursor.node.prevSibling;
 				if (prev && prev.name === 'VariableDefinition') {
 					const paramName = source.slice(prev.from, prev.to).trim();
-					const typeName = raw.replace(/^:\s*/, '').trim();
-					if (paramName && typeName) {
-						paramTypes.push({ name: paramName, typeName, from, to });
+					// 주석 제거 후 타입명만 추출 (`obj:/*hint*/nexacro.Button` 대응)
+					const typeName = raw
+						.replace(/\/\*[\s\S]*?\*\//g, '')
+						.replace(/\/\/[^\r\n]*/g, '')
+						.replace(/^:\s*/, '')
+						.trim();
+					const fnScope = findEnclosingFunctionRange(cursor.node);
+					if (paramName && typeName && fnScope) {
+						paramTypes.push({
+							name: paramName,
+							typeName,
+							from,
+							to,
+							scopeFrom: fnScope.from,
+							scopeTo: fnScope.to,
+						});
 					}
 				}
 			}
 		}
 	} while (cursor.next());
 
-	// 2. 주석/문자열/템플릿 밖의 `include "..."` 문장 스캔 (Lezer 노드 범위로 문자열·주석 제외)
 	const nonCodeRanges: Array<{ from: number; to: number }> = [];
 	const skipCursor = tree.cursor();
 	do {
@@ -92,14 +110,14 @@ export function preprocessXscript(source: string): PreprocessedXscript {
 		}
 	} while (skipCursor.next());
 
-	const includeRe = /\binclude[ \t]+(["'])([^"'\r\n]+)\1([ \t]*;)?/g;
+	// 주석이 섞인 `include /*note*/ "lib::a.xjs" /*note*/ ;`까지 허용
+	const includeRe = /\binclude(?:[ \t]|\/\*[\s\S]*?\*\/)+(["'])([^"'\r\n]+)\1((?:[ \t]|\/\*[\s\S]*?\*\/)*;)?/g;
 	for (const match of source.matchAll(includeRe)) {
 		const start = match.index ?? 0;
 		const end = start + match[0].length;
 		if (isInsideAny(start, nonCodeRanges)) {
 			continue;
 		}
-		// 객체 프로퍼티 접근(`arr.include "x"` 등) 방지
 		if (start > 0 && source[start - 1] === '.') {
 			continue;
 		}
@@ -120,21 +138,21 @@ export function preprocessXscript(source: string): PreprocessedXscript {
 			specStart,
 			specEnd,
 		});
+		// 문장 구조를 보존하기 위해 끝 자리에 `;`를 남긴 동일 길이 공백으로 치환(`if (x) include ...; next();` AST 변형 방지)
 		blanks.push({ from: start, to: end });
 	}
 
-	const js = applyBlanksPreservingNewlines(source, blanks);
+	const js = applyBlanksPreservingNewlines(source, blanks, includes);
 	return { js, includes, paramTypes, varTypeAnnotations };
 }
 
 /**
  * `nexacrodeploy.exe` 실측 결과를 기준으로 `xscript5.1` 호환성 경고를 반환한다.
- * - 공통 거부: `var x:Type`, `?.`, `??`, 객체 spread(`{...a}`), 세미콜론 없는 `include`
- * - ES5 모드 추가 거부: `const`, `let`, 화살표 함수, 템플릿 문자열, `class`, `async`/`await`, 배열 spread
+ * 이미 전처리된 결과를 넘기면 중복 파싱을 생략한다.
  */
-export function lintXscript(source: string, jsVersion: JsVersion): XscriptDiagnostic[] {
+export function lintXscript(source: string, jsVersion: JsVersion, preprocessed?: PreprocessedXscript): XscriptDiagnostic[] {
 	const diagnostics: XscriptDiagnostic[] = [];
-	const pre = preprocessXscript(source);
+	const pre = preprocessed ?? preprocessXscript(source);
 
 	for (const item of pre.varTypeAnnotations) {
 		diagnostics.push({
@@ -248,11 +266,45 @@ export function lintXscript(source: string, jsVersion: JsVersion): XscriptDiagno
 					code: 'xscript-es5-spread',
 					message: 'ES5 모드에서는 전개 연산자(...)를 사용할 수 없습니다.',
 				});
+			} else if (name === 'ArrayPattern' || name === 'ObjectPattern') {
+				diagnostics.push({
+					from: cursor.from,
+					to: cursor.to,
+					severity: 'error',
+					code: 'xscript-es5-destructuring',
+					message: 'ES5 모드에서는 구조 분해 할당을 사용할 수 없습니다.',
+				});
+			} else if (name === 'ParamList') {
+				// 기본값 파라미터 (`function(a = 1)`) 검사
+				let child = cursor.node.firstChild;
+				while (child) {
+					if (child.name === 'Equals') {
+						diagnostics.push({
+							from: child.from,
+							to: child.to,
+							severity: 'error',
+							code: 'xscript-es5-default-param',
+							message: 'ES5 모드에서는 기본값 파라미터를 사용할 수 없습니다.',
+						});
+					}
+					child = child.nextSibling;
+				}
 			}
 		}
 	} while (cursor.next());
 
 	return diagnostics;
+}
+
+function findEnclosingFunctionRange(node: { parent: unknown; from: number; to: number }): { from: number; to: number } | undefined {
+	let cur = node.parent as { name?: string; from: number; to: number; parent?: unknown } | null | undefined;
+	while (cur) {
+		if (cur.name && FUNCTION_NODES.has(cur.name)) {
+			return { from: cur.from, to: cur.to };
+		}
+		cur = cur.parent as { name?: string; from: number; to: number; parent?: unknown } | null | undefined;
+	}
+	return undefined;
 }
 
 function isInsideAny(pos: number, ranges: ReadonlyArray<{ from: number; to: number }>): boolean {
@@ -264,10 +316,15 @@ function isInsideAny(pos: number, ranges: ReadonlyArray<{ from: number; to: numb
 	return false;
 }
 
-function applyBlanksPreservingNewlines(source: string, ranges: ReadonlyArray<{ from: number; to: number }>): string {
+function applyBlanksPreservingNewlines(
+	source: string,
+	ranges: ReadonlyArray<{ from: number; to: number }>,
+	includes: readonly XscriptInclude[],
+): string {
 	if (ranges.length === 0) {
 		return source;
 	}
+	const includeStarts = new Set(includes.map(inc => inc.start));
 	const sorted = [...ranges].sort((a, b) => a.from - b.from);
 	const parts: string[] = [];
 	let pos = 0;
@@ -278,7 +335,13 @@ function applyBlanksPreservingNewlines(source: string, ranges: ReadonlyArray<{ f
 			parts.push(source.slice(pos, from));
 		}
 		if (to > from) {
-			parts.push(source.slice(from, to).replace(/[^\r\n]/g, ' '));
+			const blanked = source.slice(from, to).replace(/[^\r\n]/g, ' ');
+			if (includeStarts.has(from) && blanked.length >= 1) {
+				// 빈 문장(`;`)으로 치환해 `if (cond) include ...; next();`의 문장 경계를 유지한다
+				parts.push(blanked.slice(0, -1) + ';');
+			} else {
+				parts.push(blanked);
+			}
 		}
 		pos = to;
 	}

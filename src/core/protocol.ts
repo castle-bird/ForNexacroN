@@ -32,16 +32,21 @@ export interface DocumentPayload {
 	text: string;
 	scriptText: string;
 	hasScriptBlock: boolean;
+	scriptReadonlyReason?: string;
 	isFdl: boolean;
 	jsVersion: JsVersion;
 	encodingWarning?: string;
 }
 
+type CodeAckReason = 'validation' | 'conflict' | 'applyFailed';
+
 interface CodeAckPayload {
 	type: 'codeAck';
+	requestId: number;
 	target: 'source' | 'script';
 	ok: boolean;
 	version: number;
+	reason?: CodeAckReason;
 	error?: string;
 }
 
@@ -70,7 +75,6 @@ export type ToWebview =
 
 export type ToExtension =
 	| { type: 'ready' }
-	| { type: 'setCode'; target: 'source' | 'script'; version: number; text: string }
+	| { type: 'setCode'; requestId: number; target: 'source' | 'script'; version: number; text: string }
 	| { type: 'openInclude'; specifier: string; line?: number }
-	| { type: 'openSetup' }
-	| { type: 'convertUtf8' };
+	| { type: 'openSetup' };

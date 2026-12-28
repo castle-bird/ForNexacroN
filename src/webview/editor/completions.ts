@@ -12,12 +12,16 @@ export function createSourceCompletion(getMeta: () => SdkMetaIndex | undefined) 
 		if (!meta) {
 			return null;
 		}
-		const before = context.state.sliceDoc(Math.max(0, context.pos - 240), context.pos);
+		const before = context.state.sliceDoc(Math.max(0, context.pos - 320), context.pos);
+		if (isInsideXmlComment(before)) {
+			return null;
+		}
 
-		// 1. 태그명 완성: `<But`
-		const tagMatch = before.match(/<([A-Za-z_][\w]*)$/);
+		// 1. 태그명 완성: `<` 또는 `<But`
+		const tagMatch = before.match(/<([A-Za-z_][\w]*)?$/);
 		if (tagMatch) {
-			const from = context.pos - tagMatch[1].length;
+			const typed = tagMatch[1] ?? '';
+			const from = context.pos - typed.length;
 			const options: Completion[] = Object.values(meta.objects)
 				.filter(obj => obj.registration === 'allow' || obj.registration === 'system')
 				.map(obj => ({
@@ -26,7 +30,7 @@ export function createSourceCompletion(getMeta: () => SdkMetaIndex | undefined) 
 					detail: obj.id,
 					info: obj.description || undefined,
 				}));
-			return { from, options, validFor: /^\w*$/ };
+			return options.length > 0 ? { from, options, validFor: /^\w*$/ } : null;
 		}
 
 		// 2. 속성값 열거형 완성: `<Button textalign="ce`
@@ -55,10 +59,10 @@ export function createSourceCompletion(getMeta: () => SdkMetaIndex | undefined) 
 			return null;
 		}
 
-		// 3. 속성·이벤트명 완성: `<Button te`
-		const attrMatch = before.match(/<([A-Za-z_][\w]*)(?:\s+[^>]*?)?\s+([A-Za-z_][\w]*)$/);
+		// 3. 속성·이벤트명 완성: `<Button ` 또는 `<Button te`
+		const attrMatch = before.match(/<([A-Za-z_][\w]*)(?:\s+[^>]*?)?\s+([A-Za-z_][\w]*)?$/);
 		if (attrMatch) {
-			const [, tagName, typed] = attrMatch;
+			const [, tagName, typed = ''] = attrMatch;
 			const obj = resolveMetaObject(meta, tagName);
 			if (!obj) {
 				return null;
@@ -82,31 +86,32 @@ export function createSourceCompletion(getMeta: () => SdkMetaIndex | undefined) 
 					apply: `${ev.name}=""`,
 				})),
 			];
-			return { from, options, validFor: /^\w*$/ };
+			return options.length > 0 ? { from, options, validFor: /^\w*$/ } : null;
 		}
 
 		return null;
 	};
 }
 
-/** Script 탭(`xscript5.1`)용 `this.` · `nexacro.` · 타입 파라미터(`e.`/`obj.`) 자동완성 */
+/** Script 탭(`xscript5.1`)용 `this.` · `nexacro.` · 함수 스코프 내 타입 파라미터(`e.`/`obj.`) 자동완성 */
 export function createScriptCompletion(
 	getMeta: () => SdkMetaIndex | undefined,
 	getIncludes: () => readonly IncludedScriptInfo[],
 ) {
 	return (context: CompletionContext): CompletionResult | null => {
-		const meta = getMeta();
-		const includes = getIncludes();
-		const fullDoc = context.state.doc.toString();
-		const lineBefore = context.state.sliceDoc(context.state.doc.lineAt(context.pos).from, context.pos);
+		const line = context.state.doc.lineAt(context.pos);
+		const lineBefore = context.state.sliceDoc(line.from, context.pos);
 
-		const memberMatch = lineBefore.match(/\b([A-Za-z_$][\w$]*)\.([A-Za-z_$][\w$]*)?$/);
+		// 앞에 `.`이 붙은 체인(`this.e.`)은 제외하고 독립 receiver만 매칭한다
+		const memberMatch = lineBefore.match(/(?:^|[^.\w$])([A-Za-z_$][\w$]*)\.([A-Za-z_$][\w$]*)?$/);
 		if (!memberMatch) {
 			return null;
 		}
 		const target = memberMatch[1];
 		const typed = memberMatch[2] ?? '';
 		const from = context.pos - typed.length;
+		const meta = getMeta();
+		const includes = getIncludes();
 
 		if (target === 'this') {
 			const options: Completion[] = [];
@@ -131,6 +136,7 @@ export function createScriptCompletion(
 					}
 				}
 			}
+			const fullDoc = context.state.doc.toString();
 			const local = analyzeFormCalls(fullDoc);
 			for (const sym of local.symbols) {
 				options.push({
@@ -167,7 +173,7 @@ export function createScriptCompletion(
 				}
 			}
 			for (const obj of Object.values(meta.objects)) {
-				if (obj.shortName && obj.id.startsWith('nexacro.')) {
+				if (obj.shortName && obj.id.startsWith('nexacro.') && (obj.registration === 'allow' || obj.registration === 'system')) {
 					options.push({
 						label: obj.shortName,
 						type: 'class',
@@ -179,12 +185,12 @@ export function createScriptCompletion(
 			return options.length > 0 ? { from, options, validFor: /^\w*$/ } : null;
 		}
 
-		// Lezer 파라미터 타입 표기(`obj:nexacro.Button`, `e:nexacro.ClickEventInfo`)에서 멤버 추론
+		// 현재 커서가 속한 함수 스코프 내의 파라미터 타입 표기(`obj:nexacro.Button`, `e:nexacro.ClickEventInfo`)만 조회한다
 		if (meta) {
-			const pre = preprocessXscript(fullDoc);
-			const matchedParam = [...pre.paramTypes]
-				.reverse()
-				.find(pt => pt.name === target && pt.from <= context.pos);
+			const pre = preprocessXscript(context.state.doc.toString());
+			const matchedParam = pre.paramTypes
+				.filter(pt => pt.name === target && context.pos >= pt.scopeFrom && context.pos <= pt.scopeTo)
+				.sort((a, b) => (a.scopeTo - a.scopeFrom) - (b.scopeTo - b.scopeFrom))[0];
 			if (matchedParam) {
 				const typeObj = resolveMetaObject(meta, matchedParam.typeName);
 				if (typeObj) {
@@ -213,20 +219,22 @@ export function createScriptCompletion(
 	};
 }
 
-/** Script 호버 툴팁: `this.fn`, `nexacro.fn`, 포함된 `.xjs` 함수 설명을 표시한다. */
+/** Script 호버 툴팁: 현재 줄에서만 `this.fn`, `nexacro.fn`, 포함된 `.xjs` 함수 설명을 조회한다. */
 export function resolveScriptHover(
-	docText: string,
+	lineText: string,
+	lineFrom: number,
 	pos: number,
 	meta: SdkMetaIndex | undefined,
 	includes: readonly IncludedScriptInfo[],
 ): Tooltip | null {
-	const wordRange = findWordAround(docText, pos);
+	const relPos = pos - lineFrom;
+	const wordRange = findWordAround(lineText, relPos);
 	if (!wordRange) {
 		return null;
 	}
-	const word = docText.slice(wordRange.from, wordRange.to);
-	const beforeDot = docText.slice(Math.max(0, wordRange.from - 32), wordRange.from);
-	const owner = beforeDot.match(/([A-Za-z_$][\w$]*)\.$/)?.[1];
+	const word = lineText.slice(wordRange.from, wordRange.to);
+	const beforeDot = lineText.slice(Math.max(0, wordRange.from - 32), wordRange.from);
+	const owner = beforeDot.match(/(?:^|[^.\w$])([A-Za-z_$][\w$]*)\.$/)?.[1];
 
 	let title = '';
 	let body = '';
@@ -260,8 +268,8 @@ export function resolveScriptHover(
 		return null;
 	}
 	return {
-		pos: wordRange.from,
-		end: wordRange.to,
+		pos: lineFrom + wordRange.from,
+		end: lineFrom + wordRange.to,
 		above: true,
 		create() {
 			const dom = document.createElement('div');
@@ -279,6 +287,15 @@ export function resolveScriptHover(
 			return { dom };
 		},
 	};
+}
+
+function isInsideXmlComment(before: string): boolean {
+	const openIdx = before.lastIndexOf('<!--');
+	if (openIdx < 0) {
+		return false;
+	}
+	const closeIdx = before.lastIndexOf('-->');
+	return closeIdx < openIdx;
 }
 
 function resolveMetaObject(meta: SdkMetaIndex, nameOrId: string): MetaObject | undefined {

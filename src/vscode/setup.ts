@@ -5,6 +5,7 @@ import type { TransactionWrapperConfig } from '../core/calls';
 import type { JsVersion } from '../core/protocol';
 import {
 	discoverNexacroInstall,
+	pickPreferredSdk,
 	validateSdkPath,
 	validateToolsPath,
 	type DiscoveredInstall,
@@ -57,25 +58,33 @@ export async function resolveInstall(
 	let sdk = customSdk ? await validateSdkPath(customSdk) : undefined;
 
 	if (!tools || !sdk) {
-		let cached = !forceRediscover ? context.globalState.get<DiscoveredInstall>(STATE_DISCOVERED) : undefined;
+		const cached = !forceRediscover ? context.globalState.get<DiscoveredInstall>(STATE_DISCOVERED) : undefined;
 		if (cached) {
-			const verifiedTools = cached.toolsPath ? await validateToolsPath(cached.toolsPath) : undefined;
-			const verifiedSdk = cached.selectedSdk ? await validateSdkPath(cached.selectedSdk.sdkPath) : undefined;
-			if (!verifiedTools && !verifiedSdk) {
-				cached = undefined;
-			} else {
-				tools ??= verifiedTools;
-				sdk ??= verifiedSdk;
+			if (!tools && cached.toolsPath) {
+				tools = await validateToolsPath(cached.toolsPath);
+			}
+			if (!sdk) {
+				const rawCandidates = cached.sdks?.length
+					? cached.sdks
+					: cached.selectedSdk ? [cached.selectedSdk] : [];
+				const verifiedSdks: DiscoveredSdk[] = [];
+				for (const item of rawCandidates) {
+					const ok = await validateSdkPath(item.sdkPath);
+					if (ok) {
+						verifiedSdks.push(ok);
+					}
+				}
+				sdk = pickPreferredSdk(verifiedSdks, preferredSdkVersion);
 			}
 		}
-		if (!cached || (!tools && !sdk)) {
+		if (!tools || !sdk) {
 			const discovered = await discoverNexacroInstall(preferredSdkVersion);
 			await context.globalState.update(STATE_DISCOVERED, discovered);
 			if (!tools && discovered.toolsPath && discovered.deployExePath) {
 				tools = { toolsPath: discovered.toolsPath, deployExePath: discovered.deployExePath };
 			}
 			if (!sdk) {
-				sdk = discovered.selectedSdk;
+				sdk = pickPreferredSdk(discovered.sdks, preferredSdkVersion) ?? discovered.selectedSdk;
 			}
 		}
 	}

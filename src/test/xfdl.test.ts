@@ -1,13 +1,15 @@
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import path from 'node:path';
-import { extractScriptBlock, isXfdl, planMinimalReplace, planScriptEdit } from '../core/xfdl';
+import { extractScriptBlock, isXfdl, planMinimalReplace, planScriptEdit, planSourceEdit } from '../core/xfdl';
+import { pickPreferredSdk } from '../project/discover';
 import { inspectXmlEncoding } from '../project/encoding';
 import { parseMetaInfoXml } from '../project/metainfo';
 import {
 	findProjectRoot,
 	loadNexacroProject,
 	resolveServiceUri,
+	resolveServiceUriSafe,
 	reverseServiceUri,
 	runDeployCommand,
 } from '../project/xprj';
@@ -20,7 +22,7 @@ suite('Phase 1a core & project', () => {
 		assert.equal(isXfdl(''), false);
 	});
 
-	test('extractScriptBlock & planScriptEdit preserve offsets and reject CDATA end token', async () => {
+	test('extractScriptBlock & planScriptEdit preserve offsets, reject CDATA end, ignore comments, and handle quoted >', async () => {
 		const xjsRaw = await readFile(path.resolve('src/test/fixtures/common.xjs'), 'utf8');
 		const block = extractScriptBlock(xjsRaw);
 		assert.ok(block);
@@ -31,17 +33,42 @@ suite('Phase 1a core & project', () => {
 		const bad = planScriptEdit(xjsRaw, 'var s = "]]>";');
 		assert.ok(bad.error);
 
-		const formRaw = await readFile(path.resolve('src/test/fixtures/Form_Sample.xfdl'), 'utf8');
-		const insert = planScriptEdit(formRaw, 'this.fnInit = function() {};');
-		assert.ok(insert.edit);
-		const updated = formRaw.slice(0, insert.edit.start) + insert.edit.text + formRaw.slice(insert.edit.end);
-		assert.ok(extractScriptBlock(updated)?.text.includes('fnInit'));
+		// 실제 Form 뒤 주석 안의 `</Form>`에 삽입되지 않고 실제 `</Form>` 직전에 삽입되어야 한다
+		const withComment = '<FDL><Form id="F"><Layouts/></Form><!-- </Form> --></FDL>';
+		const inserted = planScriptEdit(withComment, 'var x = 1;');
+		assert.ok(inserted.edit);
+		const afterInsert = withComment.slice(0, inserted.edit.start) + inserted.edit.text + withComment.slice(inserted.edit.end);
+		assert.match(afterInsert, /<Script type="xscript5\.1"><!\[CDATA\[var x = 1;\]\]><\/Script>\n<\/Form><!-- <\/Form> -->/);
+
+		// 속성 안에 `>`가 포함된 `<Script attr=">"/>`도 기존 태그를 교체한다(중복 Script 생성 방지)
+		const quotedScript = '<FDL><Form id="F"><Script type="xscript5.1" note="a>b"/></Form></FDL>';
+		const replaced = planScriptEdit(quotedScript, 'var y = 2;');
+		assert.ok(replaced.edit);
+		const afterReplace = quotedScript.slice(0, replaced.edit.start) + replaced.edit.text + quotedScript.slice(replaced.edit.end);
+		assert.equal((afterReplace.match(/<Script\b/g) ?? []).length, 1);
+		assert.equal(extractScriptBlock(afterReplace)?.text, 'var y = 2;');
+
+		// CDATA 안 문자열 `<!DOCTYPE`은 DOCTYPE 지시자로 오탐하지 않는다
+		const cdataDoctype = '<FDL><Form id="F"><Script type="xscript5.1"><![CDATA[var s = "<!DOCTYPE html>";]]></Script></Form></FDL>';
+		const okCdata = planScriptEdit(cdataDoctype, 'var s = "ok";');
+		assert.ok(okCdata.edit);
+
+		// 비-CDATA Script의 주석·엔티티는 원문 보호를 위해 읽기 전용
+		const commentScript = '<FDL><Form id="F"><Script><!-- keep -->var a = 1;</Script></Form></FDL>';
+		assert.ok(extractScriptBlock(commentScript)?.readonlyReason);
+		assert.ok(planScriptEdit(commentScript, 'var a = 2;').error);
+
+		// CRLF 문서에서 LF 편집 입력이 좁은 범위 교체로 변환되는지 검증
+		const crlfDoc = '<FDL>\r\n  <Form id="A"/>\r\n</FDL>\r\n';
+		const lfEdited = '<FDL>\n  <Form id="B"/>\n</FDL>\n';
+		const sourcePlan = planSourceEdit(crlfDoc, lfEdited);
+		assert.deepEqual(sourcePlan, { start: 19, end: 20, text: 'B' });
 
 		const minimal = planMinimalReplace('abc123xyz', 'abc999xyz');
 		assert.deepEqual(minimal, { start: 3, end: 6, text: '999' });
 	});
 
-	test('loadNexacroProject parses .xprj, services, global datasets and blocks path traversal', async () => {
+	test('loadNexacroProject enforces service boundary, realpath, include_subdir, and allows ..name files', async () => {
 		const fixtureForm = path.resolve('src/test/fixtures/Form_Sample.xfdl');
 		const found = await findProjectRoot(fixtureForm);
 		assert.ok(found);
@@ -55,7 +82,27 @@ suite('Phase 1a core & project', () => {
 			resolveServiceUri(project, 'lib::common.xjs'),
 			path.resolve('src/test/fixtures/common.xjs'),
 		);
+		assert.equal(
+			await resolveServiceUriSafe(project, 'lib::common.xjs'),
+			path.resolve('src/test/fixtures/common.xjs'),
+		);
+		// 존재하지 않는 파일은 resolveServiceUriSafe가 거부
+		assert.equal(await resolveServiceUriSafe(project, 'lib::missing.xjs'), undefined);
+		// 상위 경로 탈출 차단
 		assert.equal(resolveServiceUri(project, 'lib::../../package.json'), undefined);
+		// include_subdir="false"이면 하위 폴더 경로도 정방향에서 차단
+		assert.equal(resolveServiceUri(project, 'lib::sub/nested.xjs'), undefined);
+		// 파일명이 `..`로 시작해도 같은 폴더 안 파일이면 허용
+		assert.equal(resolveServiceUri(project, 'lib::..name.xjs'), path.resolve('src/test/fixtures/..name.xjs'));
+	});
+
+	test('pickPreferredSdk matches requested version from multi-SDK cache', () => {
+		const sdks = [
+			{ sdkPath: 'C:/sdk/25.0.0', nexacrolibPath: '', generatePath: '', version: '25.0.0.100' },
+			{ sdkPath: 'C:/sdk/24.0.0', nexacrolibPath: '', generatePath: '', version: '24.0.0.1100' },
+		];
+		assert.equal(pickPreferredSdk(sdks, '24.0.0')?.version, '24.0.0.1100');
+		assert.equal(pickPreferredSdk(sdks, 'Latest Version')?.version, '25.0.0.100');
 	});
 
 	test('inspectXmlEncoding distinguishes UTF-8, UTF-8 BOM, and unsupported EUC-KR', () => {

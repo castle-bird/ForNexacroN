@@ -1,5 +1,5 @@
 import { execFile } from 'node:child_process';
-import { readdir, readFile } from 'node:fs/promises';
+import { readdir, readFile, realpath } from 'node:fs/promises';
 import path from 'node:path';
 import { isTag, type ChildNode, type Element } from 'domhandler';
 import { parseXmlDom, stripBom } from '../core/xfdl';
@@ -201,8 +201,8 @@ export async function loadNexacroProject(xprjPath: string): Promise<NexacroProje
 }
 
 /**
- * `Prefix::relative/path` 형식의 Nexacro 서비스 URI를 로컬 파일 경로로 해석한다.
- * 선언된 `<Service>` 루트 밖으로 벗어나는 경로 이탈(`..`)을 차단한다.
+ * `Prefix::relative/path` 형식의 Nexacro 서비스 URI를 로컬 파일 경로로 해석한다(동기 문자열 경계 + `include_subdir` 검사).
+ * 실제 파일을 읽거나 열기 전에는 심볼릭 링크·정션 탈출을 막는 `resolveServiceUriSafe`를 사용한다.
  */
 export function resolveServiceUri(project: NexacroProject, uri: string): string | undefined {
 	const sep = uri.indexOf('::');
@@ -210,16 +210,55 @@ export function resolveServiceUri(project: NexacroProject, uri: string): string 
 		return undefined;
 	}
 	const prefix = uri.slice(0, sep);
-	const rel = uri.slice(sep + 2).replace(/^[\\/]+/, '');
+	const relRaw = uri.slice(sep + 2).replace(/^[\\/]+/, '');
+	if (!relRaw) {
+		return undefined;
+	}
 	const svc = project.services.get(prefix);
 	if (!svc?.resolvedDir) {
 		return undefined;
 	}
-	const target = path.resolve(svc.resolvedDir, rel);
+	const target = path.resolve(svc.resolvedDir, relRaw);
 	if (!isWithinDir(svc.resolvedDir, target)) {
 		return undefined;
 	}
+	const rel = path.relative(svc.resolvedDir, target).replaceAll(path.sep, '/');
+	if (!svc.includeSubdir && rel.includes('/')) {
+		return undefined;
+	}
 	return target;
+}
+
+/**
+ * `resolveServiceUri`에 더해 선언된 `<Service>` 루트와 대상 파일 모두의 `realpath`를 검증해
+ * 심볼릭 링크·정션을 통한 루트 이탈을 차단한다. 대상이 존재하지 않으면 `undefined`를 반환한다.
+ */
+export async function resolveServiceUriSafe(project: NexacroProject, uri: string): Promise<string | undefined> {
+	const candidate = resolveServiceUri(project, uri);
+	if (!candidate) {
+		return undefined;
+	}
+	const sep = uri.indexOf('::');
+	const svc = project.services.get(uri.slice(0, sep));
+	if (!svc?.resolvedDir) {
+		return undefined;
+	}
+	try {
+		const [realRoot, realTarget] = await Promise.all([
+			realpath(svc.resolvedDir),
+			realpath(candidate),
+		]);
+		if (!isWithinDir(realRoot, realTarget)) {
+			return undefined;
+		}
+		const rel = path.relative(realRoot, realTarget).replaceAll(path.sep, '/');
+		if (!svc.includeSubdir && rel.includes('/')) {
+			return undefined;
+		}
+		return realTarget;
+	} catch {
+		return undefined;
+	}
 }
 
 /** 로컬 파일 경로를 가장 일치하는 `Prefix::relative/path` 서비스 URI로 역변환한다. */
@@ -231,7 +270,7 @@ export function reverseServiceUri(project: NexacroProject, fsPath: string): stri
 			continue;
 		}
 		const rel = path.relative(svc.resolvedDir, target).replaceAll(path.sep, '/');
-		if (!rel || rel.startsWith('..')) {
+		if (!rel || rel === '..' || rel.startsWith('../')) {
 			continue;
 		}
 		if (!svc.includeSubdir && rel.includes('/')) {
@@ -269,7 +308,7 @@ export function runDeployCommand(executable: string, args: readonly string[], cw
 
 function isWithinDir(baseDir: string, target: string): boolean {
 	const rel = path.relative(path.resolve(baseDir), path.resolve(target));
-	return rel !== '' && !rel.startsWith('..') && !path.isAbsolute(rel);
+	return rel !== '' && rel !== '..' && !rel.startsWith(`..${path.sep}`) && !path.isAbsolute(rel);
 }
 
 async function readTextOptional(filePath: string): Promise<string | undefined> {
