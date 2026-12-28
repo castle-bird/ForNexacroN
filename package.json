@@ -112,7 +112,87 @@
         ],
         "priority": "default"
       }
-    ]
+    ],
+    "commands": [
+      {
+        "command": "for-nexacro-n.setup",
+        "title": "ForNexacroN: Nexacro N 환경 설정"
+      },
+      {
+        "command": "for-nexacro-n.clearMetaCache",
+        "title": "ForNexacroN: SDK 메타정보 캐시 초기화"
+      }
+    ],
+    "configuration": {
+      "title": "ForNexacroN",
+      "properties": {
+        "for-nexacro-n.sdkPath": {
+          "type": "string",
+          "default": "",
+          "description": "Nexacro N SDK 폴더 경로(nexacrolib과 generate가 포함된 경로). 비워 두면 자동으로 탐색합니다."
+        },
+        "for-nexacro-n.toolsPath": {
+          "type": "string",
+          "default": "",
+          "description": "Nexacro N Tools 폴더 경로(nexacrodeploy.exe가 포함된 경로). 비워 두면 자동으로 탐색합니다."
+        },
+        "for-nexacro-n.metaLanguage": {
+          "type": "string",
+          "enum": [
+            "KOR",
+            "ENG",
+            "JPN"
+          ],
+          "default": "KOR",
+          "description": "SDK 메타정보(.info) 설명 언어"
+        },
+        "for-nexacro-n.jsVersion": {
+          "type": "string",
+          "enum": [
+            "es5",
+            "es2015"
+          ],
+          "default": "es2015",
+          "description": "xscript5.1 호환성 검사에 적용할 ECMAScript 버전"
+        },
+        "for-nexacro-n.transactionWrappers": {
+          "type": "array",
+          "default": [],
+          "description": "사내 공통 transaction 래퍼 함수 매핑(예: { \"name\": \"gfnTransaction\", \"svcId\": 0, \"url\": 1, \"inDs\": 2, \"outDs\": 3 })",
+          "items": {
+            "type": "object",
+            "required": [
+              "name",
+              "svcId",
+              "url"
+            ],
+            "properties": {
+              "name": {
+                "type": "string"
+              },
+              "svcId": {
+                "type": "number"
+              },
+              "url": {
+                "type": "number"
+              },
+              "inDs": {
+                "type": "number"
+              },
+              "outDs": {
+                "type": "number"
+              },
+              "args": {
+                "type": "number"
+              },
+              "callback": {
+                "type": "number"
+              }
+            }
+          }
+        }
+      }
+    }
   },
   "scripts": {
     "vscode:prepublish": "npm run package",
@@ -150,6 +230,22 @@
     "typescript-eslint": "^8.61.1"
   },
   "dependencies": {
+    "@codemirror/autocomplete": "^6.20.4",
+    "@codemirror/commands": "^6.11.2",
+    "@codemirror/lang-javascript": "^6.2.5",
+    "@codemirror/lang-xml": "^6.1.0",
+    "@codemirror/language": "^6.13.1",
+    "@codemirror/lint": "^6.9.8",
+    "@codemirror/search": "^6.7.3",
+    "@codemirror/state": "^6.7.6",
+    "@codemirror/view": "^6.44.5",
+    "@fsegurai/codemirror-theme-vscode-dark": "^6.5.0",
+    "@fsegurai/codemirror-theme-vscode-light": "^6.5.0",
+    "@lezer/javascript": "^1.5.8",
+    "acorn": "^8.19.2",
+    "acorn-loose": "^8.5.2",
+    "domhandler": "^5.0.3",
+    "htmlparser2": "^9.1.0",
     "react": "^19.3.0",
     "react-dom": "^19.3.0",
     "zustand": "^5.0.15"

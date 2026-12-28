@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<AppVariables version="2.0">
+  <Datasets>
+    <Dataset id="gds_user"/>
+  </Datasets>
+  <Variables>
+    <Variable id="gv_env"/>
+  </Variables>
+</AppVariables>

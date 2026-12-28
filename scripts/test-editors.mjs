@@ -18,10 +18,10 @@ if (list) {
 		for (const name of names) {
 			const start = performance.now();
 			const context = await harness.browser.createBrowserContext();
+			const errors = [];
 			try {
 				const page = await context.newPage();
 				await page.setViewport({ width: 1200, height: 800 });
-				const errors = [];
 				page.on('pageerror', error => errors.push(error.message));
 				page.on('console', msg => {
 					if (msg.type() === 'error') {
@@ -37,6 +37,9 @@ if (list) {
 			} catch (error) {
 				process.exitCode = 1;
 				console.error(`[${name}] failed`, error);
+				if (errors.length > 0) {
+					console.error(`[${name}] browser errors:`, errors);
+				}
 			} finally {
 				await context.close();
 			}

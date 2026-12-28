@@ -1,27 +1,39 @@
 import * as vscode from 'vscode';
 import { ScreenSession, VIEW_TYPE } from './vscode/screenSession';
+import { registerSetupCommands } from './vscode/setup';
+import { registerXjsSupport } from './vscode/xjsSupport';
+
+const sessions = new Set<ScreenSession>();
 
 export function activate(context: vscode.ExtensionContext): void {
+	registerSetupCommands(context, () => {
+		for (const session of sessions) {
+			session.refreshResources();
+		}
+	});
+	registerXjsSupport(context);
 	context.subscriptions.push(
 		vscode.window.registerCustomEditorProvider(
 			VIEW_TYPE,
-			new DesignerProvider(context.extensionUri),
+			new DesignerProvider(context),
 			{ webviewOptions: { retainContextWhenHidden: true } },
 		),
 	);
 }
 
 class DesignerProvider implements vscode.CustomTextEditorProvider {
-	constructor(private readonly extensionUri: vscode.Uri) {}
+	constructor(private readonly context: vscode.ExtensionContext) {}
 
 	resolveCustomTextEditor(document: vscode.TextDocument, panel: vscode.WebviewPanel): void {
-		const dist = vscode.Uri.joinPath(this.extensionUri, 'dist');
+		const dist = vscode.Uri.joinPath(this.context.extensionUri, 'dist');
 		panel.webview.options = {
 			enableScripts: true,
 			localResourceRoots: [dist],
 		};
 		panel.webview.html = renderHtml(panel.webview, dist);
-		new ScreenSession(document, panel);
+		const session = new ScreenSession(this.context, document, panel);
+		sessions.add(session);
+		panel.onDidDispose(() => sessions.delete(session));
 	}
 }
 

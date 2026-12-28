@@ -30,7 +30,11 @@ const esbuildProblemMatcherPlugin = {
 };
 
 async function main() {
-	fs.rmSync(path.join('dist', 'chunks'), { recursive: true, force: true });
+	if (production) {
+		fs.rmSync('dist', { recursive: true, force: true });
+	} else {
+		fs.rmSync(path.join('dist', 'chunks'), { recursive: true, force: true });
+	}
 	const common = {
 		bundle: true,
 		minify: production,

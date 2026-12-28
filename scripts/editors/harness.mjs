@@ -41,13 +41,53 @@ window.acquireVsCodeApi = () => ({
 	postMessage(msg) {
 		window.sent.push(msg);
 		if (msg && msg.type === 'ready') {
-			setTimeout(() => window.send({
-				type: 'document',
-				version: 1,
-				fileName: 'Form_Sample.xfdl',
-				text: '<FDL version="2.1"><Form id="Form_Sample"/></FDL>',
-				isFdl: true,
-			}), 10);
+			setTimeout(() => {
+				window.send({
+					type: 'document',
+					version: 1,
+					fileName: 'Form_Sample.xfdl',
+					text: '<FDL version="2.1"><Form id="Form_Sample"><Script type="xscript5.1"><![CDATA[include "lib::common.xjs";\\nthis.fnRun = function(obj:nexacro.Button) {};]]><' + '/Script></Form></FDL>',
+					scriptText: 'include "lib::common.xjs";\\nthis.fnRun = function(obj:nexacro.Button) {};',
+					hasScriptBlock: true,
+					isFdl: true,
+					jsVersion: 'es2015',
+				});
+				window.send({
+					type: 'metainfo',
+					source: 'parsed',
+					meta: {
+						sdkVersion: '24.0.0.1100',
+						language: 'KOR',
+						objects: {
+							'nexacro.NexacroAPI': {
+								id: 'nexacro.NexacroAPI',
+								shortName: 'NexacroAPI',
+								inheritance: '',
+								registration: 'system',
+								container: false,
+								defaultWidth: '',
+								defaultHeight: '',
+								dblclickEvent: '',
+								description: '전역 API',
+								properties: [],
+								methods: [{ name: 'getApplication', syntax: 'nexacro.getApplication()', returnType: 'Application', description: '앱 객체 반환', args: [] }],
+								events: [],
+								statuses: [],
+								controls: [],
+							},
+						},
+						byShortName: { NexacroAPI: 'nexacro.NexacroAPI' },
+						enums: {},
+						units: {},
+					},
+				});
+				window.send({
+					type: 'includes',
+					files: [{ specifier: 'lib::common.xjs', resolvedPath: '/common.xjs', symbols: [{ name: 'gfnAlert', params: ['msg'], doc: '공통 알림', line: 5 }] }],
+				});
+			}, 10);
+		} else if (msg && msg.type === 'setCode') {
+			setTimeout(() => window.send({ type: 'codeAck', target: msg.target, ok: true, version: msg.version + 1 }), 5);
 		}
 	},
 });
