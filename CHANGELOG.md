@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Bind 탭에서 컴포넌트 속성과 Grid·Combo·Radio 목록을 폼 또는 전역 Dataset에 연결할 수 있습니다. 바인딩된 내부 Div 요소를 삭제하면 끊어진 BindItem이 남던 문제를 수정했습니다.
+
 - Objects 탭에서 폼 Dataset의 컬럼과 행을 편집할 수 있습니다. Property에서 줄바꿈이 있는 값을 클릭하기만 해도 줄바꿈이 사라지던 문제를 수정했습니다.
 
 - Outline에서 내부 Div의 계층과 숨김 요소를 확인하고 ID·유형으로 검색해 캔버스 위치로 이동할 수 있습니다.

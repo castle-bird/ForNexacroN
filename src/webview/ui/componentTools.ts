@@ -26,6 +26,11 @@ export function indices(node: Element): number[] {
 	return path;
 }
 
+// Components inside a Div belong to its own form at runtime.
+export function bindPath(item: Component) {
+	return item.key.split('/').slice(1).join('.form.');
+}
+
 export function baseLayout(parent: Element) {
 	return parent.querySelector(':scope > Layouts > Layout:not([name]), :scope > Layouts > Layout[name=""]');
 }
@@ -111,7 +116,15 @@ export function deletionBlock(items: Component[]) {
 	const layout = items[0].element.parentElement!;
 	const ids = new Set(items.map(item => item.element.id));
 	const scope = layout.parentElement!.parentElement!;
-	for (const node of scope.querySelectorAll(':scope > Layouts > Layout > *, :scope > Bind > BindItem')) {
+	const paths = items.map(bindPath);
+	const bound = [...scope.closest('Form')!.querySelectorAll(':scope > Bind > BindItem')].some(node => {
+		const compid = node.getAttribute('compid') ?? '';
+		return paths.some(path => compid === path || compid.startsWith(path + '.'));
+	});
+	if (bound) {
+		return 'Bind 탭에서 이 컴포넌트와 내부 요소의 바인딩을 먼저 삭제해 주세요.';
+	}
+	for (const node of scope.querySelectorAll(':scope > Layouts > Layout > *')) {
 		if (node.parentElement === layout && ids.has(node.id)) {
 			continue;
 		}
@@ -119,9 +132,8 @@ export function deletionBlock(items: Component[]) {
 			const value = node.getAttribute(key);
 			return value?.includes(':') && ids.has(value.split(':')[0]);
 		});
-		const compid = node.getAttribute('compid')?.split('.')[0];
-		if (linked || ids.has(node.id) || (compid && ids.has(compid))) {
-			return (node.id || node.tagName) + '의 좌표, 바인딩 또는 보조 레이아웃 참조를 먼저 정리해 주세요.';
+		if (linked || ids.has(node.id)) {
+			return (node.id || node.tagName) + '의 좌표 또는 보조 레이아웃 참조를 먼저 정리해 주세요.';
 		}
 	}
 }

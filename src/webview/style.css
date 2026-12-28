@@ -431,6 +431,15 @@ body,
 	outline: 1px solid var(--vscode-inputValidation-errorBorder, #f48771);
 }
 
+.fnx-binds fieldset {
+	display: grid;
+	gap: 4px;
+	margin: 8px 10px;
+	padding: 6px 8px 8px;
+	border: 1px solid var(--vscode-panel-border, #383838);
+	border-radius: var(--ctl-radius);
+}
+
 .fnx-objects {
 	overflow: auto;
 	padding: 0 8px 8px;

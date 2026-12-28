@@ -1,4 +1,5 @@
 import { insertChildren, planAttributes, planText, removeElement } from '../../core/designEdit';
+import type { DatasetSummary } from '../../core/protocol';
 import type { TextEditPlan } from '../../core/xfdl';
 import { indices } from './componentTools';
 
@@ -6,6 +7,13 @@ const identifier = /^[\p{L}_][\p{L}\p{N}_]*$/u;
 
 export function columnsOf(dataset: Element) {
 	return [...dataset.querySelectorAll(':scope > ColumnInfo > Column, :scope > ColumnInfo > ConstColumn')];
+}
+
+// A form Dataset hides an application Dataset with the same ID.
+export function datasetsOf(form: Element, globals: readonly DatasetSummary[] = []): DatasetSummary[] {
+	const local = [...form.querySelectorAll(':scope > Objects > Dataset')]
+		.map(node => ({ id: node.id, columns: columnsOf(node).map(column => column.id) }));
+	return [...local, ...globals.filter(item => !local.some(other => other.id === item.id))];
 }
 
 // Components, Objects and BindItems are all members of the same Form.
@@ -53,6 +61,12 @@ export function newColumn(xml: string, dataset: Element) {
 
 export function newRow(xml: string, dataset: Element) {
 	return insertInto(xml, dataset, 'Rows', ['<Row/>']);
+}
+
+export function newBind(xml: string, form: Element, values: { compid: string; propid: string; datasetid: string; columnid: string }) {
+	const attrs = Object.entries({ id: nextId('item', memberIds(form)), ...values })
+		.map(([name, value]) => ' ' + name + '="' + value.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('"', '&quot;') + '"');
+	return insertInto(xml, form, 'Bind', ['<BindItem' + attrs.join('') + '/>']);
 }
 
 export function cellOf(row: Element, column: string) {

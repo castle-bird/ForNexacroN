@@ -1,0 +1,56 @@
+import assert from 'node:assert/strict';
+
+export default async function (page) {
+	page.setDefaultTimeout(4000);
+	await page.waitForSelector('[data-testid="editor-script"]');
+	await page.evaluate(() => {
+		window.loadForm('<FDL><Form id="Main" width="700" height="300"><Layouts><Layout>' +
+			'<Div id="Box" left="0" top="0" width="200" height="100"><Layouts><Layout>' +
+			'<Edit id="Name" left="10" top="10" width="100" height="24"/></Layout></Layouts></Div>' +
+			'<Combo id="Kind" left="220" top="0" width="100" height="24"/></Layout></Layouts>\n' +
+			'<Objects><Dataset id="dsUser"><ColumnInfo><Column id="NAME" type="STRING" size="256"/></ColumnInfo></Dataset></Objects>\n</Form></FDL>');
+		window.send({ type: 'projectInfo', project: {
+			projectName: 'sample', xprjPath: '', screenIds: [], servicePrefixes: [], toolsFound: true, sdkFound: true,
+			globalDatasets: [{ id: 'gdsCode', columns: ['CODE', 'LABEL'] }],
+		} });
+		document.querySelector('.fnx-tab').click();
+	});
+	const has = part => page.waitForFunction(value => window.getMockState().docText.includes(value), {}, part);
+	const label = name => '[aria-label="' + name + '"]';
+
+	// The runtime only resolves a nested component through its own form.
+	await page.click('pierce/[data-component="Name"]');
+	await page.click('.fnx-inspector-tabs button:nth-child(3)');
+	await page.select(label('새 바인딩 Dataset'), 'dsUser');
+	await page.select(label('새 바인딩 컬럼'), 'NAME');
+	await has('\n  <Bind>\n    <BindItem id="item0" compid="Box.form.Name" propid="value" datasetid="dsUser" columnid="NAME"/>\n  </Bind>\n</Form>');
+
+	// Another Dataset clears a column it does not have.
+	await page.select(label('item0 Dataset'), 'gdsCode');
+	await has('datasetid="gdsCode" columnid=""');
+	await page.select(label('item0 컬럼'), 'CODE');
+	await has('datasetid="gdsCode" columnid="CODE"');
+
+	// Bound components cannot leave a dangling BindItem, even through their parent.
+	const before = await page.evaluate(() => window.getMockState().docText);
+	for (const id of ['Name', 'Box']) {
+		await page.click('pierce/[data-component="' + id + '"]', { offset: { x: 5, y: id === 'Box' ? 80 : 5 } });
+		await page.keyboard.press('Delete');
+		await page.waitForSelector('.fnx-banner-err');
+	}
+	assert.equal(await page.evaluate(() => window.getMockState().docText), before);
+
+	await page.click('pierce/[data-component="Kind"]');
+	await page.select(label('innerdataset'), 'gdsCode');
+	await page.waitForFunction(() => document.querySelector('[aria-label="codecolumn"]').options.length === 3);
+	await page.select(label('codecolumn'), 'CODE');
+	await page.select(label('datacolumn'), 'LABEL');
+	await has('height="24" innerdataset="gdsCode" codecolumn="CODE" datacolumn="LABEL"/>');
+
+	await page.click('pierce/[data-component="Name"]');
+	await page.click(label('item0 삭제'));
+	await page.waitForFunction(() => !window.getMockState().docText.includes('BindItem'));
+	await page.click('pierce/[data-component="Name"]');
+	await page.keyboard.press('Delete');
+	await page.waitForFunction(() => !window.getMockState().docText.includes('id="Name"'));
+}

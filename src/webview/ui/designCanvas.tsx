@@ -7,8 +7,9 @@ import { planEventHandler } from '../../core/eventHandler';
 import type { MetaObject } from '../../core/metainfoTypes';
 import { useEditorStore } from '../store';
 import { Outline } from './outline';
+import { BindPanel } from './bindPanel';
 import { DatasetEditor, ObjectList } from './datasets';
-import { newDataset } from './datasetTools';
+import { datasetsOf, newDataset } from './datasetTools';
 import { TextField } from './fields';
 import type { CodeEditorHandle } from '../editor/codeEditor';
 import { allocator, baseLayout, copyItems, defaults, deletionBlock, indices, newComponent, pasteItems, type Component } from './componentTools';
@@ -248,7 +249,7 @@ export function DesignCanvas({ text, theme, source, onScript, onInclude }: {
 }) {
 	const meta = useEditorStore(state => state.meta);
 	const includes = useEditorStore(state => state.includes);
-	const [panel, setPanel] = useState<'Property' | 'Event'>('Property');
+	const [panel, setPanel] = useState<'Property' | 'Event' | 'Bind'>('Property');
 	const [lower, setLower] = useState<'Outline' | 'Objects'>('Outline');
 	const [editing, setEditing] = useState<number>();
 	const [notice, setNotice] = useState('');
@@ -639,11 +640,15 @@ export function DesignCanvas({ text, theme, source, onScript, onInclude }: {
 						{selection.length === 1 && active && defaults.has(active.element.tagName) && (
 							<div className="fnx-inspector-top">
 								<div className="fnx-inspector-tabs">
-									{(['Property', 'Event'] as const).map(tab => (
+									{(['Property', 'Event', 'Bind'] as const).map(tab => (
 										<button key={tab} className="fnx-tab" aria-pressed={panel === tab} onClick={() => setPanel(tab)}>{tab}</button>
 									))}
 								</div>
 								{panel === 'Property' && <Properties key={active.key} item={active} commit={commit} />}
+								{panel === 'Bind' && (
+									<BindPanel key={active.key} xml={xml} form={form.element} item={active}
+										datasets={datasetsOf(form.element, globals)} apply={apply} />
+								)}
 								{panel === 'Event' && (
 									<Events key={active.key} element={active.element} object={objectFor(active.element)}
 										open={name => openEvent(active.element, name, active.key.slice(active.key.indexOf('/') + 1))} />
