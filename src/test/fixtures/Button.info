@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<MetaInfo version="2.0">
+  <Object id="nexacro.Button">
+    <ObjectInfo classname="nexacro.Button" shorttypename="Button" registration="allow" defaultwidth="120" defaultheight="50" description="Synthetic test button"/>
+    <PropertyInfo>
+      <Property name="text" group="Appearance" edittype="String" defaultvalue=""/>
+    </PropertyInfo>
+  </Object>
+</MetaInfo>

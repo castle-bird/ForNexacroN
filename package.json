@@ -1,0 +1,157 @@
+{
+  "name": "for-nexacro-n",
+  "displayName": "ForNexacroN",
+  "publisher": "castle-bird",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/castle-bird/ForNexacroN.git"
+  },
+  "bugs": {
+    "url": "https://github.com/castle-bird/ForNexacroN/issues"
+  },
+  "homepage": "https://github.com/castle-bird/ForNexacroN#readme",
+  "description": "넥사크로 N(Nexacro N) 비공식 VS Code 에디터 — XFDL 디자이너, Script, QuickView, MyBatis, API 테스트, ERD",
+  "version": "0.1.0",
+  "engines": {
+    "vscode": "^1.125.0"
+  },
+  "capabilities": {
+    "untrustedWorkspaces": {
+      "supported": false
+    },
+    "virtualWorkspaces": false
+  },
+  "categories": [
+    "Programming Languages",
+    "Visualization"
+  ],
+  "keywords": [
+    "nexacro",
+    "nexacro-n",
+    "xfdl",
+    "xjs",
+    "xcss",
+    "editor",
+    "designer"
+  ],
+  "main": "./dist/extension.js",
+  "files": [
+    "dist/**",
+    "README.md",
+    "CHANGELOG.md",
+    "LICENSE"
+  ],
+  "activationEvents": [
+    "workspaceContains:**/*.xprj",
+    "onLanguage:xfdl",
+    "onLanguage:xjs",
+    "onLanguage:xcss"
+  ],
+  "contributes": {
+    "languages": [
+      {
+        "id": "xfdl",
+        "aliases": [
+          "Nexacro Form (XFDL)",
+          "xfdl"
+        ],
+        "extensions": [
+          ".xfdl"
+        ]
+      },
+      {
+        "id": "xjs",
+        "aliases": [
+          "Nexacro Script (XJS)",
+          "xjs"
+        ],
+        "extensions": [
+          ".xjs"
+        ]
+      },
+      {
+        "id": "xcss",
+        "aliases": [
+          "Nexacro CSS (XCSS)",
+          "xcss"
+        ],
+        "extensions": [
+          ".xcss"
+        ]
+      },
+      {
+        "id": "xadl",
+        "aliases": [
+          "Nexacro Application (XADL)",
+          "xadl"
+        ],
+        "extensions": [
+          ".xadl"
+        ]
+      },
+      {
+        "id": "xprj",
+        "aliases": [
+          "Nexacro Project (XPRJ)",
+          "xprj"
+        ],
+        "extensions": [
+          ".xprj"
+        ]
+      }
+    ],
+    "customEditors": [
+      {
+        "viewType": "for-nexacro-n.designer",
+        "displayName": "ForNexacroN Editor",
+        "selector": [
+          {
+            "filenamePattern": "*.xfdl"
+          }
+        ],
+        "priority": "default"
+      }
+    ]
+  },
+  "scripts": {
+    "vscode:prepublish": "npm run package",
+    "compile": "npm run check-types && npm run lint && node esbuild.js",
+    "watch": "npm-run-all -p watch:*",
+    "watch:esbuild": "node esbuild.js --watch",
+    "watch:tsc": "tsc --noEmit --watch --project tsconfig.json",
+    "package": "npm run check-types && npm run lint && node esbuild.js --production",
+    "package:vsix": "npx @vscode/vsce package --no-dependencies",
+    "check:vsix": "node scripts/check-vsix.mjs",
+    "compile-tests": "node -e \"require('fs').rmSync('out', { recursive: true, force: true })\" && tsc -p . --outDir out",
+    "check-types": "tsc --noEmit && tsc --noEmit -p src/webview",
+    "lint": "eslint src",
+    "knip": "knip",
+    "test": "node scripts/test-unit.mjs",
+    "test:editors": "node scripts/test-editors.mjs",
+    "test:vscode": "npm run compile-tests && npm run compile && vscode-test"
+  },
+  "devDependencies": {
+    "@types/mocha": "^10.0.10",
+    "@types/node": "24.x",
+    "@types/react": "^19.3.0",
+    "@types/react-dom": "^19.3.0",
+    "@types/vscode": "1.125.0",
+    "@vscode/test-cli": "^0.0.15",
+    "@vscode/test-electron": "^3.0.0",
+    "esbuild": "^0.28.1",
+    "eslint": "^10.5.0",
+    "eslint-plugin-react-hooks": "^7.1.1",
+    "knip": "^6.42.0",
+    "mocha": "^11.8.0",
+    "npm-run-all": "^4.1.5",
+    "puppeteer-core": "^25.12.0",
+    "typescript": "^6.0.3",
+    "typescript-eslint": "^8.61.1"
+  },
+  "dependencies": {
+    "react": "^19.3.0",
+    "react-dom": "^19.3.0",
+    "zustand": "^5.0.15"
+  }
+}

@@ -1,0 +1,41 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm run check-types
+      - run: npm run lint
+      - run: npm run knip
+      - run: npm test
+      - run: npm run test:editors
+      - run: npm run test:vscode
+      - name: VSIX
+        run: npx @vscode/vsce package --no-dependencies --out for-nexacro-n.vsix
+      - name: Verify VSIX allow-list
+        run: npm run check:vsix -- for-nexacro-n.vsix
+      - uses: actions/upload-artifact@v4
+        with:
+          name: vsix
+          path: for-nexacro-n.vsix
+          retention-days: 14
