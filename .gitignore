@@ -13,6 +13,7 @@ tmp/
 # AI 도구 개인 설정
 GEMINI.md
 .claude/
+.agents/
 
 # 비밀 정보(토큰·키·환경 변수·인증서·트레이스)
 .env
