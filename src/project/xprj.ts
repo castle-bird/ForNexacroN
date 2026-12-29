@@ -323,7 +323,7 @@ export function runDeployCommand(executable: string, args: readonly string[], cw
 	});
 }
 
-function isWithinDir(baseDir: string, target: string): boolean {
+export function isWithinDir(baseDir: string, target: string): boolean {
 	const rel = path.relative(path.resolve(baseDir), path.resolve(target));
 	return rel !== '' && rel !== '..' && !rel.startsWith(`..${path.sep}`) && !path.isAbsolute(rel);
 }

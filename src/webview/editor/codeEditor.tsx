@@ -24,6 +24,7 @@ import { planMinimalReplace } from '../../core/xfdl';
 import { lintXscript, preprocessXscript } from '../../core/xscript';
 import { definitionKeys } from './definitions';
 import { createScriptCompletion, createSourceCompletion, resolveScriptHover } from './completions';
+import { transactionLinks } from './transactionLinks';
 
 export interface CodeEditorHandle {
 	reveal: (text: string, offset: number) => void;
@@ -234,6 +235,7 @@ export const CodeEditor = forwardRef<CodeEditorHandle, CodeEditorProps>(function
 		} else {
 			extensions.push(
 				javascript({ typescript: true }),
+				transactionLinks(msg => postRef.current(msg)),
 				lintGutter(),
 				linter((view) => {
 					const code = view.state.doc.toString();

@@ -44,6 +44,31 @@ Property의 **id**를 바꾸면 상대좌표, BindItem, 보조 레이아웃 등 
 
 **Objects**에서 펼친 컬럼을 캔버스의 컴포넌트로 끌어 놓아도 바인딩됩니다. Edit, Combo, Calendar 같은 입력 컴포넌트는 `value`에, Button과 Static은 `text`에, ProgressBar는 `pos`에, ImageViewer는 `image`에 연결합니다. 이미 연결된 속성이면 새 컬럼으로 바꾸고 알려 드립니다. Div, Tab, Grid에는 놓을 수 없습니다.
 
+### 서버 파일 연결과 이동
+
+Source 오른쪽의 **Controller**, **Service**, **ServiceImpl**, **Mapper**, **Mybatis** 탭에 서버 쪽 파일을 연결해 화면과 함께 편집합니다. 연결하지 않은 탭은 흐리게 표시됩니다. 탭을 열고 화면 이름으로 추천한 파일을 고르거나 파일 이름으로 검색해 주세요. 연결 정보는 프로젝트 파일이 아니라 이 PC의 VS Code 작업 영역 저장소에 화면별로 저장됩니다.
+
+연결 탭에서 **Ctrl+S**를 누르면 화면이 아니라 연결한 파일을 저장합니다. 저장하지 않은 파일은 탭에 ●로 표시됩니다. 저장하기 전에 연결을 해제하거나 화면을 닫으면 편집한 내용을 VS Code 편집기로 열어 둡니다. 다른 프로그램이 같은 위치를 바꾸면 최신 내용을 표시하고 알려 드리며, 방금 입력한 내용은 Ctrl+Z로 되찾을 수 있습니다.
+
+| 위치 | F12 또는 Ctrl+클릭 |
+| --- | --- |
+| Script의 `this.transaction(...)` 또는 `transactionWrappers`에 등록한 함수의 URL 인자 | 요청을 처리하는 Spring Controller 메서드 |
+| Mapper 인터페이스의 메서드 또는 인터페이스 이름 | 매퍼 XML의 문 `id` 또는 `namespace` |
+| 매퍼 XML의 문 `id` 또는 `namespace` | Mapper 인터페이스의 메서드 또는 인터페이스 이름 |
+
+URL의 `서비스::경로`는 `typedefinition.xml`의 서비스 주소로 풀고, 서버 주소, 컨텍스트 경로, 쿼리와 `.do` 같은 확장자를 뺀 뒤 `@RequestMapping`, `@GetMapping` 등의 경로와 비교합니다. 맞는 메서드가 여럿이면 `@ParamDataSet` 이름이 많이 겹치는 순서로 보여 드립니다. 문자열을 이어 붙인 URL은 지원하지 않습니다. 이동할 파일이 연결되어 있으면 그 탭에서, 아니면 VS Code 편집기에서 엽니다.
+
+Mapper 이동은 연결 탭의 줄 옆 **M** 아이콘과 VS Code 편집기의 CodeLens에서도 사용할 수 있습니다.
+
+| 설정 | 설명 |
+| --- | --- |
+| `for-nexacro-n.backendRoots` | 작업 영역 밖에 있는 서버 소스 폴더 목록 |
+| `for-nexacro-n.sqlDialect` | 연결 탭의 SQL 색상과 키워드 자동완성 방언(`standard`, `oracle`, `mysql`, `mariadb`, `postgresql`, `mssql`, `sqlite`) |
+
+파일을 찾을 때 `node_modules`, `target`, `build`, `bin`, `out`, `dist`와 Nexacro 생성 결과 폴더는 제외합니다.
+
+### 화면 생성과 미리보기
+
 탐색기에서 폴더를 우클릭하고 **새 Nexacro N 화면...**을 선택하면 빈 `.xfdl`을 만듭니다. 명령 팔레트에서도 실행할 수 있습니다. `typedefinition.xml`에 form 서비스로 등록되지 않은 폴더에서는 QuickView를 사용할 수 없으므로 안내를 표시합니다.
 
 신뢰할 수 있는 로컬 Windows 작업 영역에서 `.xfdl`을 열고 상단의 **QuickView**를 누르면 현재 화면이 브라우저에 열립니다. 미리보기 중인 화면의 미저장 변경은 빌드용 복사본에만 반영합니다. 이후 파일을 저장하면 프로젝트를 다시 빌드합니다. 컴파일 오류는 VS Code의 문제 탭에서 확인할 수 있습니다.

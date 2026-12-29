@@ -176,6 +176,35 @@
           "scope": "application",
           "description": "QuickView가 동일 출처 프록시로 연결할 백엔드 출처 목록입니다. 사용자 설정에서 HTTP(S) 출처(예: https://api.example.com)를 지정해 주세요."
         },
+        "for-nexacro-n.backendRoots": {
+          "type": "array",
+          "items": { "type": "string" },
+          "default": [],
+          "description": "작업 영역 밖에 있는 Spring·MyBatis 소스 폴더 목록입니다. 연결 파일 검색, Controller 이동, Mapper 이동에서 작업 영역과 함께 찾습니다. 상대 경로는 첫 번째 작업 영역 폴더를 기준으로 합니다."
+        },
+        "for-nexacro-n.sqlDialect": {
+          "type": "string",
+          "enum": [
+            "standard",
+            "oracle",
+            "mysql",
+            "mariadb",
+            "postgresql",
+            "mssql",
+            "sqlite"
+          ],
+          "enumDescriptions": [
+            "표준 SQL",
+            "Oracle (PL/SQL)",
+            "MySQL",
+            "MariaDB",
+            "PostgreSQL",
+            "SQL Server (T-SQL)",
+            "SQLite"
+          ],
+          "default": "standard",
+          "description": "연결 탭에서 연 MyBatis 매퍼 XML과 .sql 파일의 SQL 색상 표시와 키워드 자동완성에 적용할 방언입니다."
+        },
         "for-nexacro-n.transactionWrappers": {
           "type": "array",
           "default": [],
@@ -253,7 +282,10 @@
   "dependencies": {
     "@codemirror/autocomplete": "^6.20.4",
     "@codemirror/commands": "^6.11.2",
+    "@codemirror/lang-css": "^6.3.1",
+    "@codemirror/lang-java": "^6.0.3",
     "@codemirror/lang-javascript": "^6.2.5",
+    "@codemirror/lang-sql": "^6.10.0",
     "@codemirror/lang-xml": "^6.1.0",
     "@codemirror/language": "^6.13.1",
     "@codemirror/lint": "^6.9.8",
@@ -262,6 +294,9 @@
     "@codemirror/view": "^6.44.5",
     "@fsegurai/codemirror-theme-vscode-dark": "^6.5.0",
     "@fsegurai/codemirror-theme-vscode-light": "^6.5.0",
+    "@lezer/common": "^1.5.7",
+    "@lezer/highlight": "^1.2.5",
+    "@lezer/java": "^1.2.4",
     "@lezer/javascript": "^1.5.8",
     "acorn": "^8.19.2",
     "acorn-loose": "^8.5.2",

@@ -1,9 +1,10 @@
 import { create } from 'zustand';
+import type { LinkTarget } from '../core/links';
 import type { SdkMetaIndex } from '../core/metainfoTypes';
 import type { XcssFile } from '../core/xcss';
 import type { DocumentPayload, IncludedScriptInfo, ProjectSummary } from '../core/protocol';
 
-type EditorTab = 'script' | 'source' | 'design';
+type EditorTab = 'script' | 'source' | 'design' | LinkTarget;
 
 interface EditorState {
 	doc?: DocumentPayload;

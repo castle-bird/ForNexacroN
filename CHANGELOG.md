@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- 화면마다 Controller, Service, ServiceImpl, Mapper, Mybatis 파일을 연결해 탭에서 바로 편집할 수 있습니다. 화면 이름으로 파일을 추천하고, 밖에서 바뀐 내용을 반영하며, 저장하지 않은 편집은 연결을 해제해도 VS Code 편집기에 남습니다.
+
+- Script의 `transaction` URL에서 F12 또는 Ctrl+클릭으로 Spring Controller 메서드를 열 수 있습니다. 작업 영역 밖의 백엔드 소스는 `for-nexacro-n.backendRoots` 설정에 추가합니다.
+
+- MyBatis Mapper 인터페이스와 매퍼 XML 사이를 F12, Ctrl+클릭, 줄 옆 M 아이콘, CodeLens로 이동할 수 있습니다. `for-nexacro-n.sqlDialect` 설정으로 연결 탭의 SQL 방언을 고릅니다.
+
 - F12와 Ctrl+클릭으로 Source, Design, Script 사이를 이동하고 `url`과 `nexacro.open`에 적은 화면을 엽니다. 캔버스를 끌어 옮기고, Ctrl+휠로 확대하고, Alt로 컴포넌트 사이의 거리를 잴 수 있습니다. 탭을 바꿔도 선택이 유지됩니다.
 
 - 편집할 수 있는 컴포넌트를 10종에서 29종으로 늘렸습니다. Tab의 페이지를 캔버스에서 열어 내부 컴포넌트를 편집하고, Property에서 SDK의 모든 속성을 검색해 바꿀 수 있습니다. Panel이 사용 중인 컴포넌트를 삭제하면 끊어진 PanelItem이 남던 문제를 수정했습니다.

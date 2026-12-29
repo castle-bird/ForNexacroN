@@ -20,6 +20,8 @@ interface TransactionCall {
 	outDatasets?: string;
 	arguments?: string;
 	callback?: string;
+	/** 원문에서 url 인자 자리 */
+	urlRange?: { from: number; to: number };
 	start: number;
 	end: number;
 }
@@ -158,6 +160,7 @@ export function analyzeFormCalls(
 				if (txSpec) {
 					const url = resolveStringArg(args[txSpec.url], lookupStringVar);
 					const svcId = resolveStringArg(args[txSpec.svcId], lookupStringVar);
+					const urlNode = args[txSpec.url];
 					if (url || svcId) {
 						transactions.push({
 							callee: formMethod,
@@ -167,6 +170,7 @@ export function analyzeFormCalls(
 							outDatasets: txSpec.outDs !== undefined ? resolveStringArg(args[txSpec.outDs], lookupStringVar) : undefined,
 							arguments: txSpec.args !== undefined ? resolveStringArg(args[txSpec.args], lookupStringVar) : undefined,
 							callback: txSpec.callback !== undefined ? resolveStringArg(args[txSpec.callback], lookupStringVar) : undefined,
+							urlRange: urlNode && { from: urlNode.start, to: urlNode.end },
 							start: node.start,
 							end: node.end,
 						});

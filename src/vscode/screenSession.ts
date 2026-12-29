@@ -17,6 +17,7 @@ import {
 } from '../project/xprj';
 import { applyTextEdit } from './documentEdit';
 import type { DeployController } from './deploy';
+import { LinkedFiles } from './links';
 import { getEditorSettings, getMetaCacheDir, pickProjectRoot, resolveInstall } from './setup';
 
 export const VIEW_TYPE = 'for-nexacro-n.designer';
@@ -33,6 +34,7 @@ export class ScreenSession {
 	private encodingWarning?: string;
 	private lockCheck = 0;
 	private lastIncludeKey = '';
+	private readonly links: LinkedFiles;
 
 	constructor(
 		private readonly context: vscode.ExtensionContext,
@@ -40,7 +42,9 @@ export class ScreenSession {
 		private readonly panel: vscode.WebviewPanel,
 		private readonly deploy: DeployController,
 	) {
+		this.links = new LinkedFiles(document, context.workspaceState, msg => this.post(msg), () => this.project);
 		this.disposables.push(
+			this.links,
 			deploy.onStatus(({ project, status, message }) => {
 				if (this.project?.xprjPath === project) {
 					this.post({ type: 'buildStatus', status, message });
@@ -95,7 +99,11 @@ export class ScreenSession {
 		if (this.disposed) {
 			return;
 		}
+		if (this.links.handle(msg)) {
+			return;
+		}
 		if (msg.type === 'ready') {
+			void this.links.reload();
 			void this.checkFileLock();
 			await this.refreshEncodingWarning(false);
 			this.sendDocumentSync();
@@ -262,6 +270,7 @@ export class ScreenSession {
 			return;
 		}
 		this.project = project;
+		void this.links.reload();
 		this.post({ type: 'designTheme', css: project && this.deploy.theme(project.xprjPath) });
 
 		const install = await resolveInstall(this.context, this.document.uri, project?.sdkVersion);

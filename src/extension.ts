@@ -1,5 +1,6 @@
 import * as vscode from 'vscode';
 import { registerCreateForm } from './vscode/createForm';
+import { registerLinks } from './vscode/links';
 import { DeployController } from './vscode/deploy';
 import { ScreenSession, VIEW_TYPE } from './vscode/screenSession';
 import { registerSetupCommands } from './vscode/setup';
@@ -15,6 +16,7 @@ export function activate(context: vscode.ExtensionContext): void {
 	});
 	registerXjsSupport(context);
 	registerCreateForm(context);
+	registerLinks(context);
 	const deploy = new DeployController(context);
 	context.subscriptions.push(
 		deploy,

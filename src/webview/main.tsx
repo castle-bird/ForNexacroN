@@ -9,6 +9,7 @@ import { useEditorStore } from './store';
 import './style.css';
 import { JsApiPane } from './ui/jsApiPane';
 import { DesignCanvas } from './ui/designCanvas';
+import { LinkNotice, LinkPanels, LinkTabButtons } from './ui/linkedFile';
 
 interface VsCodeApi {
 	postMessage(message: ToExtension): void;
@@ -179,6 +180,7 @@ function App() {
 					>
 						Source
 					</button>
+					<LinkTabButtons />
 				</div>
 				<div className="fnx-meta-bar">
 					<span className="fnx-title">{doc ? doc.fileName : 'ForNexacroN'}</span>
@@ -246,6 +248,8 @@ function App() {
 				</div>
 			)}
 
+			<LinkNotice />
+
 			<main className="fnx-workspace">
 				{!doc ? (
 					<div className="fnx-loading">화면을 불러오고 있습니다...</div>
@@ -298,6 +302,7 @@ function App() {
 								)}
 							</div>
 						</div>
+						<LinkPanels post={postMessage} />
 					</>
 				)}
 			</main>

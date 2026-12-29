@@ -1,3 +1,4 @@
+import type { LinkToExtension, LinkToWebview } from './links';
 import type { SdkMetaIndex } from './metainfoTypes';
 import type { XcssFile } from './xcss';
 
@@ -76,6 +77,7 @@ interface IncludesPayload {
 }
 
 export type ToWebview =
+	| LinkToWebview
 	| { type: 'fileLock'; locked: boolean }
 	| { type: 'designTheme'; css?: string }
 	| { type: 'styles'; files: XcssFile[] }
@@ -87,6 +89,7 @@ export type ToWebview =
 	| { type: 'buildStatus'; status: BuildStatus; message?: string };
 
 export type ToExtension =
+	| LinkToExtension
 	| { type: 'ready' }
 	| { type: 'setCode'; requestId: number; target: 'source' | 'script'; version: number; text: string }
 	| { type: 'openInclude'; specifier: string; line?: number }

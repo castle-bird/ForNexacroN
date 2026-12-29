@@ -57,6 +57,7 @@ window.loadForm = text => {
 window.acquireVsCodeApi = () => ({
 	postMessage(msg) {
 		window.sent.push(msg);
+		window.onSent?.(msg);
 		if (msg && msg.type === 'ready') {
 			setTimeout(() => {
 				window.send({
