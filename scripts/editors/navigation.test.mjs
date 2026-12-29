@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { openTab, pressInspector, waitSelected } from './ui.mjs';
+import { field, openTab, waitSelected } from './ui.mjs';
 
 export default async function (page) {
 	page.setDefaultTimeout(4000);
@@ -64,7 +64,7 @@ export default async function (page) {
 
 	const last = () => page.evaluate(() => window.sent.at(-1));
 	await page.click('pierce/[data-page="Main/Tabs/First"]');
-	await pressInspector(page, '열기');
+	await page.click(field('url 열기'));
 	assert.deepEqual(await last(), { type: 'openInclude', specifier: 'Base::Page.xfdl' });
 	await openTab(page, 'Script');
 	await on('script', 'Base::Popup', true);

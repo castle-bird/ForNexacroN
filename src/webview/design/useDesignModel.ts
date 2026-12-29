@@ -48,6 +48,25 @@ export function useDesignModel() {
 		return apply(planAttributes(xml, indices(item.element), item.element.tagName, values));
 	}
 
+	/** Sets the same attributes on every selected component in one Undo step. */
+	function changeAll(values: Record<string, string | undefined>) {
+		return apply(selection.flatMap(({ element }) => planAttributes(xml, indices(element), element.tagName, values)));
+	}
+
+	/** Changes the Form itself. Its size can be written on the Form, on the Layout, or on both. */
+	function changeForm(values: Record<string, string | undefined>) {
+		if (!form) {
+			return false;
+		}
+		const layout = form.element.querySelector(':scope > Layouts > Layout');
+		const sizes = Object.entries(values).filter(([name]) => ['width', 'height'].includes(name) && layout?.hasAttribute(name));
+		const own = Object.entries(values).filter(([name]) => form.element.hasAttribute(name) || !sizes.some(([size]) => size === name));
+		return apply([
+			...planAttributes(xml, indices(form.element), 'Form', Object.fromEntries(own)),
+			...layout && sizes.length ? planAttributes(xml, indices(layout), 'Layout', Object.fromEntries(sizes)) : [],
+		]);
+	}
+
 	/** Selects a component from outside the canvas and opens the Tab pages around it. */
 	function reveal(item?: Component) {
 		setTool(undefined);
@@ -78,7 +97,7 @@ export function useDesignModel() {
 		active: selection[0] as Component | undefined,
 		select, reveal, revealed,
 		tool, setTool, pages, setPages, editing, setEditing, writing, setWriting, menu, setMenu, openMenu,
-		apply, change, objectFor,
+		apply, change, changeAll, changeForm, objectFor,
 	};
 }
 

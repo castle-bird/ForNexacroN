@@ -2,12 +2,13 @@ import { planEventHandler } from '../../core/eventHandler';
 import { openFile, showScript } from '../navigation';
 import { notify, useEditorStore } from '../store';
 import { defaults, indices, type Component } from './components';
+import { defaultEvent } from './eventMenu';
 import { handlerPrefix } from './renameComponent';
 import type { DesignModel } from './useDesignModel';
 
 export function eventCommands({ xml, apply, objectFor }: DesignModel) {
-	/** Opens the event function, or creates and connects it first. */
-	function openEvent({ element, path }: Component, name: string) {
+	/** Opens the event function, or creates and connects it first. The Form uses its ID as the path. */
+	function openEvent({ element, path }: Pick<Component, 'element' | 'path'>, name: string) {
 		const bound = element.getAttribute(name)?.trim();
 		const handler = bound || handlerPrefix(path) + name;
 		const event = objectFor(element)?.events.find(entry => entry.name === name);
@@ -35,11 +36,10 @@ export function eventCommands({ xml, apply, objectFor }: DesignModel) {
 
 	/** Double click opens the event Studio would. Without one, the Event tab lists them all. */
 	function openDefaultEvent(item: Component) {
-		const { tagName } = item.element;
-		if (!defaults.has(tagName)) {
+		if (!defaults.has(item.element.tagName)) {
 			return;
 		}
-		const name = objectFor(item.element)?.dblclickEvent || (tagName === 'Button' ? 'onclick' : undefined);
+		const name = defaultEvent(item.element, objectFor(item.element));
 		if (name) {
 			openEvent(item, name);
 		} else {

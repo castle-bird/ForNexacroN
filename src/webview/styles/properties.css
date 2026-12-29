@@ -24,6 +24,29 @@
 .kv-wrap > .col-resizer { position: absolute; top: 0; bottom: 0; left: calc(var(--key-width, 40%) - 2px); width: 4px; cursor: col-resize; z-index: 2; }
 .kv-wrap > .col-resizer:hover, .kv-wrap > .col-resizer:active { background: var(--vscode-sash-hoverBorder, var(--vscode-focusBorder)); }
 
+/* 카테고리 머리: 24px 줄에 작은 대문자 라벨(Style 영역·표 머리와 같은 방식), 아래 행과 구분되는 구역 배경 */
+.kv tr.category th {
+	position: static; cursor: pointer; font-weight: 600; height: 24px; padding: 0 4px; line-height: 16px; font-size: 11px; text-transform: uppercase; letter-spacing: .5px;
+	color: var(--vscode-descriptionForeground);
+	background: var(--vscode-sideBarSectionHeader-background, color-mix(in srgb, var(--vscode-foreground) 6%, var(--vscode-sideBar-background)));
+	border-bottom-color: var(--vscode-panel-border);
+}
+.kv tr.category:hover th { color: var(--vscode-foreground); }
+/* 화살표와 글자가 같은 16px 줄 위에 놓여 가운데가 맞는다 */
+.kv tr.category th { vertical-align: middle; }
+.kv tr.category .chevron { vertical-align: top; margin-right: 2px; }
+.kv tr:not(.set):not(.category) td:first-child { opacity: .75; }
+.kv tr.set td:first-child { font-weight: 600; color: var(--vscode-foreground); opacity: 1; box-shadow: inset 2px 0 0 var(--vscode-focusBorder); }
+.kv tr.set td:last-child { font-weight: 500; }
+.kv td.has-help { cursor: help; }
+.kv tr.category button { display: block; width: 100%; padding: 0; border: 0; font: inherit; text-align: left; text-transform: inherit; letter-spacing: inherit; color: inherit; background: none; cursor: pointer; }
+.kv tr.category button:focus-visible { outline: 1px solid var(--vscode-focusBorder); outline-offset: -1px; }
+.kv-tag { margin-left: 6px; padding: 0 5px; border-radius: 7px; font-size: 10px; font-weight: 400; background: var(--vscode-badge-background); color: var(--vscode-badge-foreground); }
+
+/* What the panel edits, above the search field */
+.inspector-target { display: flex; align-items: center; justify-content: space-between; gap: 6px; min-height: 24px; padding: 0 3px; color: var(--vscode-descriptionForeground); font-size: 12px; }
+.inspector-target > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
 /* Property·Event 검색칸: 팔레트·Outline·Data 검색칸과 같은 모양(기본 입력 컴포넌트: 28px·둥근 6px·포커스 링, 위에 남는 sticky, 좌우 8px).
    Key·Value 선택과 입력칸은 같은 높이·글꼴·글자색·안쪽 여백이라 글자 줄이 맞는다 */
 .kv-search {
@@ -38,14 +61,6 @@
 .kv-search input { flex: 1; min-width: 0; }
 .kv-search ~ .kv-wrap .kv thead th { top: 36px; }
 
-.style-value {
-	box-sizing: border-box; width: 100%; min-height: 52px; padding: 6px 8px;
-	white-space: pre-wrap; word-break: break-all;
-	font-family: var(--vscode-editor-font-family); font-size: calc(var(--vscode-editor-font-size, 14px) - 2px); line-height: 1.4;
-	background: var(--vscode-input-background); border: 1px solid var(--vscode-input-border, var(--vscode-panel-border));
-	border-radius: var(--ctl-radius);
-}
-
 /* Style 탭 인스펙터 */
 .style-pane { display: flex; flex-direction: column; gap: 2px; padding: 0 2px 8px; font-family: var(--panel-font-family, var(--vscode-editor-font-family, monospace)); }
 .style-section { border-bottom: 1px solid color-mix(in srgb, var(--vscode-panel-border) 55%, transparent); padding-bottom: 8px; }
@@ -59,16 +74,13 @@
 }
 .style-section-toggle:hover { color: var(--vscode-foreground); }
 .style-section-body { display: flex; flex-direction: column; gap: 6px; padding: 4px 2px 0; }
-.style-clear-btn, .style-prop-clear { flex: none; padding: 2px; font-size: 13px; }
+.style-prop-clear { flex: none; padding: 2px; font-size: 13px; }
 
 /* Form fields */
 .style-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
-.style-grid-4 { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 4px; }
-.style-grid-4 .style-ctl { padding: 0 4px; text-align: center; }
-.style-subgrid { display: flex; flex-direction: column; gap: 6px; padding: 6px; border-radius: 5px; background: color-mix(in srgb, var(--vscode-editor-background) 55%, transparent); border: 1px solid color-mix(in srgb, var(--vscode-panel-border) 50%, transparent); }
 .style-field { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
 .style-field-label { font-size: 10.5px; color: var(--vscode-descriptionForeground); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.style-field:has(.is-set, .style-align-btn.active) > .style-field-label { color: var(--vscode-foreground); font-weight: 600; }
+.style-field.is-set > .style-field-label { color: var(--vscode-foreground); font-weight: 600; }
 .style-ctl {
 	box-sizing: border-box; width: 100%; min-width: 0; height: 24px; padding: 0 6px;
 	border: 1px solid var(--vscode-input-border, var(--vscode-panel-border)); border-radius: 4px;
@@ -76,11 +88,12 @@
 	font-family: var(--vscode-editor-font-family, monospace); font-size: 11.5px; line-height: 22px;
 }
 .style-ctl:focus, .style-swatch:focus-visible { outline: none; border-color: var(--vscode-focusBorder); box-shadow: none; }
-.style-ctl.is-set { color: var(--vscode-foreground); font-weight: 500; }
+.style-field.wide { grid-column: 1 / -1; }
+.style-class { padding: 4px 2px 8px; border-bottom: 1px solid color-mix(in srgb, var(--vscode-panel-border) 55%, transparent); }
+.style-ctl.value { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; cursor: text; }
 .style-ctl::placeholder { color: color-mix(in srgb, var(--vscode-descriptionForeground) 70%, transparent); }
-.style-color-row, .style-img-row { display: flex; align-items: center; gap: 4px; min-width: 0; }
-.style-color-row .style-ctl, .style-img-row .style-ctl { flex: 1; padding: 0 5px; }
-.style-img-pick { flex: none; padding: 3px; font-size: 14px; }
+.style-row { display: flex; align-items: center; gap: 4px; min-width: 0; }
+.style-row > :is(.style-ctl, .style-align) { flex: 1; }
 .style-swatch {
 	flex: none; width: 24px; height: 24px; padding: 1px; cursor: pointer;
 	border: 1px solid var(--vscode-input-border, var(--vscode-panel-border)); border-radius: 4px;
@@ -99,6 +112,7 @@
 .style-align-btn:last-child { border-right: 0; }
 .style-align-btn svg { fill: currentColor; }
 .style-align-btn:hover { background: var(--vscode-list-hoverBackground); color: var(--vscode-foreground); }
+.style-align-btn.inherited { color: var(--vscode-foreground); background: var(--vscode-toolbar-hoverBackground); }
 .style-align-btn.active { background: var(--vscode-button-background); color: var(--vscode-button-foreground); }
 
 /* Matched CSS rules */
@@ -120,16 +134,10 @@
 	font: inherit; font-size: 10.5px; color: var(--vscode-textLink-foreground); text-decoration: underline;
 }
 .style-css-link:hover { color: var(--vscode-textLink-activeForeground, var(--vscode-textLink-foreground)); }
-.style-css-cond { font-size: 10px; color: var(--vscode-descriptionForeground); margin-top: 2px; word-break: break-word; }
 .style-css-decls { margin-top: 3px; padding-left: 8px; border-left: 2px solid color-mix(in srgb, var(--vscode-panel-border) 65%, transparent); }
 .style-css-decl { word-break: break-all; color: var(--vscode-foreground); }
 .style-css-decl.overridden { text-decoration: line-through; opacity: 0.48; }
 .style-css-prop { color: var(--vscode-descriptionForeground); }
-
-.warning {
-	margin: 0; padding: 4px 8px; font-size: 12px; flex: none;
-	color: var(--vscode-editorWarning-foreground); overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
-}
 
 .help {
 	font-family: var(--panel-font-family, var(--vscode-editor-font-family, monospace));
@@ -142,17 +150,16 @@
 	border-radius: 4px; box-shadow: 0 4px 14px var(--vscode-widget-shadow, rgba(0, 0, 0, .3));
 	transition: opacity .3s ease;
 }
-.help.wide { width: 600px; }
 .help.fading { opacity: 0; }
-.help-heading { margin-top: 6px; font-weight: 600; }
-/* 코드 덩어리: 줄바꿈 없이 가로 스크롤, 고정폭 글꼴, 배경색(자동완성 설명 예제 ws-doc-sample과 같은 모양) */
-.help-code { margin: 4px 0; padding: 6px 8px; border-radius: 4px; overflow-x: auto; white-space: pre; font-family: var(--vscode-editor-font-family, monospace); font-size: .9em; background: var(--vscode-textCodeBlock-background); }
 .help strong { display: block; margin-bottom: 4px; color: var(--vscode-textLink-foreground, inherit); }
 
 .kv .value { min-height: 18px; cursor: text; overflow: hidden; text-overflow: ellipsis; }
+.value.unset { color: color-mix(in srgb, var(--vscode-descriptionForeground) 70%, transparent); font-weight: 400; }
+.value.locked { cursor: default; opacity: .75; }
+.value:focus-visible { outline: 1px solid var(--vscode-focusBorder); outline-offset: -1px; }
 /* 고를 값 목록이 있는 입력칸(직접 입력도 됨): 오른쪽에 ▾ */
-.kv .value.has-list { position: relative; padding-right: 18px; }
-.kv .value.has-list::after { content: '\eab4'; font: 14px/1 codicon; position: absolute; right: 2px; top: 50%; transform: translateY(-50%); opacity: .7; }
+:is(.kv, .style-pane) .value.has-list { position: relative; padding-right: 18px; }
+:is(.kv, .style-pane) .value.has-list::after { content: '\eab4'; font: 14px/1 codicon; position: absolute; right: 2px; top: 50%; transform: translateY(-50%); opacity: .7; }
 /* Event Value 칸: 값 옆에 script 이동/생성 버튼. td 자체를 flex로 만들면 표 칸이 깨져 테두리가 어긋나므로 안쪽 div에서 */
 .kv .value-cell { display: flex; align-items: center; gap: 2px; }
 .kv .value-cell .value { flex: 1; min-width: 0; }
@@ -164,70 +171,14 @@
 	/* Property·Event·Style 값 편집칸: 테두리만(공통 입력칸의 포커스 링 그림자는 끈다) */
 	border: 1px solid var(--vscode-focusBorder); outline: none; box-shadow: none;
 }
+.edit:invalid { border-color: var(--vscode-inputValidation-errorBorder, #f48771); }
 .kv td:has(.edit) { padding: 0; }
+.kv .value-cell .edit { flex: 1; min-width: 0; }
+.kv .kv-dot { flex: none; opacity: .6; }
 .kv .edit { height: 20px; display: block; }
-/* 편집 중에도 보기 상태(.style-value)와 같은 자리·여백·줄바꿈 유지 */
-textarea.edit.style-value {
-	display: block; box-sizing: border-box; width: 100%; min-height: 52px; margin-top: 0; padding: 6px 8px; white-space: pre-wrap; word-break: break-all;
-	font-family: var(--vscode-editor-font-family); font-size: calc(var(--vscode-editor-font-size, 14px) - 2px); line-height: 1.4;
-	border: 1px solid var(--vscode-focusBorder); outline: none;
-}
-.style-value.value { cursor: text; }
-
-.fnx-events input {
-	width: calc(100% - 20px);
-	box-sizing: border-box;
-	margin: 0 10px 8px;
-}
-
-.fnx-events button {
-	display: flex;
-	align-items: center;
-	justify-content: space-between;
-	gap: 8px;
-	width: 100%;
-	padding: 7px 10px;
-	border: 0;
-	border-top: 1px solid var(--vscode-panel-border, #383838);
-	background: transparent;
-	color: inherit;
-	font: inherit;
-	cursor: pointer;
-}
-
-.fnx-events button:hover {
-	background: var(--vscode-list-hoverBackground, #333);
-}
-
-.fnx-events button span:last-child {
-	color: var(--vscode-textLink-foreground, #4daafc);
-	overflow-wrap: anywhere;
-	text-align: right;
-}
-
-.fnx-property-type {
-	display: block;
-	padding: 10px 12px;
-	overflow-wrap: anywhere;
-}
-
-.fnx-property-type {
-	padding-top: 0;
-	color: var(--vscode-descriptionForeground, #aaa);
-}
-
-.fnx-properties label {
-	display: grid;
-	grid-template-columns: 36% 1fr;
-	align-items: center;
-	padding: 4px 10px;
-	border-top: 1px solid var(--vscode-panel-border, #383838);
-}
 
 .fnx-dataset input,
-.fnx-dataset select,
-.fnx-properties input,
-.fnx-properties select {
+.fnx-dataset select {
 	min-width: 0;
 	height: var(--ctl-height);
 	padding: 0 6px;
@@ -239,134 +190,12 @@ textarea.edit.style-value {
 }
 
 .fnx-dataset input:focus,
-.fnx-dataset select:focus,
-.fnx-properties input:focus,
-.fnx-properties select:focus {
+.fnx-dataset select:focus {
 	outline: 1px solid var(--vscode-focusBorder, #0078d4);
 }
 
-.fnx-dataset input:invalid,
-.fnx-properties input:invalid {
+.fnx-dataset input:invalid {
 	outline: 1px solid var(--vscode-inputValidation-errorBorder, #f48771);
 }
 
-.fnx-property-search {
-	display: flex;
-	gap: 4px;
-	padding: 8px 10px;
-	border-top: 1px solid var(--vscode-panel-border, #383838);
-}
-
-.fnx-property-search input {
-	flex: 1;
-}
-
-.fnx-styles h3,
-.fnx-styles summary {
-	margin: 0;
-	padding: 10px;
-	border-top: 1px solid var(--vscode-panel-border, #383838);
-	font-size: 12px;
-}
-
-.fnx-properties [data-set="true"] {
-	font-weight: 600;
-}
-
-.fnx-style-field {
-	display: flex;
-	gap: 4px;
-	min-width: 0;
-}
-
-.fnx-style-field input:not([type="color"]) {
-	flex: 1;
-}
-
-.fnx-properties .fnx-style-field input[type="color"] {
-	flex: 0 0 28px;
-	padding: 2px;
-}
-
-.fnx-styles > button,
-.fnx-styles details > button {
-	display: grid;
-	gap: 4px;
-	width: 100%;
-	padding: 6px 10px;
-	border: 0;
-	border-top: 1px solid var(--vscode-panel-border, #383838);
-	background: transparent;
-	color: inherit;
-	font: inherit;
-	text-align: left;
-	cursor: pointer;
-}
-
-.fnx-styles button:hover {
-	background: var(--vscode-list-hoverBackground, #333);
-}
-
-.fnx-styles button > span {
-	display: flex;
-	gap: 6px;
-	align-items: center;
-}
-
-.fnx-styles button b {
-	padding: 0 5px;
-	border-radius: 8px;
-	background: var(--vscode-badge-background, #444);
-	color: var(--vscode-badge-foreground, #fff);
-	font-size: 11px;
-}
-
-.fnx-styles button small {
-	margin-left: auto;
-	color: var(--vscode-textLink-foreground, #4daafc);
-}
-
-.fnx-styles code {
-	overflow: hidden;
-	white-space: pre;
-	text-overflow: ellipsis;
-	font-size: 11px;
-	opacity: .85;
-}
-
-.fnx-binds fieldset {
-	display: grid;
-	gap: 4px;
-	margin: 8px 10px;
-	padding: 4px 6px 8px;
-	border: 1px solid var(--vscode-panel-border, #383838);
-	border-radius: var(--ctl-radius);
-}
-
-.fnx-binds fieldset label {
-	padding: 0;
-	border: 0;
-}
-
-.fnx-binds legend {
-	overflow-wrap: anywhere;
-}
-
-.fnx-binds fieldset > button {
-	justify-self: end;
-}
-
-.fnx-bind-actions {
-	display: flex;
-	justify-content: end;
-	gap: 6px;
-}
-
-.fnx-bind-add {
-	margin: 4px 10px 10px;
-}
-
-.fnx-binds .fnx-api-empty {
-	margin: 0;
-	padding: 8px 12px;
-}
+.bind-add { margin-top: 6px; }

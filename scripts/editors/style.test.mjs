@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { openTab } from './ui.mjs';
+import { field, openTab, setField, waitField } from './ui.mjs';
 
 export default async function (page) {
 	page.setDefaultTimeout(4000);
@@ -31,26 +31,27 @@ export default async function (page) {
 	await page.click('pierce/[data-component="Save"]');
 	await openTab(page, 'Style');
 	const has = part => page.waitForFunction(value => window.getMockState().docText.includes(value), {}, part);
-	const field = name => '.fnx-styles [aria-label="' + name + '"]';
 	const canvas = property => page.$eval('pierce/[data-component="Save"]', (node, name) => getComputedStyle(node)[name], property);
 
 	assert.equal(await page.$(field('edge')), null);
 	assert.ok(await page.$eval('[data-testid="inspector"] .tab-body', node => node.scrollWidth <= node.clientWidth));
-	assert.equal(await page.$eval(field('color'), node => node.placeholder), '#112233');
-	assert.equal(await page.$eval(field('textAlign'), node => node.options[0].text), '테마: left');
-	assert.deepEqual(await page.$$eval('.fnx-styles > button small', nodes => nodes.map(node => node.textContent)),
+	assert.equal(await page.$eval(field('color'), node => node.textContent), '#112233');
+	await waitField(page, 'color', '');
+	assert.ok(await page.$(field('textAlign') + ' .inherited[aria-label="left"]'));
+	assert.deepEqual(await page.$$eval('.style-css-link', nodes => nodes.map(node => node.textContent)),
 		['theme.xcss:17', 'theme.xcss:12', 'theme.xcss:7']);
-	assert.equal(await page.$eval('.fnx-styles summary', node => node.textContent), '내부 요소 규칙 1');
-	await page.click('.fnx-styles > button:nth-of-type(2)');
+	// The stronger rule wins, and a rule of another state does not count.
+	assert.deepEqual(await page.$$eval('.overridden', nodes => nodes.map(node => node.textContent)), ['color: #555555;']);
+	assert.equal(await page.$eval('.style-section:last-child', node => node.textContent), '내부 요소 규칙 1');
+	await page.click('.style-css-rule:nth-child(2) .style-css-link');
 	assert.deepEqual(await page.evaluate(() => window.sent.at(-1)), { type: 'openInclude', specifier: 'theme::sample/theme.xcss', line: 12 });
 
 	const before = await page.evaluate(() => window.getMockState().docText);
-	await page.type(field('border'), '1px solid red,2px solid rgb(0,0,255)');
-	await page.keyboard.press('Enter');
+	await setField(page, 'border', '1px solid red,2px solid rgb(0,0,255)');
 	await has('border="1px solid red,2px solid rgb(0,0,255)"');
 	assert.equal(await canvas('borderBottomWidth'), '1px');
 	assert.equal(await canvas('borderLeftColor'), 'rgb(0, 0, 255)');
-	await page.select(field('textAlign'), 'right');
+	await page.click(field('textAlign') + ' [aria-label="right"]');
 	await has('textAlign="right"');
 	assert.equal(await page.$eval('pierce/[data-component="Save"] > span', node => node.style.justifyContent), 'flex-end');
 	await page.$eval(field('color 색 선택'), node => {
@@ -61,12 +62,12 @@ export default async function (page) {
 	assert.equal(await canvas('color'), 'rgb(255, 0, 0)');
 
 	// Clearing a value removes the attribute so the theme applies again.
-	for (const name of ['border', 'color']) {
-		await page.click(field(name), { count: 3 });
-		await page.keyboard.press('Backspace');
-		await page.keyboard.press('Enter');
+	await setField(page, 'border', '');
+	for (const name of ['border', 'color', 'textAlign']) {
+		if (name !== 'border') {
+			await page.click(field(name + ' 지우기'));
+		}
 		await page.waitForFunction(value => !window.getMockState().docText.includes(' ' + value + '='), {}, name);
 	}
-	await page.select(field('textAlign'), '');
 	await page.waitForFunction(value => window.getMockState().docText === value, {}, before);
 }

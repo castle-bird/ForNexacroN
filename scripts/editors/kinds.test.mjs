@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { field, openTab, pickType, pressInspector } from './ui.mjs';
+import { field, openTab, pickType, pressInspector, setField } from './ui.mjs';
 
 export default async function (page) {
 	page.setDefaultTimeout(4000);
@@ -44,15 +44,10 @@ export default async function (page) {
 	await page.click(tab('Main/Tabs/First'));
 	await page.waitForSelector(component('Name'));
 	assert.equal(await page.$(component('Button00')), null);
-	assert.match(await page.$eval('.fnx-property-type', node => node.textContent), /Tabpage · First/);
-	const id = field('id');
-	await page.click(id, { count: 3 });
-	await page.keyboard.type('Second');
-	await page.keyboard.press('Enter');
-	assert.equal(await page.$eval(id, node => node.validity.customError), true);
-	await page.click(id, { count: 3 });
-	await page.keyboard.type('Main1');
-	await page.keyboard.press('Enter');
+	assert.match(await page.$eval('.inspector-target', node => node.textContent), /Tabpage · First/);
+	await setField(page, 'id', 'Second');
+	assert.equal(await page.$eval(field('id'), node => node.validity.customError), true);
+	await setField(page, 'id', 'Main1');
 	await has('<Tabpage id="Main1"');
 	assert.match(await text(), /compid="Tabs\.Main1\.form\.Name"/);
 	assert.match(await text(), /this\.Tabs\.Main1\.form\.Name\.set_value/);
@@ -68,7 +63,7 @@ export default async function (page) {
 	assert.equal(await text(), before);
 
 	await page.click(component('Tabs'), { offset: { x: 250, y: 100 } });
-	await pressInspector(page, '+ Tabpage');
+	await pressInspector(page, 'Tabpage');
 	await has('<Tabpage id="Tabpage1" text="Tabpage1"><Layouts><Layout/></Layouts></Tabpage>');
 	await page.waitForSelector(tab('Main/Tabs/Tabpage1') + '[aria-selected=true]');
 	await page.keyboard.press('Delete');
@@ -100,9 +95,7 @@ export default async function (page) {
 	// A renamed page stays open after the selection moves away.
 	const renamePage = async (from, to) => {
 		await page.click(tab('Main/Tabs/' + from));
-		await page.click(id, { count: 3 });
-		await page.keyboard.type(to);
-		await page.keyboard.press('Enter');
+		await setField(page, 'id', to);
 		await page.waitForSelector(tab('Main/Tabs/' + to));
 	};
 	await renamePage('Main1', 'Main2');
@@ -121,9 +114,9 @@ export default async function (page) {
 	} }));
 	await page.click(component('Kinds'));
 	await page.type('[aria-label="속성 검색"]', '여러');
-	await page.select('[aria-label="multiselect"]', 'true');
+	await setField(page, 'multiselect', 'true');
 	await has('datacolumn="NAME" multiselect="true"/>');
-	assert.equal(await page.$('[aria-label="itemheight"]'), null);
-	await page.select('[aria-label="multiselect"]', '');
+	assert.equal(await page.$(field('itemheight')), null);
+	await setField(page, 'multiselect', '');
 	await page.waitForFunction(value => window.getMockState().docText === value, {}, before);
 }

@@ -11,9 +11,17 @@ interface EventTarget {
 	eventType?: string;
 }
 
+export function isEventName(name: string): boolean {
+	return /^(?:on|can)\w+$/.test(name);
+}
+
+export function isHandlerName(name: string): boolean {
+	return /^[\p{ID_Start}_$][\p{ID_Continue}$]*$/u.test(name);
+}
+
 export function planEventHandler(xml: string, target: EventTarget) {
 	const { indices, tag, name, handler, bound, eventType } = target;
-	if (!/^(?:on|can)\w+$/.test(name) || !/^[\p{ID_Start}_$][\p{ID_Continue}$]*$/u.test(handler) || !/^\w+$/.test(tag)) {
+	if (!isEventName(name) || !isHandlerName(handler) || !/^\w+$/.test(tag)) {
 		throw new Error('이벤트 함수 이름을 Source에서 확인해 주세요.');
 	}
 	const block = extractScriptBlock(xml);

@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { openTab } from './ui.mjs';
+import { field, openTab, pressInspector, setField, waitField } from './ui.mjs';
 
 export default async function (page) {
 	page.setDefaultTimeout(4000);
@@ -17,26 +17,24 @@ export default async function (page) {
 	});
 	await openTab(page, 'Design');
 	const has = part => page.waitForFunction(value => window.getMockState().docText.includes(value), {}, part);
-	const label = name => '[aria-label="' + name + '"]';
 
 	// The runtime only resolves a nested component through its own form.
 	await page.click('pierce/[data-component="Name"]');
 	await openTab(page, 'Bind');
-	const click = name => page.evaluate(value =>
-		[...document.querySelectorAll('.fnx-binds button')].find(button => button.textContent === value).click(), name);
 	const version = await page.evaluate(() => window.getMockState().docVersion);
-	await click('+ 바인딩 추가');
-	await page.waitForSelector(label('새 바인딩 Dataset'));
-	await page.select(label('새 바인딩 Dataset'), 'dsUser');
-	await page.select(label('새 바인딩 컬럼'), 'NAME');
+	await pressInspector(page, '바인딩 추가');
+	await setField(page, '새 바인딩 Dataset', 'dsUser');
+	await waitField(page, '새 바인딩 Dataset', 'dsUser');
 	assert.equal(await page.evaluate(() => window.getMockState().docVersion), version);
-	await click('연결');
+	await setField(page, '새 바인딩 컬럼', 'NAME');
 	await has('\n  <Bind>\n    <BindItem id="item0" compid="Box.form.Name" propid="value" datasetid="dsUser" columnid="NAME"/>\n  </Bind>\n</Form>');
 
 	// Another Dataset clears a column it does not have.
-	await page.select(label('item0 Dataset'), 'gdsCode');
+	await setField(page, 'item0 Dataset', 'gdsCode');
 	await has('datasetid="gdsCode" columnid=""');
-	await page.select(label('item0 컬럼'), 'CODE');
+	await setField(page, 'item0 컬럼', 'NAME');
+	assert.equal(await page.$eval(field('item0 컬럼'), node => node.checkValidity()), false);
+	await setField(page, 'item0 컬럼', 'CODE');
 	await has('datasetid="gdsCode" columnid="CODE"');
 
 	// Bound components cannot leave a dangling BindItem, even through their parent.
@@ -49,14 +47,17 @@ export default async function (page) {
 	assert.equal(await page.evaluate(() => window.getMockState().docText), before);
 
 	await page.click('pierce/[data-component="Kind"]');
-	await page.select(label('innerdataset'), 'gdsCode');
-	await page.waitForFunction(() => document.querySelector('[aria-label="codecolumn"]').options.length === 3);
-	await page.select(label('codecolumn'), 'CODE');
-	await page.select(label('datacolumn'), 'LABEL');
+	await setField(page, 'innerdataset', 'gdsCode');
+	await waitField(page, 'innerdataset', 'gdsCode');
+	await page.click(field('codecolumn'));
+	assert.deepEqual(await page.$$eval('.combo-list li', nodes => nodes.map(node => node.textContent)), ['CODE', 'LABEL']);
+	await page.click('.combo-list li');
+	await has('codecolumn="CODE"');
+	await setField(page, 'datacolumn', 'LABEL');
 	await has('height="24" innerdataset="gdsCode" codecolumn="CODE" datacolumn="LABEL"/>');
 
 	await page.click('pierce/[data-component="Name"]');
-	await page.click(label('item0 삭제'));
+	await page.click(field('item0 삭제'));
 	await page.waitForFunction(() => !window.getMockState().docText.includes('BindItem'));
 	await page.click('pierce/[data-component="Name"]');
 	await page.keyboard.press('Delete');

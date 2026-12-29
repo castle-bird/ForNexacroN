@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { field, openTab, setField } from './ui.mjs';
+import { field, openTab, setField, waitField } from './ui.mjs';
 
 const script = 'include "lib::common.xjs";\n' +
 	'this.Box_Go_onclick = function(obj:nexacro.Button, e:nexacro.ClickEventInfo) {\n' +
@@ -31,6 +31,8 @@ export default async function (page) {
 	await page.click('[data-outline="Main/Box/Go"]');
 	await rename('After');
 	assert.equal(await page.$eval(field('id'), node => node.checkValidity()), false);
+	await page.keyboard.press('Escape');
+	await waitField(page, 'id', 'Go');
 	assert.equal(await text(), form);
 
 	// Only the Go inside Box changes; the Form member with the same ID stays.

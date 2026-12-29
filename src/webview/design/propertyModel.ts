@@ -1,0 +1,194 @@
+import { coordinates, referenceOf, validPosition } from '../../core/designEdit';
+import { isEventName } from '../../core/eventHandler';
+import type { MetaEnumValue, MetaObject, MetaProperty } from '../../core/metainfoTypes';
+import { classesFor, type XcssFile } from '../../core/xcss';
+import { listFields, valueProperty } from './components';
+
+type Attributes = Record<string, string>;
+
+/** A selected component, or the Form when nothing is selected. */
+export interface Target {
+	tag: string;
+	attrs: Attributes;
+	object?: MetaObject;
+}
+
+export interface PropertyField {
+	name: string;
+	/** Empty when it is not written in the XML. */
+	value: string;
+	/** The selected components have different values. */
+	mixed: boolean;
+	fallback: string;
+	edittype: string;
+	description?: string;
+	options?: string[];
+}
+
+export interface PropertyGroup {
+	name: string;
+	fields: PropertyField[];
+}
+
+/** Shown in place of a value that differs between the selected components. */
+export const mixedValue = '여러 값';
+
+type Enums = Record<string, MetaEnumValue[]>;
+
+const basic = '기본';
+const etc = '기타';
+const groupOrder = [basic, 'Action', 'Appearance', 'Position', 'Misc.', 'Information'];
+const lastGroups = ['Accessibility', etc];
+const limits = ['minwidth', 'maxwidth', 'minheight', 'maxheight'];
+const horizontal = ['left', 'width', 'right'];
+const vertical = ['top', 'height', 'bottom'];
+
+const styleGroups: [string, string[]][] = [
+	['글자', ['color', 'font', 'textAlign', 'verticalAlign', 'textDecoration', 'wordWrap', 'letterSpacing', 'wordSpacing']],
+	['배경', ['background']],
+	['테두리', ['border', 'borderRadius', 'edge', 'boxShadow']],
+	['여백', ['padding', 'textPadding']],
+];
+/** Style attributes that are offered while the SDK metadata is missing. */
+const commonStyles = ['color', 'font', 'textAlign', 'verticalAlign', 'background', 'border', 'borderRadius', 'padding', 'opacity'];
+
+const isCoordinate = (name: string) => coordinates.some(key => key === name);
+const editable = (property: MetaProperty) => !property.unused && !property.hidden && !property.deprecated && !property.readonly;
+
+function stylesOf(object?: MetaObject) {
+	return object?.properties.filter(property => property.group === 'Style' && editable(property)).map(property => property.name) ?? commonStyles;
+}
+
+/** Attributes that connect a component to a list Dataset. The Dataset comes first. */
+export function datasetFields(tag: string, object?: MetaObject) {
+	const list = listFields[tag];
+	if (!list) {
+		return [];
+	}
+	const columns = object?.properties.filter(property => property.edittype === 'InnerColumnID' && editable(property)).map(property => property.name) ?? [];
+	return [...new Set([list.dataset, ...list.columns, ...columns])];
+}
+
+// What people change most, in the order Studio users look for it.
+function basicNames({ tag, attrs, object }: Target) {
+	if (tag === 'Form') {
+		return ['titletext', 'width', 'height', 'cssclass'];
+	}
+	const page = tag === 'Tabpage';
+	const value = valueProperty(tag);
+	const names = [
+		'id',
+		...page ? [] : [...coordinates, ...limits].filter(name => attrs[name]),
+		...page || tag === 'CheckBox' || tag === 'Combo' ? ['text'] : [],
+		...value ? [value] : [],
+		...['Div', 'PopupDiv', 'Tabpage', 'WebBrowser'].includes(tag) ? ['url'] : [],
+		'cssclass', 'enable',
+		...page ? [] : ['visible', 'taborder'],
+	];
+	const missing = new Set(object?.properties.filter(property => !editable(property)).map(property => property.name));
+	return names.filter(name => name === 'id' || name in attrs || !missing.has(name));
+}
+
+/** Property name to group name for everything the Property tab lists. */
+function listed(target: Target) {
+	const { tag, attrs, object } = target;
+	const groups = new Map(basicNames(target).map(name => [name, basic]));
+	for (const property of object?.properties ?? []) {
+		if (editable(property) && !groups.has(property.name) && !['Style', 'Binding'].includes(property.group) && property.name !== 'name') {
+			groups.set(property.name, property.group || etc);
+		}
+	}
+	// The other tabs show these, so repeating them here would only be noise.
+	const elsewhere = new Set(['id', 'xmlns', ...stylesOf(object), ...datasetFields(tag, object)]);
+	for (const name of Object.keys(attrs)) {
+		if (!groups.has(name) && !elsewhere.has(name) && !isEventName(name)) {
+			groups.set(name, etc);
+		}
+	}
+	return groups;
+}
+
+// One value for several components must not break a position.
+function shareable(name: string, targets: Target[]) {
+	return name !== 'id' && name !== 'taborder'
+		&& (!isCoordinate(name) || targets.every(({ attrs }) => attrs[name] && !referenceOf(attrs[name])));
+}
+
+function shared(names: Iterable<string>, others: Target[], namesOf: (target: Target) => { has: (name: string) => boolean }) {
+	const sets = others.map(namesOf);
+	return [...names].filter(name => sets.every(set => set.has(name)));
+}
+
+function fieldOf(name: string, targets: Target[], enums?: Enums): PropertyField {
+	const property = targets[0].object?.properties.find(entry => entry.name === name);
+	const values = new Set(targets.map(({ attrs }) => attrs[name] ?? ''));
+	const yesNo = property ? property.edittype === 'Boolean' : name === 'enable' || name === 'visible';
+	return {
+		name,
+		value: values.size === 1 ? [...values][0] : '',
+		mixed: values.size > 1,
+		fallback: property?.defaultvalue || (name === 'enable' || name === 'visible' ? 'true' : ''),
+		edittype: property?.edittype ?? '',
+		description: property?.description || undefined,
+		options: yesNo ? ['true', 'false']
+			: property?.enuminfo ? enums?.[property.enuminfo]?.map(option => option.name).filter(Boolean) : undefined,
+	};
+}
+
+/** Rows of the Property tab. Several targets only show what they have in common. */
+export function propertyGroups(targets: Target[], enums?: Enums): PropertyGroup[] {
+	const [first, ...others] = targets;
+	const groups = listed(first);
+	const names = shared(groups.keys(), others, listed).filter(name => !others.length || shareable(name, targets));
+	const byGroup = new Map<string, string[]>();
+	for (const name of names) {
+		const group = groups.get(name)!;
+		byGroup.set(group, [...byGroup.get(group) ?? [], name]);
+	}
+	const rank = (name: string) => groupOrder.includes(name) ? groupOrder.indexOf(name)
+		: groupOrder.length + 1 + lastGroups.indexOf(name);
+	return [...byGroup].sort(([a], [b]) => rank(a) - rank(b)).map(([name, members]) => ({
+		name,
+		fields: (name === basic ? members : members.sort((a, b) => a.localeCompare(b))).map(member => fieldOf(member, targets, enums)),
+	}));
+}
+
+/** Rows of the Style tab. */
+export function styleFields(targets: Target[], enums?: Enums): PropertyGroup[] {
+	const [first, ...others] = targets;
+	const names = shared(stylesOf(first.object), others, ({ object }) => new Set(stylesOf(object)));
+	const known = styleGroups.flatMap(([, members]) => members);
+	const groups = [...styleGroups, [etc, names.filter(name => !known.includes(name))] as const];
+	return groups.map(([name, members]) => ({
+		name, fields: members.filter(member => names.includes(member)).map(member => fieldOf(member, targets, enums)),
+	})).filter(group => group.fields.length);
+}
+
+/** Classes that every selected type can use. */
+export function sharedClasses(files: readonly XcssFile[], targets: Target[]) {
+	const [first, ...others] = [...new Set(targets.map(({ tag }) => tag))].map(tag => classesFor(files, tag));
+	return first.filter(name => others.every(names => names.includes(name)));
+}
+
+/** Why a value cannot be saved. An empty value removes the attribute. */
+export function propertyProblem(name: string, value: string, targets: Target[]): string | undefined {
+	if (targets[0].tag === 'Form' && (name === 'width' || name === 'height')) {
+		return Number(value) > 0 && Number.isFinite(Number(value)) ? undefined : '0보다 큰 숫자를 입력해 주세요.';
+	}
+	if (name === 'taborder') {
+		return /^\d*$/.test(value) ? undefined : '숫자를 입력해 주세요.';
+	}
+	if (!isCoordinate(name)) {
+		return undefined;
+	}
+	const axis = horizontal.includes(name) ? horizontal : vertical;
+	if (!value) {
+		const others = axis.filter(key => key !== name);
+		return targets.every(({ attrs }) => others.every(key => attrs[key])) ? undefined
+			: axis.join(', ') + ' 중 두 개는 있어야 합니다.';
+	}
+	if (targets.length > 1 && referenceOf(value)) {
+		return '여러 개를 함께 바꿀 때는 다른 컴포넌트를 기준으로 한 좌표를 쓸 수 없습니다.';
+	}
+	return validPosition(value) ? undefined : '올바른 좌표를 입력해 주세요. 예: 10, 50%, Button00:10';
+}

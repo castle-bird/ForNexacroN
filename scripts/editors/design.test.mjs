@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { field, openTab, setField, waitField, waitSelected } from './ui.mjs';
+import { editField, field, openTab, setField, waitField, waitSelected } from './ui.mjs';
 
 export default async function (page) {
 	page.setDefaultTimeout(4000);
@@ -94,7 +94,8 @@ export default async function (page) {
 	await page.mouse.up();
 	await page.waitForFunction(() => window.getMockState().docText.includes('top="105"'));
 	await page.mouse.click(40, 400);
-	await page.waitForSelector(field('id'), { hidden: true });
+	await page.waitForSelector(field('titletext'));
+	assert.equal(await page.$(field('id')), null);
 	await page.mouse.move(start.x + 60, start.y + 130);
 	await page.mouse.down();
 	await page.mouse.move(start.x + 60, start.y + 25, { steps: 4 });
@@ -110,7 +111,7 @@ export default async function (page) {
 	for (const [value, next] of [['One', 'pierce/[data-component="B"]'], ['Two', '.fnx-design-scroll']]) {
 		await page.click('pierce/[data-component="A"]');
 		await waitField(page, 'text', value === 'One' ? 'Alpha' : 'One');
-		await page.click(field('text'), { count: 3 });
+		await editField(page, 'text');
 		await page.keyboard.type(value);
 		await page.click(next, { offset: { x: 5, y: 5 } });
 		await page.waitForFunction(text => window.getMockState().docText.includes('text="' + text + '"'), {}, value);

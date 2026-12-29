@@ -1,5 +1,6 @@
 import type { PointerEvent } from 'react';
 import type { Rect } from '../../core/layout';
+import { isEventName } from '../../core/eventHandler';
 import { classNames } from '../../core/xcss';
 import { defaults, listFields, movable, type Component } from './components';
 import { inlineStyle } from './componentStyle';
@@ -71,7 +72,7 @@ export function CanvasItems({ items, ...shared }: {
 
 // Small dots in the corner: green for data, red for events.
 function Marks({ bound, attrs }: { bound: boolean; attrs: Record<string, string> }) {
-	const event = Object.keys(attrs).some(name => /^(?:on|can)\w+$/.test(name));
+	const event = Object.keys(attrs).some(isEventName);
 	return (bound || event) && <em className="marks">{bound && <b data-mark="bind" />}{event && <b data-mark="event" />}</em>;
 }
 

@@ -44,16 +44,26 @@ export async function press(page, key, ...modifiers) {
 /** Selector of a field in the upper right panel. */
 export const field = name => `[data-testid="inspector"] [aria-label="${name}"]`;
 
-/** Types a value into a field of the upper right panel and applies it. */
-export async function setField(page, name, value) {
+/** Turns a value of the upper right panel into an input and selects its text. */
+export async function editField(page, name) {
 	await page.waitForSelector(field(name));
-	await page.click(field(name), { count: 3 });
-	await page.keyboard.type(value);
+	await page.click(field(name));
+	await page.waitForSelector('input' + field(name).slice('[data-testid="inspector"] '.length));
+	await page.$eval(field(name), node => node.select());
+}
+
+/** Types a value into a field of the upper right panel and applies it. An empty value removes the attribute. */
+export async function setField(page, name, value) {
+	await editField(page, name);
+	await (value ? page.keyboard.type(value) : page.keyboard.press('Backspace'));
 	await page.keyboard.press('Enter');
 }
 
-export const waitField = (page, name, value) =>
-	page.waitForFunction((selector, text) => document.querySelector(selector)?.value === text, {}, field(name), value);
+/** Waits for the saved value of a field. Defaults and placeholders count as empty. */
+export const waitField = (page, name, value) => page.waitForFunction((selector, text) => {
+	const node = document.querySelector(selector);
+	return node && (node.value ?? (node.classList.contains('unset') ? '' : node.textContent)) === text;
+}, {}, field(name), value);
 
 /** Presses a button of the upper right panel by its text. */
 export const pressInspector = (page, text) => page.$$eval('[data-testid="inspector"] button',

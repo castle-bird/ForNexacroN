@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Property와 Event를 접고 펼 수 있는 표로 바꾸고 Key·Value 검색(정규식 가능)과 SDK 설명을 추가했습니다. 여러 컴포넌트의 속성과 스타일을 한 번에 바꾸고, 아무것도 선택하지 않으면 Form의 속성과 이벤트를 편집할 수 있습니다.
+
 - 화면마다 Controller, Service, ServiceImpl, Mapper, Mybatis 파일을 연결해 탭에서 바로 편집할 수 있습니다. 화면 이름으로 파일을 추천하고, 밖에서 바뀐 내용을 반영하며, 저장하지 않은 편집은 연결을 해제해도 VS Code 편집기에 남습니다.
 
 - Script의 `transaction` URL에서 F12 또는 Ctrl+클릭으로 Spring Controller 메서드를 열 수 있습니다. 작업 영역 밖의 백엔드 소스는 `for-nexacro-n.backendRoots` 설정에 추가합니다.

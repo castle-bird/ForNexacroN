@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { openTab } from './ui.mjs';
+import { field, openTab, setField, waitDoc, waitField } from './ui.mjs';
 
 export default async function (page) {
 	page.setDefaultTimeout(4000);
@@ -25,10 +25,31 @@ export default async function (page) {
 	await page.waitForSelector('pierce/[data-component="Save"]');
 	await page.click('pierce/[data-component="Save"]');
 	await openTab(page, 'Event');
-	await page.type('.fnx-events input', 'save_on');
-	assert.match(await page.$eval('.fnx-events button', el => el.textContent), /Save_onclick/);
+	await page.select(field('검색 대상'), 'text');
+	await page.type(field('이벤트 검색'), 'save_on');
+	await waitField(page, 'onclick', 'Save_onclick');
 	const version = await page.evaluate(() => window.getMockState().docVersion);
-	await page.click('.fnx-events button');
+	await page.click(field('onclick 함수 열기'));
 	await page.waitForSelector('[data-testid="editor-script"] .cm-focused');
 	assert.equal(await page.evaluate(() => window.getMockState().docVersion), version);
+
+	// A function name can be typed, and clearing it disconnects the event.
+	await openTab(page, 'Design');
+	await setField(page, 'onclick', 'fn-save');
+	assert.equal(await page.$eval(field('onclick'), node => node.checkValidity()), false);
+	await setField(page, 'onclick', 'fnSave');
+	await waitDoc(page, 'onclick="fnSave"');
+	await page.keyboard.press('Escape');
+	await page.select(field('검색 대상'), 'name');
+	await page.$eval(field('이벤트 검색'), node => node.select());
+	await page.keyboard.press('Backspace');
+	await setField(page, 'onclick', '');
+	await page.waitForFunction(() => !window.getMockState().docText.includes('onclick='));
+
+	// Without a selection the Form shows its own events.
+	await page.click('.fnx-design-scroll', { offset: { x: 5, y: 5 } });
+	await page.click(field('onload 함수 열기'));
+	await waitDoc(page, '<Form id="Sample" width="600" height="300" onload="Sample_onload">');
+	await waitDoc(page, 'this.Sample_onload = function(obj:nexacro.Form,e');
+	await page.waitForSelector('[data-testid="editor-script"] .cm-focused');
 }

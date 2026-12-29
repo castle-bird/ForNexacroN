@@ -52,7 +52,7 @@ export default async function (page) {
 
 	await dragTo('NAME', 'Name');
 	await has('<BindItem id="item0" compid="Box.form.Name" propid="value" datasetid="dsUser" columnid="NAME"/>');
-	await page.waitForSelector('[data-bind="item0"]');
+	await page.waitForSelector('[data-row="item0"]');
 	assert.equal(await page.$('pierce/[data-drop="true"]'), null);
 
 	// A second column replaces the binding instead of adding a competing one.

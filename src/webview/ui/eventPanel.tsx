@@ -1,31 +1,35 @@
-import { useState } from 'react';
+import { isHandlerName } from '../../core/eventHandler';
 import type { MetaObject } from '../../core/metainfoTypes';
+import { defaultEvent, eventMenuItems } from '../design/eventMenu';
+import { SearchTable, type KvView } from './kvTable';
+import { ValueCell } from './valueCell';
 
-export function EventPanel({ element, object, open }: { element: Element; object?: MetaObject; open: (name: string) => void }) {
-	const [filter, setFilter] = useState('');
-	const events = new Map(object?.events.map(event => [event.name, event.description]));
-	const names = new Set([...events.keys(), ...element.getAttributeNames().filter(name => /^(?:on|can)\w+$/.test(name))]);
-	if (object?.dblclickEvent) {
-		names.add(object.dblclickEvent);
-	}
-	if (!names.size) {
-		names.add('onclick');
-	}
-	const visible = [...names].filter(name =>
-		(name + ' ' + (element.getAttribute(name) ?? '')).toLowerCase().includes(filter.toLowerCase()))
-		.sort((a, b) => Number(element.hasAttribute(b)) - Number(element.hasAttribute(a)) || a.localeCompare(b));
+export function EventPanel({ target, element, object, view, setView, change, open }: {
+	target: string;
+	element: Element;
+	object?: MetaObject;
+	view: KvView;
+	setView: (view: KvView) => void;
+	change: (values: Record<string, string | undefined>) => void;
+	open: (name: string) => void;
+}) {
+	const first = defaultEvent(element, object);
+	const events = eventMenuItems(element, object).sort((a, b) => Number(!!b.handler) - Number(!!a.handler));
 	return (
-		<div className="fnx-events">
-			<div className="fnx-property-type">{element.tagName} · {element.id}</div>
-			<input className="fnx-api-search" aria-label="이벤트 검색" placeholder="이벤트 또는 함수 검색"
-				value={filter} onChange={event => setFilter(event.target.value)} />
-			{visible.map(name => (
-				<button key={name} title={events.get(name)} onClick={() => open(name)}>
-					<span>{name}</span>
-					<span>{element.getAttribute(name) || '+ 생성'}</span>
-				</button>
-			))}
-			{!visible.length && <div className="fnx-api-empty">검색 결과가 없습니다.</div>}
-		</div>
+		<SearchTable hint="이벤트 검색" target={target} view={view} setView={setView} groups={[{
+			name: 'Event',
+			rows: events.map(({ name, handler = '', description }) => ({
+				name, description, text: handler, set: !!handler,
+				label: name === first ? <>{name}<span className="kv-tag" title="컴포넌트를 더블클릭하면 열리는 이벤트입니다.">기본</span></> : undefined,
+				cell: (
+					<div className="value-cell">
+						<ValueCell label={name} value={handler} commit={next => change({ [name]: next || undefined })}
+							validate={next => !next || isHandlerName(next) ? undefined : '함수 이름만 입력해 주세요.'} />
+						<button type="button" className="icon script-btn codicon codicon-code" aria-label={name + ' 함수 열기'}
+							title={handler ? '함수로 이동합니다.' : '함수를 만들어 연결합니다.'} onClick={() => open(name)} />
+					</div>
+				),
+			})),
+		}]} />
 	);
 }

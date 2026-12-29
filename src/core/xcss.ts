@@ -12,6 +12,7 @@ export interface XcssFile {
 }
 
 export interface StyleMatch {
+	selector: string;
 	uri: string;
 	line: number;
 	/** `mouseover`, `disabled`, ... or empty for the normal state. */
@@ -107,7 +108,7 @@ export function matchStyles(files: readonly XcssFile[], type: string, classes: r
 				}
 				const states = [...own.matchAll(/\[\w+\s*=\s*["']?([^\]"']+)["']?\]/g)].map(state => state[1].trim());
 				found.push({
-					uri, line, values, part: inner.join(' '), state: states.filter(state => state !== 'enabled').join('+'),
+					selector, uri, line, values, part: inner.join(' '), state: states.filter(state => state !== 'enabled').join('+'),
 					weight: (selector.match(/[.[]/g) ?? []).length,
 				});
 			}
