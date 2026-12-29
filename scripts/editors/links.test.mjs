@@ -133,7 +133,7 @@ export default async function (page) {
 	assert.deepEqual([draft.token, draft.requestId, draft.text.endsWith('// 끝ABCDEFGH')], [1, last.requestId, true]);
 	await page.evaluate(() => window.outside('mapper', `${window.files.mapper.text}밖`));
 	await chord('KeyS');
-	await page.evaluate(() => [...document.querySelectorAll('[data-testid="link-mapper"] button')].find(el => el.textContent === '연결 해제').click());
+	await page.click('[data-testid="link-mapper"] [aria-label="연결 해제"]');
 	await page.waitForFunction(() => document.querySelector('[data-testid="link-notice"]')?.textContent.includes('실행하지 않았습니다'));
 	assert.deepEqual([await count('saveLink'), await count('unlink')], [saves, unlinks]);
 	assert.equal((await sent('linkDraft')).at(-1).text, undefined, '합친 입력은 확장에서도 지운다');
@@ -144,7 +144,7 @@ export default async function (page) {
 
 	// 파일 이름만 바뀌면 편집기와 실행 취소 기록이 그대로다
 	await page.evaluate(() => { window.files.mapper.path = 'app/MemberMapper.java'; window.push('mapper'); });
-	await page.waitForFunction(() => document.querySelector('[data-testid="link-mapper"] .fnx-link-path').textContent === 'app/MemberMapper.java');
+	await page.waitForFunction(() => document.querySelector('[data-testid="link-mapper"] .link-path').textContent === 'app/MemberMapper.java');
 	await chord('End');
 	await page.keyboard.type('!');
 	await page.waitForFunction(() => window.files.mapper.text.includes('!'));
@@ -178,12 +178,12 @@ export default async function (page) {
 
 	// 8. 연결 해제도 마지막 입력이 반영된 뒤에. 없어진 파일은 경로를 알려 준다
 	await page.keyboard.type('X');
-	await page.evaluate(() => [...document.querySelectorAll('[data-testid="link-mybatis"] button')].find(el => el.textContent === '연결 해제').click());
+	await page.click('[data-testid="link-mybatis"] [aria-label="연결 해제"]');
 	await waitSent('unlink', 1);
 	assert.match(await textOf('mybatis'), / rownX\n/);
 	await page.waitForSelector('[aria-label="Mybatis 파일 검색"]');
 	await page.evaluate(() => window.send({ type: 'linked', kind: 'mybatis', token: 3, path: 'sql/Gone.xml' }));
-	await page.waitForFunction(() => document.querySelector('.fnx-link-missing')?.textContent.includes('sql/Gone.xml'));
+	await page.waitForFunction(() => document.querySelector('.link-missing')?.textContent.includes('sql/Gone.xml'));
 
 	// 9. Script의 transaction URL에서 F12·Ctrl+클릭. 다른 자리에서는 아무것도 보내지 않는다
 	await openTab(page, 'Script');

@@ -121,7 +121,7 @@ suite('Phase 1a core & project', () => {
   <Object id="nexacro.Button">
     <ObjectInfo classname="nexacro.Button" shorttypename="Button" registration="allow"/>
     <MethodInfo>
-      <Method name="addEventHandler" description="이벤트 추가">
+      <Method name="addEventHandler" description="&amp;lt;b&amp;gt;&#xA;&quot;0&quot;">
         <Syntax text="Button.addEventHandler(strEventID, objFunc, objTarget);">
           <Return type="Number" description="index"/>
           <Arguments>
@@ -140,6 +140,8 @@ suite('Phase 1a core & project', () => {
 			parsed.objects[0].methods[0].args.map(a => a.name),
 			['strEventID', 'objFunc', 'objTarget'],
 		);
+		// The SDK escapes its help text up to twice.
+		assert.equal(parsed.objects[0].methods[0].description, '<b>\n"0"');
 	});
 
 	test('runDeployCommand runs SDK-free fake deploy stub for success and failure', async () => {

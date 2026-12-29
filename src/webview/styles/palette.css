@@ -25,3 +25,6 @@
 .palette-drag-handle:active { cursor: grabbing; }
 .palette-favorite-row.drop-before { box-shadow: inset 0 2px var(--vscode-focusBorder); }
 .palette-favorite-row.drop-after { box-shadow: inset 0 -2px var(--vscode-focusBorder); }
+.palette-search input { font-family: var(--vscode-editor-font-family, monospace); font-size: 12px; text-overflow: ellipsis; }
+/* 캔버스에 놓을 컴포넌트로 고른 상태 */
+.palette-list .palette-component[aria-pressed="true"] { color: var(--vscode-list-activeSelectionForeground); background: var(--vscode-list-activeSelectionBackground); box-shadow: inset 2px 0 var(--vscode-focusBorder); }

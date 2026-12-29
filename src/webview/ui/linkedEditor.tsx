@@ -14,6 +14,7 @@ import { linkLanguage } from '../editor/linkLanguages';
 import { LinkedSync } from '../editor/linkedSync';
 import { mapperLinks, mapperLinksEffect, posAt } from '../editor/mapperLinks';
 import { useLinkStore } from '../linkStore';
+import { LinkBar } from './linkBar';
 
 interface LinkedEditorProps {
 	kind: LinkKind;
@@ -162,13 +163,7 @@ export default function LinkedEditor({ kind, token, path, text, version, dirty, 
 	const run = (type: 'saveLink' | 'openLink' | 'unlink') => syncRef.current?.whenSettled(() => post({ type, kind, token }));
 	return (
 		<>
-			<div className="fnx-link-bar">
-				<span className="fnx-link-path" title={path}>{path}</span>
-				{dirty && <span className="fnx-link-dirty">저장 안 됨</span>}
-				<button type="button" className="fnx-tool-btn" disabled={!dirty} title="Ctrl+S" onClick={() => run('saveLink')}>저장</button>
-				<button type="button" className="fnx-tool-btn" onClick={() => run('openLink')}>VS Code 편집기로 열기</button>
-				<button type="button" className="fnx-tool-btn" onClick={() => run('unlink')}>연결 해제</button>
-			</div>
+			<LinkBar path={path} dirty={dirty} onRun={run} />
 			<div className="fnx-cm-host" ref={hostRef} data-testid={`editor-link-${kind}`} />
 		</>
 	);

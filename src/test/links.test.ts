@@ -2,12 +2,12 @@ import assert from 'node:assert/strict';
 import { mkdir, mkdtemp, rm, symlink, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { LINK_TABS } from '../core/links';
+import { DEFAULT_LINK_TABS, readLinkTabs, tabNameProblem } from '../core/links';
 import { searchFiles, screenDomain, suggestLinks } from '../core/linkSuggest';
 import { planMerge } from '../core/mergeText';
 import { FileIndex, isInsideRoots, listBackendFiles } from '../project/backendFiles';
 
-const tab = (id: string) => LINK_TABS.find(item => item.id === id)!;
+const tab = (id: string) => DEFAULT_LINK_TABS.find(item => item.id === id)!;
 const FILES = [
 	'/app/UserController.java', '/app/UserService.java', '/app/impl/UserServiceImpl.java', '/app/UserMapper.java',
 	'/sql/User_mapper.xml', '/app/UsersController.java', '/app/User02Controller.java', '/app/OrderController.java',
@@ -20,6 +20,18 @@ suite('Linked files', () => {
 		assert.deepEqual(names('serviceImpl').slice(0, 2), ['UserServiceImpl.java', 'UserService.java']);
 		assert.equal(names('mybatis')[0], 'User_mapper.xml');
 		assert.deepEqual(names('controller').filter(name => /Users|User02|Order/.test(name)), []);
+	});
+
+	test('suggests by the name of a tab the user added', () => {
+		assert.equal(suggestLinks('Form_User01', { id: 'a1', label: 'Dao' }, FILES)[0].name, 'UserMapper.java');
+		assert.ok(suggestLinks('Form_User01', { id: 'a2', label: '기타' }, FILES).every(item => !item.fit));
+	});
+
+	test('reads stored tabs and rejects names that are taken', () => {
+		const stored = [{ id: 'a1', label: 'Dao' }];
+		assert.deepEqual(readLinkTabs(stored), stored);
+		assert.deepEqual(readLinkTabs([{ id: 1 }]), DEFAULT_LINK_TABS);
+		assert.deepEqual(['dao', ' script ', ' ', 'x'.repeat(31), 'Vo'].map(name => Boolean(tabNameProblem(name, stored))), [true, true, true, true, false]);
 	});
 
 	test('searches every word in the path and ranks file names first', () => {

@@ -21,7 +21,7 @@ import { EditorTabs } from './shell/editorTabs';
 import { Notices } from './shell/notices';
 import { RightPanel } from './shell/rightPanel';
 import { SettingsButton } from './shell/settingsMenu';
-import { JsApiButton, PaletteButton, QuickViewButton } from './shell/tabBarButtons';
+import { JsApiButton, PaletteButton, QuickViewButton, TabPositionButton } from './shell/tabBarButtons';
 import { useEditorStore } from './store';
 import { ComponentMenu } from './ui/componentMenu';
 import { DatasetPopup } from './ui/datasets';
@@ -51,7 +51,7 @@ function App() {
 				<Panel id="editor" minSize={200}>
 					<div className="canvas-frame" data-tabs={position}>
 						<Notices />
-						<EditorTabs start={<PaletteButton />} end={<><JsApiButton /><QuickViewButton /><SettingsButton />{toggleRight}</>} />
+						<EditorTabs start={<><PaletteButton /><TabPositionButton /></>} end={<><JsApiButton /><QuickViewButton /><SettingsButton />{toggleRight}</>} />
 					</div>
 				</Panel>
 				<Separator className={clsx('resizer', { collapsed: !rightOpen })} />

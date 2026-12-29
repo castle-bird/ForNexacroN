@@ -1,137 +1,37 @@
-.fnx-tab-panel {
-	height: 100%;
-	display: flex;
-}
+/* 연결 탭: 연결 전에는 파일 고르기(link-picker), 연결 뒤에는 경로 줄(link-bar)과 편집기 */
+.link-panel { display: flex; flex-direction: column; height: 100%; }
+.link-panel > .fnx-cm-host { flex: 1; min-height: 0; }
+.link-bar { display: flex; flex: none; align-items: center; gap: 4px; height: 26px; padding: 0 8px 0 12px; font-size: 12px; border-bottom: 1px solid var(--vscode-panel-border); }
+.link-bar > span.codicon { flex: none; font-size: 14px; opacity: .7; }
+.link-path { flex: 1; min-width: 0; overflow: hidden; color: var(--vscode-descriptionForeground); text-overflow: ellipsis; white-space: nowrap; }
+.link-dirty { flex: none; margin-right: 4px; color: var(--vscode-editorWarning-foreground, #cca700); }
+.link-bar button.icon:disabled { opacity: .35; background: none; cursor: default; }
+.link-bar button.icon:focus-visible { outline: 1px solid var(--vscode-focusBorder); outline-offset: -1px; }
 
-.fnx-link-editor {
-	display: flex;
-	flex-direction: column;
+.link-picker { height: 100%; box-sizing: border-box; display: flex; align-items: flex-start; justify-content: center; overflow: auto; padding: min(12vh, 80px) 16px 16px; }
+.link-picker form { width: min(560px, 100%); }
+.link-picker h3 { margin: 0 0 6px; font-size: 13px; font-weight: 600; }
+.link-picker-hint { margin: 0 0 10px; font-size: 12px; opacity: .7; }
+.link-picker-row { display: flex; flex-wrap: wrap; gap: 6px; }
+.link-picker-row input { flex: 1 1 180px; min-width: 0; font-size: 12px; }
+.link-missing { display: flex; align-items: center; gap: 6px; margin: 0 0 10px; font-size: 12px; color: var(--vscode-editorWarning-foreground, #cca700); }
+.link-missing > span:not(.codicon) { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.link-missing .codicon, .link-missing .btn { flex: none; }
+/* 추천 파일: 화면 이름(도메인)으로 시작하는 파일. 이 탭에 맞는 역할은 왼쪽에 강조 막대 */
+.link-suggest { margin-top: 16px; }
+.link-suggest h4 { display: flex; align-items: center; gap: 6px; margin: 0 0 6px; font-size: 12px; font-weight: 600; color: var(--vscode-descriptionForeground); }
+.link-suggest ul { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 2px; }
+.link-suggest-item {
+	position: relative; display: flex; align-items: center; gap: 8px; width: 100%; box-sizing: border-box; padding: 5px 10px 5px 12px; text-align: left;
+	font-size: 12px; white-space: nowrap; overflow: hidden; cursor: pointer; background: none; border: 1px solid transparent; border-radius: var(--ctl-radius);
+	transition: background-color .12s ease, border-color .12s ease;
 }
-
-.fnx-link-editor .fnx-cm-host {
-	flex: 1;
-	min-height: 0;
-}
-
-.fnx-link-bar {
-	display: flex;
-	align-items: center;
-	gap: 6px;
-	padding: 5px 10px;
-	border-bottom: 1px solid var(--vscode-panel-border, #383838);
-	font-size: 12px;
-}
-
-.fnx-link-path {
-	flex: 1;
-	min-width: 0;
-	overflow: hidden;
-	color: var(--vscode-descriptionForeground, #9d9d9d);
-	text-overflow: ellipsis;
-	white-space: nowrap;
-}
-
-.fnx-link-dirty {
-	color: var(--vscode-editorWarning-foreground, #cca700);
-}
-
-.fnx-link-picker {
-	flex: 1;
-	max-width: 720px;
-	margin: 0 auto;
-	padding: 24px;
-	overflow: auto;
-	font-size: 12px;
-}
-
-.fnx-link-picker h3 {
-	margin: 0 0 10px;
-	font-size: 14px;
-}
-
-.fnx-link-picker h4 {
-	margin: 16px 0 6px;
-}
-
-.fnx-link-picker p {
-	color: var(--vscode-descriptionForeground, #9d9d9d);
-}
-
-.fnx-link-picker .fnx-link-missing {
-	color: var(--vscode-editorWarning-foreground, #cca700);
-}
-
-.fnx-link-missing button {
-	margin-left: 8px;
-}
-
-.fnx-link-search {
-	display: flex;
-	gap: 6px;
-}
-
-.fnx-link-search input {
-	flex: 1;
-	min-width: 0;
-	height: var(--ctl-height);
-	box-sizing: border-box;
-	padding: 0 8px;
-	border: 1px solid var(--vscode-input-border, #555);
-	border-radius: var(--ctl-radius);
-	color: var(--vscode-input-foreground, #ddd);
-	background: var(--vscode-input-background, #333);
-	font: inherit;
-}
-
-.fnx-link-search input:focus {
-	outline: 1px solid var(--vscode-focusBorder, #0078d4);
-}
-
-.fnx-link-picker ul {
-	margin: 8px 0 0;
-	padding: 0;
-	list-style: none;
-}
-
-.fnx-link-picker li button {
-	display: flex;
-	align-items: baseline;
-	gap: 8px;
-	width: 100%;
-	padding: 6px 8px;
-	border: 0;
-	border-radius: var(--ctl-radius);
-	color: inherit;
-	background: transparent;
-	font: inherit;
-	text-align: left;
-	cursor: pointer;
-}
-
-.fnx-link-picker li button:hover,
-.fnx-link-picker li button:focus-visible {
-	background: var(--vscode-list-hoverBackground, #2a2d2e);
-}
-
-.fnx-link-picker li span {
-	flex-shrink: 0;
-}
-
-.fnx-link-picker li small {
-	flex: 1;
-	overflow: hidden;
-	opacity: .7;
-	text-overflow: ellipsis;
-	white-space: nowrap;
-}
-
-.fnx-link-picker li em {
-	font-size: 11px;
-	font-style: normal;
-	opacity: .8;
-}
-
-.fnx-link-picker .fnx-link-fit em {
-	color: var(--vscode-textLink-foreground, #4daafc);
-	opacity: 1;
-}
+.link-suggest-item:hover, .link-suggest-item:focus-visible { outline: none; background: var(--vscode-list-hoverBackground); border-color: var(--vscode-panel-border); }
+.link-suggest-item:focus-visible { border-color: var(--vscode-focusBorder); }
+.link-suggest-item.fit::before { content: ""; position: absolute; left: 0; top: 6px; bottom: 6px; width: 2px; border-radius: 1px; background: var(--vscode-focusBorder); }
+.link-suggest-item .codicon { flex: none; opacity: .7; }
+.link-suggest-item .file-name { flex: 0 1 auto; min-width: 0; overflow: hidden; font-weight: 600; text-overflow: ellipsis; }
+.link-suggest-item .file-dir { flex: 1 1 0; min-width: 0; opacity: .6; overflow: hidden; text-overflow: ellipsis; }
+.link-suggest-role { flex: none; padding: 0 7px; border-radius: 9px; font-size: 11px; line-height: 18px; color: var(--vscode-badge-foreground); background: var(--vscode-badge-background); }
+.link-suggest-item.fit .link-suggest-role { color: var(--vscode-button-foreground); background: var(--vscode-button-background); }
+.link-suggest-none { margin: 0; font-size: 12px; opacity: .65; }

@@ -2,6 +2,7 @@ import { createHash } from 'node:crypto';
 import { mkdir, readFile, stat, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { isTag, type ChildNode, type Element } from 'domhandler';
+import { helpText } from '../core/helpText';
 import type {
 	MetaArgument,
 	MetaEnumValue,
@@ -19,7 +20,7 @@ export interface ParsedInfoChunk {
 	units: Record<string, string[]>;
 }
 
-const CACHE_SCHEMA_VERSION = 2;
+const CACHE_SCHEMA_VERSION = 3;
 
 /**
  * 단일 `.info` 평문 XML 파일을 파싱한다.
@@ -48,7 +49,7 @@ export function parseMetaInfoXml(xmlText: string): ParsedInfoChunk {
 				if (isTag(item) && item.name === 'Enum' && item.attribs.name) {
 					values.push({
 						name: item.attribs.name,
-						description: item.attribs.description ?? '',
+						description: helpText(item.attribs.description),
 					});
 				}
 			}
@@ -199,7 +200,7 @@ function parseObjectElement(el: Element): MetaObject {
 					unused: p.attribs.unused === 'true' || undefined,
 					bind: p.attribs.bind === 'true' || undefined,
 					expr: p.attribs.expr === 'true' || undefined,
-					description: p.attribs.description ?? '',
+					description: helpText(p.attribs.description),
 				});
 			}
 		}
@@ -221,13 +222,13 @@ function parseObjectElement(el: Element): MetaObject {
 		for (const ev of eventSection.children) {
 			if (isTag(ev) && ev.name === 'EventHandler' && ev.attribs.name) {
 				const syntaxEl = findDirectChild(ev, 'Syntax');
-				const syntax = syntaxEl?.attribs.text ?? '';
+				const syntax = helpText(syntaxEl?.attribs.text);
 				const eventInfoType = extractEventInfoType(syntax);
 				events.push({
 					name: ev.attribs.name,
 					syntax,
 					eventInfoType,
-					description: ev.attribs.description ?? '',
+					description: helpText(ev.attribs.description),
 				});
 			}
 		}
@@ -262,7 +263,7 @@ function parseObjectElement(el: Element): MetaObject {
 		defaultWidth: info?.attribs.defaultwidth ?? '',
 		defaultHeight: info?.attribs.defaultheight ?? '',
 		dblclickEvent: info?.attribs.dblclickevent ?? '',
-		description: info?.attribs.description ?? '',
+		description: helpText(info?.attribs.description),
 		properties,
 		methods,
 		events,
@@ -273,7 +274,7 @@ function parseObjectElement(el: Element): MetaObject {
 
 function parseMethodElement(m: Element): MetaMethod {
 	const syntaxEl = findDirectChild(m, 'Syntax');
-	const syntax = syntaxEl?.attribs.text ?? '';
+	const syntax = helpText(syntaxEl?.attribs.text);
 	const returnEl = syntaxEl ? findDirectChild(syntaxEl, 'Return') : undefined;
 	const argsEl = syntaxEl ? findDirectChild(syntaxEl, 'Arguments') : undefined;
 
@@ -285,7 +286,7 @@ function parseMethodElement(m: Element): MetaMethod {
 				const item: MetaArgument = {
 					name: arg.attribs.name,
 					type: arg.attribs.type ?? '',
-					description: arg.attribs.description ?? '',
+					description: helpText(arg.attribs.description),
 				};
 				rawArgs.push(item);
 				byName.set(item.name, item);
@@ -300,7 +301,7 @@ function parseMethodElement(m: Element): MetaMethod {
 		name: m.attribs.name,
 		syntax,
 		returnType: returnEl?.attribs.type ?? '',
-		description: m.attribs.description ?? '',
+		description: helpText(m.attribs.description),
 		args: orderedArgs,
 	};
 }

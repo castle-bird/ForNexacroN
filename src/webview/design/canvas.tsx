@@ -4,6 +4,7 @@ import { useEditorStore } from '../store';
 import { AlignButtons } from '../ui/alignButtons';
 import { columnMime } from '../ui/datasets';
 import { EmptyState } from '../ui/emptyState';
+import { PALETTE_MIME } from '../ui/palette';
 import { CanvasItems } from './canvasItems';
 import { baseStyles, canvasStyles } from './canvasStyles';
 import { useCanvasView } from './canvasZoom';
@@ -123,15 +124,19 @@ export function DesignCanvas() {
 		hint.style.transform = `translate(${Math.max(0, x)}px, ${Math.max(0, y)}px)`;
 	}
 
-	function place(event: PointerEvent<HTMLDivElement>) {
-		if (!tool || event.button !== 0 || (event.target as HTMLElement).closest('[role="tab"]')) {
-			return;
-		}
-		event.stopPropagation();
+	/** Adds a component at the pointer, inside the container that is under it. */
+	function placeAt(event: MouseEvent<HTMLDivElement>, type: string) {
 		const target = (event.target as HTMLElement).closest('[data-container]');
 		const box = (target ?? event.currentTarget).getBoundingClientRect();
-		design.place(tool, Math.round((event.clientX - box.left) * 100 / zoom), Math.round((event.clientY - box.top) * 100 / zoom),
+		design.place(type, Math.round((event.clientX - box.left) * 100 / zoom), Math.round((event.clientY - box.top) * 100 / zoom),
 			itemAt(event.target, '[data-container]'));
+	}
+
+	function place(event: PointerEvent<HTMLDivElement>) {
+		if (tool && event.button === 0 && !(event.target as HTMLElement).closest('[role="tab"]')) {
+			event.stopPropagation();
+			placeAt(event, tool);
+		}
 	}
 
 	function openPage(tab: Component, page: Component) {
@@ -152,8 +157,24 @@ export function DesignCanvas() {
 		return item && valueProperty(item.element.tagName) ? item : undefined;
 	}
 
+	function dragOver(event: DragEvent<HTMLDivElement>) {
+		const component = event.dataTransfer.types.includes(PALETTE_MIME);
+		const item = component ? itemAt(event.target, '[data-container]') : dropTarget(event);
+		setOver(item?.key);
+		if (component || item) {
+			event.preventDefault();
+			event.dataTransfer.dropEffect = component ? 'copy' : 'link';
+		}
+	}
+
 	function drop(event: DragEvent<HTMLDivElement>) {
 		setOver(undefined);
+		const type = event.dataTransfer.getData(PALETTE_MIME);
+		if (type) {
+			event.preventDefault();
+			placeAt(event, type);
+			return;
+		}
 		const item = dropTarget(event);
 		if (!item) {
 			return;
@@ -248,14 +269,7 @@ export function DesignCanvas() {
 							onPointerUp={drag.end}
 							onPointerCancel={drag.cancel}
 							onLostPointerCapture={drag.cancel}
-							onDragOver={event => {
-								const item = dropTarget(event);
-								setOver(item?.key);
-								if (item) {
-									event.preventDefault();
-									event.dataTransfer.dropEffect = 'link';
-								}
-							}}
+							onDragOver={dragOver}
 							onDragLeave={event => {
 								if (!(event.relatedTarget instanceof Node) || !event.currentTarget.contains(event.relatedTarget)) {
 									setOver(undefined);

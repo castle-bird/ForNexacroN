@@ -102,7 +102,7 @@ function TabPages({ tab, page, ...shared }: { tab: Component; page?: Component }
 						}}>{other.element.getAttribute('text') || other.element.id}</button>
 				))}
 			</div>
-			<div className="page" data-path={page.key} data-container style={{ top: y, height }}>
+			<div className="page" data-path={page.key} data-container data-drop={shared.over === page.key} style={{ top: y, height }}>
 				<CanvasItems items={page.children} {...shared} />
 			</div>
 		</>

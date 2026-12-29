@@ -22,14 +22,17 @@ const ROLE_OF: Record<string, string> = {
 };
 const ROLE_ORDER = ['Controller', 'Service', 'ServiceImpl', 'Mapper', 'MyBatis', 'Validator', 'VO'];
 
-/** 탭마다 원하는 역할, 앞이 더 맞음 */
-const WANTED: Record<LinkTab['id'], string[]> = {
-	controller: ['Controller'],
-	service: ['Service', 'ServiceImpl'],
-	serviceImpl: ['ServiceImpl', 'Service'],
-	mapper: ['Mapper', 'MyBatis'],
-	mybatis: ['MyBatis'],
-};
+/** 탭 이름으로 고른 역할, 앞이 더 맞음 */
+function wantedRoles({ label }: LinkTab): string[] {
+	const name = label.toLowerCase();
+	return name.includes('impl') ? ['ServiceImpl', 'Service']
+		: name.includes('controller') ? ['Controller']
+		: name.includes('service') ? ['Service', 'ServiceImpl']
+		: /mybatis|sql|xml/.test(name) ? ['MyBatis']
+		: /mapper|dao|repository/.test(name) ? ['Mapper', 'MyBatis']
+		: name.includes('valid') ? ['Validator']
+		: /vo|dto|model|entity/.test(name) ? ['VO'] : [];
+}
 
 /** 화면 이름 → 도메인: 앞의 `Form_`·`frm`과 끝의 번호를 뗀다(Form_User01 → User) */
 export const screenDomain = (screen: string) => screen.replace(/^(?:[Ff]orm|[Ff]rm)(?:_|(?=[A-Z]))/, '').replace(/[\d_-]+$/, '');
@@ -60,7 +63,7 @@ export function suggestLinks(screen: string, tab: LinkTab, files: readonly strin
 		return [];
 	}
 	const prefixes = [...new Set([screen, domain])];
-	const wanted = WANTED[tab.id];
+	const wanted = wantedRoles(tab);
 	const found: Array<{ suggestion: LinkSuggestion; rank: number }> = [];
 	for (const file of files) {
 		const { name, dir, base, ext } = split(file);

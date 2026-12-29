@@ -17,6 +17,17 @@ export function PaletteButton() {
 	);
 }
 
+export function TabPositionButton() {
+	const position = useEditorStore(state => state.view.tabPosition);
+	const setView = useEditorStore(state => state.setView);
+	const next = position === 'top' ? 'bottom' : 'top';
+	const title = `탭 줄을 ${next === 'top' ? '위' : '아래'}로 옮기기`;
+	return (
+		<button type="button" className={clsx('tab-move codicon', next === 'top' ? 'codicon-arrow-up' : 'codicon-arrow-down')}
+			title={title} aria-label={title} onClick={() => setView({ tabPosition: next })} />
+	);
+}
+
 export function JsApiButton() {
 	const open = useEditorStore(state => state.apiPanelOpen);
 	const script = useEditorStore(state => state.activeTab === 'script' && Boolean(state.doc));

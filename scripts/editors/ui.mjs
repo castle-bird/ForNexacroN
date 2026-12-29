@@ -28,7 +28,12 @@ export async function pickType(page, type) {
 		await page.click('[aria-label="Palette"]');
 		await page.waitForSelector('.palette-pane');
 	}
-	await page.click(`.palette-pane [data-type="${type}"]`);
+	const entry = `.palette-pane [data-type="${type}"]`;
+	await page.$eval(entry, el => {
+		const group = el.closest('section').querySelector('.palette-category');
+		if (group?.ariaExpanded === 'false') { group.click(); }
+	});
+	await page.locator(entry).click();
 }
 
 export async function press(page, key, ...modifiers) {

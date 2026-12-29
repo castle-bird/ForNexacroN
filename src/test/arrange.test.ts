@@ -14,7 +14,7 @@ suite('Arranging components', () => {
 	});
 
 	test('moves components that refer to each other to their own targets', () => {
-		const items = [
+		const items: Record<string, string>[] = [
 			{ id: 'b', left: 'a:10', top: '5', width: '50', height: '20' },
 			{ id: 'a', left: '10%', top: '5', width: '100', height: '20' },
 			{ id: 'c', left: 'b:10', right: '40', top: 'a:5', height: '20' },

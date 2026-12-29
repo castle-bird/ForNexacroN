@@ -38,6 +38,10 @@ export function SettingsButton() {
 						post({ type: 'openSetup' });
 					}}>Nexacro N 환경 설정…<span className="menu-detail">{sdk}</span></button>
 					<div className="menu-separator" role="separator" />
+					<Submenu label="탭 줄 위치">
+						<Check radio on={view.tabPosition === 'top'} label="위" change={pick({ tabPosition: 'top' })} />
+						<Check radio on={view.tabPosition === 'bottom'} label="아래" change={pick({ tabPosition: 'bottom' })} />
+					</Submenu>
 					<Submenu label="패널 글꼴">
 						<Check radio on={view.panelFont === 'ui'} label="VS Code UI" change={pick({ panelFont: 'ui' })} />
 						<Check radio on={view.panelFont === 'editor'} label="VS Code Editor" change={pick({ panelFont: 'editor' })} />

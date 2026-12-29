@@ -1,7 +1,7 @@
 import { create } from 'zustand';
 import type { SqlDialect } from '../core/codeOptions';
 import type { TransactionWrapperConfig } from '../core/calls';
-import { linkTarget, type LinkKind, type LinkToWebview, type TextSpan } from '../core/links';
+import { DEFAULT_LINK_TABS, linkTarget, type LinkKind, type LinkTab, type LinkToWebview, type TextSpan } from '../core/links';
 import type { ToWebview } from '../core/protocol';
 import { useEditorStore } from './store';
 
@@ -11,6 +11,8 @@ type ByKind<T> = Partial<Record<LinkKind, T>>;
 interface LinkStore {
 	sqlDialect: SqlDialect;
 	transactionWrappers: TransactionWrapperConfig[];
+	/** 모든 화면이 같이 쓰는 연결 탭 */
+	tabs: readonly LinkTab[];
 	links: ByKind<MessageOf<'linked'>>;
 	files: ByKind<MessageOf<'linkFiles'>>;
 	marks: ByKind<MessageOf<'mapperLinks'>>;
@@ -25,6 +27,7 @@ interface LinkStore {
 export const useLinkStore = create<LinkStore>(set => ({
 	sqlDialect: 'standard',
 	transactionWrappers: [],
+	tabs: DEFAULT_LINK_TABS,
 	links: {},
 	files: {},
 	marks: {},
@@ -38,6 +41,14 @@ window.addEventListener('message', ({ data: msg }: MessageEvent<ToWebview | unde
 	const set = useLinkStore.setState;
 	if (msg?.type === 'linkOptions') {
 		set({ sqlDialect: msg.sqlDialect, transactionWrappers: msg.transactionWrappers });
+	} else if (msg?.type === 'linkTabs') {
+		set({ tabs: msg.tabs });
+		const { activeTab, doc, setActiveTab } = useEditorStore.getState();
+		if (msg.select) {
+			setActiveTab(linkTarget(msg.select));
+		} else if (activeTab.startsWith('link:') && !msg.tabs.some(tab => linkTarget(tab.id) === activeTab)) {
+			setActiveTab(doc?.isFdl ? 'design' : 'source');
+		}
 	} else if (msg?.type === 'linked') {
 		set(state => ({ links: { ...state.links, [msg.kind]: msg } }));
 	} else if (msg?.type === 'linkFiles') {

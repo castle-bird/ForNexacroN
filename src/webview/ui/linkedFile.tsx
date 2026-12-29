@@ -1,8 +1,9 @@
-import { lazy, Suspense, useEffect, useMemo, useState } from 'react';
-import { cleanPath, LINK_EXTS, LINK_TABS, linkTarget, type LinkTab, type LinkToExtension } from '../../core/links';
-import type { LinkSuggestion } from '../../core/linkSuggest';
+import { lazy, Suspense, useEffect, useMemo } from 'react';
+import { linkTarget, type LinkTab, type LinkToExtension } from '../../core/links';
 import { useLinkStore } from '../linkStore';
 import { useEditorStore } from '../store';
+import { EmptyState } from './emptyState';
+import { LinkPicker } from './linkPicker';
 import type { TabHint } from './tabs';
 
 // Java·SQL·CSS 문법이 커서 연결된 탭을 처음 열 때 불러온다
@@ -12,13 +13,14 @@ type Post = (msg: LinkToExtension) => void;
 
 /** 탭 줄에 붙일 연결 상태: 연결 안 함은 흐리게, 저장 안 함은 점으로 표시한다 */
 export function useLinkHints(): Record<string, TabHint> {
+	const tabs = useLinkStore(state => state.tabs);
 	const links = useLinkStore(state => state.links);
-	return useMemo(() => Object.fromEntries(LINK_TABS.map(({ id }) => {
+	return useMemo(() => Object.fromEntries(tabs.map(({ id }) => {
 		const link = links[id];
 		const linked = link?.text !== undefined;
-		const title = !link?.path ? '연결된 파일이 없습니다.' : linked ? link.path : `파일을 찾지 못했습니다: ${link.path}`;
+		const title = !link?.path ? '연결된 파일이 없습니다. 눌러서 연결할 수 있습니다.' : linked ? link.path : `파일을 찾지 못했습니다: ${link.path}`;
 		return [linkTarget(id), { title, unlinked: !linked, dirty: linked && link.dirty }];
-	})), [links]);
+	})), [tabs, links]);
 }
 
 export function LinkNotice() {
@@ -26,7 +28,7 @@ export function LinkNotice() {
 	return notice && (
 		<div className="fnx-banner fnx-banner-err" role="alert" data-testid="link-notice">
 			<span>{notice}</span>
-			<button type="button" className="fnx-mini-btn" onClick={() => useLinkStore.setState({ notice: undefined })}>닫기</button>
+			<button type="button" className="icon codicon codicon-close" aria-label="닫기" title="닫기" onClick={() => useLinkStore.setState({ notice: undefined })} />
 		</div>
 	);
 }
@@ -59,82 +61,13 @@ export function useLinkKeys() {
 export function LinkPanel({ tab, active, post }: { tab: LinkTab; active: boolean; post: Post }) {
 	const link = useLinkStore(state => state.links[tab.id]);
 	return (
-		<div className="fnx-tab-panel" data-testid={`link-${tab.id}`}>
+		<div className="link-panel" data-testid={`link-${tab.id}`}>
 			{link?.path && link.text !== undefined && link.version !== undefined && link.token !== undefined ? (
-				<div className="fnx-link-editor">
-					<Suspense fallback={<div className="fnx-loading">편집기를 불러오고 있습니다...</div>}>
-						<LinkedEditor key={link.token} kind={tab.id} token={link.token} path={link.path} text={link.text} version={link.version}
-							dirty={Boolean(link.dirty)} active={active} post={post} />
-					</Suspense>
-				</div>
+				<Suspense fallback={<EmptyState kind="loading">편집기를 불러오고 있습니다…</EmptyState>}>
+					<LinkedEditor key={link.token} kind={tab.id} token={link.token} path={link.path} text={link.text} version={link.version}
+						dirty={Boolean(link.dirty)} active={active} post={post} />
+				</Suspense>
 			) : <LinkPicker tab={tab} active={active} missing={link?.path} token={link?.token} post={post} />}
 		</div>
-	);
-}
-
-function LinkPicker({ tab, active, missing, token, post }: { tab: LinkTab; active: boolean; missing?: string; token?: number; post: Post }) {
-	const [query, setQuery] = useState('');
-	const found = useLinkStore(state => state.files[tab.id]);
-	useEffect(() => {
-		if (active) {
-			post({ type: 'findLinkFiles', kind: tab.id, query });
-		}
-	}, [active, post, query, tab.id]);
-	const link = (path?: string) => {
-		useLinkStore.setState({ notice: undefined });
-		post({ type: 'link', kind: tab.id, path });
-	};
-	const results = query.trim() ? found?.files ?? [] : [];
-	return (
-		<form
-			className="fnx-link-picker"
-			onSubmit={event => {
-				event.preventDefault();
-				const typed = cleanPath(query);
-				if (typed) {
-					link(found?.query === query && found.files[0] ? found.files[0].file : typed);
-				}
-			}}
-		>
-			<h3>{tab.label} 파일 연결</h3>
-			{missing && token !== undefined && (
-				<p className="fnx-link-missing">
-					연결한 파일을 찾지 못했습니다: {missing}
-					<button type="button" className="fnx-mini-btn" onClick={() => post({ type: 'unlink', kind: tab.id, token })}>연결 해제</button>
-				</p>
-			)}
-			<p>작업 영역과 for-nexacro-n.backendRoots 폴더의 {LINK_EXTS.join('·')} 파일을 연결할 수 있습니다.</p>
-			<div className="fnx-link-search">
-				<input value={query} onChange={event => setQuery(event.target.value)} spellCheck={false}
-					aria-label={`${tab.label} 파일 검색`} placeholder="파일 이름이나 경로를 입력해 주세요" />
-				<button type="button" className="fnx-tool-btn" onClick={() => link()}>찾아보기...</button>
-			</div>
-			{query.trim() ? (
-				found?.query === query && !results.length
-					? <p>검색 결과가 없습니다.</p>
-					: <FileList label="검색 결과" items={results} onPick={link} />
-			) : found?.suggestions.length ? (
-				<>
-					<h4>화면 이름으로 추천</h4>
-					<FileList label="추천 파일" items={found.suggestions} onPick={link} />
-				</>
-			) : <p>{found ? '화면 이름과 맞는 추천 파일이 없습니다.' : '파일을 찾고 있습니다...'}</p>}
-		</form>
-	);
-}
-
-function FileList({ label, items, onPick }: { label: string; items: LinkSuggestion[]; onPick: (file: string) => void }) {
-	return (
-		<ul aria-label={label}>
-			{items.map(item => (
-				<li key={item.file}>
-					<button type="button" className={item.fit ? 'fnx-link-fit' : undefined} title={item.file} onClick={() => onPick(item.file)}>
-						<span>{item.name}</span>
-						<small>{item.dir}</small>
-						<em>{item.role}</em>
-					</button>
-				</li>
-			))}
-		</ul>
 	);
 }

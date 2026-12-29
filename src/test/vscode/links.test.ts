@@ -6,7 +6,8 @@ import * as vscode from 'vscode';
 import type { LinkKind, LinkToExtension, LinkToWebview } from '../../core/links';
 import { findHandlers } from '../../vscode/actionMapping';
 import { backendFiles, clearBackendFiles, registerBackendFiles } from '../../vscode/backendFiles';
-import { followRenames, LinkedFiles } from '../../vscode/links';
+import { followRenames, forgetTab, LinkedFiles } from '../../vscode/links';
+import { linkTabs, registerLinkTabs } from '../../vscode/linkTabs';
 import { mapperDefinition } from '../../vscode/mapperLink';
 
 const MAPPER = `package sample.user;
@@ -347,6 +348,48 @@ suite('Linked files and backend navigation', function () {
 		} finally {
 			await files.dispose();
 			await docOf(to)?.save();
+		}
+	});
+
+	test('adds, renames and deletes tabs without losing the link or unsaved input', async () => {
+		registerLinkTabs({ globalState: memento() as vscode.ExtensionContext['globalState'] });
+		const { showInputBox, showWarningMessage } = vscode.window;
+		const answer = (name: string) => { vscode.window.showInputBox = () => Promise.resolve(name); };
+		const file = path.join(server, 'UserVo.java');
+		await put(file, 'class UserVo {}\n');
+		const { files, state, messages, last, send } = session();
+		const other = session(state);
+		const tabs = (from = messages) => from.filter(msg => msg.type === 'linkTabs').at(-1);
+		try {
+			answer('Vo');
+			send({ type: 'addTab' });
+			const added = await until(() => tabs()?.tabs.find(tab => tab.label === 'Vo'), 'added');
+			assert.equal(tabs()?.select, added.id);
+			await until(() => tabs(other.messages)?.tabs.length === 6, 'the other screen');
+			assert.equal(tabs(other.messages)?.select, undefined, 'only the screen that added the tab shows it');
+
+			const kind = added.id;
+			send({ type: 'link', kind, path: file });
+			const linked = await until(() => last('linked', kind)?.text ? last('linked', kind) : undefined, 'linked');
+			answer('Dto');
+			send({ type: 'renameTab', kind });
+			await until(() => tabs()?.tabs.some(tab => tab.id === kind && tab.label === 'Dto'), 'renamed');
+			send({ type: 'setLinkText', kind, token: linked.token!, requestId: 1, version: linked.version!, base: 'class UserVo {}\n', text: 'class UserVo { int x; }\n' });
+			assert.equal((await until(() => last('linkAck', kind), 'ack')).ok, true, 'the link survives the rename');
+
+			vscode.window.showWarningMessage = ((...args: unknown[]) => Promise.resolve(args.at(-1))) as typeof showWarningMessage;
+			send({ type: 'removeTab', kind });
+			const editor = await until(() => vscode.window.visibleTextEditors.find(item => item.document.uri.fsPath.toLowerCase() === file.toLowerCase()), 'editor');
+			assert.ok(editor.document.isDirty && editor.document.getText().includes('int x'));
+			await forgetTab(state, kind);
+			assert.deepEqual(state.get(`for-nexacro-n.links:${screen.uri.fsPath}`), {});
+			assert.equal(linkTabs().length, 5);
+			await editor.document.save();
+		} finally {
+			Object.assign(vscode.window, { showInputBox, showWarningMessage });
+			registerLinkTabs({ globalState: memento() as vscode.ExtensionContext['globalState'] });
+			await files.dispose();
+			await other.files.dispose();
 		}
 	});
 

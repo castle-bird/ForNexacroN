@@ -1,114 +1,107 @@
-.fnx-api-pane {
-	height: 100%;
-	display: flex;
-	flex-direction: column;
-	background: var(--vscode-sideBar-background, #252526);
+/* Script 탭 안 JS API 패널(ui/jsApiPane.tsx). 구분선을 끌어 바꾼 너비는 모든 화면이 같이 쓴다 */
+.script-jsapi {
+	--panel-font-family: var(--vscode-editor-font-family, monospace);
+	display: flex; flex-direction: column; box-sizing: border-box; height: 100%; padding: 0 5px; background: var(--vscode-sideBar-background);
 }
+.script-jsapi[data-panel-font="ui"] { --panel-font-family: var(--vscode-font-family, sans-serif); }
+.jsapi-pane { flex: 1; display: flex; flex-direction: column; min-height: 0; font-family: var(--panel-font-family, var(--vscode-editor-font-family, monospace)); }
+.jsapi-title { flex: none; display: flex; align-items: center; gap: 2px; height: 32px; padding: 0 0 0 4px; }
+.jsapi-title-text { flex: 1; font-family: var(--vscode-font-family, sans-serif); font-size: 11px; font-weight: 600; letter-spacing: .04em; color: var(--vscode-descriptionForeground); }
+.jsapi-count { margin-right: 4px; font-size: 11px; color: var(--vscode-descriptionForeground); font-variant-numeric: tabular-nums; }
+/* 전역 [role="tree"]의 max-content 너비를 풀어 패널 너비에 맞춰 말줄임 */
+.jsapi-list[role="tree"] { flex: 1; width: auto; min-height: 0; overflow-y: auto; padding: 4px 0 8px; }
+/* 즐겨찾기 칸: 팔레트 즐겨찾기(.palette-favorites)와 같은 제목·아래 선·손잡이(24px)·별(30px) 칸 */
+.jsapi-favorites { margin-bottom: 8px; padding-bottom: 8px; border-bottom: 1px solid var(--vscode-panel-border); font-family: var(--vscode-font-family, sans-serif); }
+.jsapi-favorites h2 { margin: 6px 8px; font-size: 12px; font-weight: 600; }
+.jsapi-favorites .jsapi-row { font-family: var(--panel-font-family, var(--vscode-editor-font-family, monospace)); }
+.jsapi-favorite-row { display: grid; grid-template-columns: 24px minmax(0, 1fr) 30px; align-items: start; }
+.jsapi-drag-handle, .jsapi-star { display: flex; align-items: center; justify-content: center; height: 24px; padding: 0; border: none; border-radius: 3px; background: none; cursor: pointer; }
+.jsapi-drag-handle { width: 24px; cursor: grab; user-select: none; touch-action: none; color: var(--vscode-descriptionForeground); }
+.jsapi-drag-handle:active { cursor: grabbing; }
+.jsapi-star { width: 30px; color: inherit; }
+.jsapi-star[aria-pressed="true"] { color: var(--vscode-charts-yellow, var(--vscode-editorWarning-foreground, var(--vscode-foreground))); }
+:is(.jsapi-drag-handle, .jsapi-star):hover { background: var(--vscode-list-hoverBackground); }
+:is(.jsapi-drag-handle, .jsapi-star):focus-visible { outline: 1px solid var(--vscode-focusBorder); outline-offset: -1px; }
+.jsapi-favorite-entry.drop-before { box-shadow: inset 0 2px var(--vscode-focusBorder); }
+.jsapi-favorite-entry.drop-after { box-shadow: inset 0 -2px var(--vscode-focusBorder); }
+.jsapi-group-row {
+	display: flex; align-items: center; gap: 5px; box-sizing: border-box; width: 100%; height: 24px; padding: 0 6px 0 4px; border: 0; border-radius: 3px;
+	background: none; color: inherit; font: inherit; font-weight: 600; text-align: left; cursor: pointer;
+}
+.jsapi-group-row:hover { background: var(--vscode-list-hoverBackground); }
+.jsapi-group-row:focus-visible { outline: 1px solid var(--vscode-focusBorder); outline-offset: -1px; }
+.jsapi-pane .jsapi-chev.codicon { flex: none; font-size: 14px; line-height: 1; opacity: .8; }
+.jsapi-pane .jsapi-group-icon.codicon { flex: none; font-size: 14px; line-height: 1; color: var(--vscode-descriptionForeground); }
+/* 이름 + 흐린 보조 표시(폴더·파일)를 한 줄로: 넘치면 뒤(보조 표시)부터 말줄임 */
+.jsapi-group-label { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.jsapi-group-hint { margin-left: 6px; font-size: 11px; font-weight: 400; color: var(--vscode-descriptionForeground); }
+.jsapi-group-count {
+	flex: none; min-width: 18px; box-sizing: border-box; padding: 0 5px; border-radius: 8px; text-align: center;
+	font-size: 10px; line-height: 16px; font-weight: 400; font-variant-numeric: tabular-nums;
+	color: var(--vscode-descriptionForeground); background: color-mix(in srgb, currentColor 14%, transparent);
+}
+.jsapi-items { margin: 0 0 2px 11px; padding-left: 3px; border-left: 1px solid var(--tree-guide); }
+.jsapi-row {
+	display: flex; align-items: flex-start; gap: 6px; box-sizing: border-box; min-height: 24px; padding: 3px 4px; border-radius: 3px;
+	cursor: pointer; user-select: none;
+}
+.jsapi-row:hover { background: var(--vscode-list-hoverBackground); }
+.jsapi-row:focus-visible { outline: 1px solid var(--vscode-focusBorder); outline-offset: -1px; }
+.jsapi-row.selected { background: var(--vscode-list-inactiveSelectionBackground, var(--vscode-list-hoverBackground)); color: var(--vscode-list-inactiveSelectionForeground, inherit); }
+.jsapi-pane .jsapi-sym.codicon { flex: none; margin-top: 2px; font-size: 14px; line-height: 1; color: var(--vscode-symbolIcon-methodForeground, #b180d7); }
+.jsapi-main { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.jsapi-label { line-height: 18px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.jsapi-params { color: color-mix(in srgb, currentColor 62%, transparent); }
+/* 둘째 줄: 설명 첫 줄, 검색 중엔 맞은 설명·파라미터·반환·파일 */
+.jsapi-line {
+	overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+	font-family: var(--vscode-font-family, sans-serif); font-size: 11px; line-height: 16px; color: var(--vscode-descriptionForeground);
+}
+.jsapi-line-tag {
+	margin-right: 5px; padding: 0 4px; border-radius: 3px;
+	font-family: var(--vscode-editor-font-family, monospace); font-size: 10px; background: color-mix(in srgb, currentColor 16%, transparent);
+}
+.jsapi-row-actions { display: inline-flex; flex: none; align-items: center; gap: 1px; height: 18px; }
+/* 동작 버튼은 마우스를 올리거나 펼친 줄에만, 즐겨찾기한 별은 늘 보인다 */
+.jsapi-row:not(:hover, .selected, :focus-within) .jsapi-act:not(.jsapi-fav.on) { display: none; }
+.jsapi-pane .jsapi-fav.on.codicon { color: var(--vscode-charts-yellow, var(--vscode-editorWarning-foreground, var(--vscode-foreground))); }
+.jsapi-scope { color: color-mix(in srgb, currentColor 55%, transparent); }
+.jsapi-pane .jsapi-act.codicon { display: inline-flex; align-items: center; justify-content: center; width: 20px; height: 18px; padding: 0; font-size: 13px; line-height: 1; color: inherit; }
+.jsapi-pane .jsapi-act.codicon:disabled { opacity: .35; cursor: default; }
+.jsapi-card {
+	margin: 2px 2px 6px 18px; padding: 8px 9px; border-radius: 6px;
+	font-family: var(--vscode-font-family, sans-serif); font-size: 12px; line-height: 1.45;
+	background: color-mix(in srgb, var(--vscode-editor-background) 78%, var(--vscode-sideBar-background));
+	border: 1px solid var(--vscode-panel-border);
+}
+.jsapi-card .ws-doc-desc, .jsapi-card .ws-doc-param-desc { color: color-mix(in srgb, var(--vscode-foreground) 84%, transparent); }
+.jsapi-card .jsapi-no-doc { font-style: italic; opacity: .7; }
+.jsapi-card-foot {
+	display: flex; align-items: center; gap: 4px; flex-wrap: wrap;
+	margin-top: 8px; padding-top: 6px; border-top: 1px solid color-mix(in srgb, var(--vscode-panel-border) 75%, transparent);
+}
+.jsapi-file-link {
+	display: inline-flex; align-items: center; gap: 4px; flex: 0 1 auto; min-width: 0; margin-right: auto; padding: 2px 0; border: 0; background: none; cursor: pointer;
+	color: var(--vscode-textLink-foreground); font-family: var(--vscode-editor-font-family, monospace); font-size: 11px;
+}
+.jsapi-pane .jsapi-file-link .codicon { flex: none; font-size: 12px; line-height: 1; }
+.jsapi-file-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-decoration: underline; text-underline-offset: 2px; }
+.jsapi-file-link:focus-visible { outline: 1px solid var(--vscode-focusBorder); border-radius: 2px; }
+.jsapi-source-label { margin-right: auto; font-size: 11px; color: var(--vscode-descriptionForeground); }
+.jsapi-card-btn { min-width: 0; height: 22px; padding: 0 7px; font-size: 11px; gap: 4px; }
+.jsapi-pane .jsapi-card-btn .codicon { font-size: 12px; line-height: 1; }
+.jsapi-search { flex: none; padding: 0 3px 6px; border-bottom: 1px solid color-mix(in srgb, var(--vscode-panel-border) 75%, transparent); }
+.jsapi-group-head { display: flex; align-items: center; }
+.jsapi-group-head .jsapi-group-row { flex: 1; min-width: 0; }
+.jsapi-group-head:not(:hover, :focus-within) .jsapi-act { display: none; }
+.jsapi-missing { flex: none; font-size: 11px; font-weight: 400; color: var(--vscode-editorWarning-foreground, #cca700); }
 
-.fnx-api-header {
-	display: flex;
-	flex-direction: column;
-	gap: 6px;
-	padding: 8px;
-	border-bottom: 1px solid var(--vscode-panel-border, #333333);
-	font-weight: 600;
-	font-size: 12px;
-}
-
-.fnx-api-search {
-	height: var(--ctl-height);
-	padding: 0 8px;
-	border: 1px solid var(--vscode-input-border, #3c3c3c);
-	border-radius: var(--ctl-radius);
-	background: var(--vscode-input-background, #313131);
-	color: var(--vscode-input-foreground, #cccccc);
-	font-size: 12px;
-}
-
-.fnx-api-list {
-	flex: 1;
-	overflow: auto;
-	padding: 6px;
-}
-
-.fnx-api-group {
-	margin-bottom: 10px;
-}
-
-.fnx-api-group-title {
-	font-size: 11px;
-	font-weight: 600;
-	color: var(--vscode-descriptionForeground, #9d9d9d);
-	padding: 4px 4px;
-}
-
-.fnx-api-subgroup {
-	margin-bottom: 6px;
-}
-
-.fnx-api-file {
-	display: flex;
-	align-items: center;
-	justify-content: space-between;
-	padding: 2px 4px;
-}
-
-.fnx-link-btn {
-	border: none;
-	background: transparent;
-	color: var(--vscode-textLink-foreground, #4daafc);
-	cursor: pointer;
-	font-size: 12px;
-	padding: 0;
-	text-align: left;
-}
-
-.fnx-warn-tag {
-	font-size: 10px;
-	color: var(--vscode-charts-yellow, #cca700);
-}
-
-.fnx-api-row {
-	display: flex;
-	align-items: center;
-	gap: 4px;
-}
-
-.fnx-api-item {
-	width: 100%;
-	display: flex;
-	flex-direction: column;
-	align-items: flex-start;
-	gap: 2px;
-	padding: 4px 6px;
-	border: none;
-	border-radius: var(--ctl-radius);
-	background: transparent;
-	color: var(--vscode-foreground, #cccccc);
-	cursor: pointer;
-	text-align: left;
-}
-
-.fnx-api-item:hover {
-	background: var(--vscode-list-hoverBackground, #2a2d2e);
-}
-
-.fnx-api-name {
-	font-family: var(--vscode-editor-font-family, Consolas, monospace);
-	font-size: 12px;
-}
-
-.fnx-api-desc {
-	font-size: 11px;
-	color: var(--vscode-descriptionForeground, #9d9d9d);
-	white-space: nowrap;
-	overflow: hidden;
-	text-overflow: ellipsis;
-	max-width: 100%;
-}
-
-.fnx-api-empty {
-	padding: 8px 4px;
-	font-size: 12px;
-	color: var(--vscode-descriptionForeground, #9d9d9d);
-}
+/* 함수 설명 */
+.ws-doc-sig { overflow-wrap: anywhere; font-family: var(--vscode-editor-font-family); font-weight: 600; margin-bottom: 6px; }
+.ws-doc-desc { margin-bottom: 8px; white-space: pre-wrap; }
+.ws-doc-section { font-weight: 600; margin: 10px 0 4px; }
+.ws-doc-param-item { margin: 3px 0 3px 4px; }
+.ws-doc-badge { display: inline-block; padding: 0 5px; border-radius: 3px; font-family: var(--vscode-editor-font-family); font-size: .92em; font-weight: 600; background: color-mix(in srgb, currentColor 12%, transparent); }
+/* 배지·타입은 VS Code 색 대신 지금 글자색에서: 코드 편집기 테마를 따로 골라도 어울리게 */
+.ws-doc-type { font-family: var(--vscode-editor-font-family); font-size: .92em; opacity: .7; }
+.ws-doc-param-desc { margin-left: 2px; white-space: pre-wrap; }

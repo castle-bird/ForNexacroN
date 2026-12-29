@@ -1,16 +1,20 @@
-import { Activity, useMemo, type ReactNode } from 'react';
+import { Activity, useMemo, useRef, type ReactNode } from 'react';
 import { Group, Panel, Separator } from 'react-resizable-panels';
-import { LINK_TABS, linkTarget } from '../../core/links';
+import { linkTarget } from '../../core/links';
 import { DesignCanvas } from '../design/canvas';
 import { CodeEditor } from '../editor/codeEditor';
 import { scriptEditor, sourceEditor } from '../editor/handles';
 import { post } from '../host';
+import { useLinkStore } from '../linkStore';
 import { openFile, openFromScript, openFromSource } from '../navigation';
 import { useEditorStore, type EditorTab } from '../store';
 import { EmptyState } from '../ui/emptyState';
 import { JsApiPane } from '../ui/jsApiPane';
+import { useJsApiView } from '../ui/jsApiView';
 import { LinkPanel, useLinkHints } from '../ui/linkedFile';
+import { useLinkTabMenu } from '../ui/linkTabMenu';
 import { PalettePane } from '../ui/palette';
+import { useTabHistory } from '../ui/tabHistory';
 import { Tabs } from '../ui/tabs';
 
 const setDraft = (draft: { text: string; version?: number } | undefined) => useEditorStore.setState({ draft });
@@ -42,16 +46,25 @@ function ScriptTab() {
 	const includes = useEditorStore(state => state.includes);
 	const apiPanelOpen = useEditorStore(state => state.apiPanelOpen);
 	const width = useEditorStore(state => state.view.jsApiWidth);
+	const setView = useEditorStore(state => state.setView);
+	const apiView = useJsApiView();
+	const pixels = useRef(width);
+	const readOnly = Boolean(doc.scriptReadonlyReason);
 	return (
-		<Group orientation="horizontal" className="script-layout">
+		<Group orientation="horizontal" className="script-layout"
+			onLayoutChanged={(_, { isUserInteraction }) => isUserInteraction && setView({ jsApiWidth: Math.round(pixels.current) })}>
 			<Panel id="script-code" minSize={200}>
-				<CodeEditor mode="script" ref={scriptEditor} value={doc.scriptText} version={doc.version} readOnly={Boolean(doc.scriptReadonlyReason)}
+				<CodeEditor mode="script" ref={scriptEditor} value={doc.scriptText} version={doc.version} readOnly={readOnly}
 					jsVersion={doc.jsVersion} meta={meta} includes={includes} post={post} onDefinition={openFromScript} />
 			</Panel>
 			{apiPanelOpen && <Separator className="resizer" />}
 			{apiPanelOpen && (
-				<Panel id="script-jsapi" defaultSize={width} minSize={220} maxSize="70%">
-					<JsApiPane meta={meta} includes={includes} onInsert={snippet => scriptEditor.current?.insertText(snippet)} onOpenInclude={openFile} />
+				<Panel id="script-jsapi" defaultSize={width} minSize={220} maxSize="70%"
+					onResize={size => {
+						pixels.current = size.inPixels;
+					}}>
+					<JsApiPane view={apiView} canInsert={!readOnly} onOpenInclude={openFile}
+						onInsert={text => scriptEditor.current?.insertText(text)} onClose={() => useEditorStore.setState({ apiPanelOpen: false })} />
 				</Panel>
 			)}
 		</Group>
@@ -59,11 +72,7 @@ function ScriptTab() {
 }
 
 const fixed: EditorTab[] = ['design', 'script', 'source'];
-const linkIds = LINK_TABS.map(tab => linkTarget(tab.id));
-const labels: Record<string, string> = {
-	design: 'Design', script: 'Script', source: 'Source',
-	...Object.fromEntries(LINK_TABS.map(tab => [linkTarget(tab.id), tab.label])),
-};
+const fixedLabels = { design: 'Design', script: 'Script', source: 'Source' };
 
 /** The tab bar of the screen and the editor of each tab. */
 export function EditorTabs({ start, end }: { start: ReactNode; end: ReactNode }) {
@@ -71,25 +80,37 @@ export function EditorTabs({ start, end }: { start: ReactNode; end: ReactNode })
 	const isFdl = useEditorStore(state => state.doc?.isFdl);
 	const active = useEditorStore(state => state.activeTab);
 	const setActive = useEditorStore(state => state.setActiveTab);
+	const { tabPosition, tabOrder } = useEditorStore(state => state.view);
+	const setView = useEditorStore(state => state.setView);
+	const linkTabs = useLinkStore(state => state.tabs);
 	const hints = useLinkHints();
+	const { onTabMenu, menu } = useLinkTabMenu();
+	const ids = [...fixed, ...linkTabs.map(tab => linkTarget(tab.id))];
+	const labels = { ...fixedLabels, ...Object.fromEntries(linkTabs.map(tab => [linkTarget(tab.id), tab.label])) };
+	useTabHistory(loaded ? active : undefined, id => setActive(id as EditorTab), id => (ids as string[]).includes(id));
 	const items = useMemo(() => {
 		if (!loaded) {
 			const loading = <EmptyState kind="loading">화면을 불러오고 있습니다…</EmptyState>;
-			return Object.fromEntries([...fixed, ...linkIds].map(id => [id, loading]));
+			return Object.fromEntries([...fixed, ...linkTabs.map(tab => linkTarget(tab.id))].map(id => [id, loading]));
 		}
 		return {
 			// Hidden, the canvas keeps its zoom and scroll position and stops listening to keys.
 			...(isFdl || active === 'design') && { design: <Activity mode={active === 'design' ? 'visible' : 'hidden'}><DesignTab /></Activity> },
 			script: <ScriptTab />,
 			source: <SourceTab />,
-			...Object.fromEntries(LINK_TABS.map(tab => [linkTarget(tab.id),
+			...Object.fromEntries(linkTabs.map(tab => [linkTarget(tab.id),
 				<LinkPanel key={tab.id} tab={tab} active={active === linkTarget(tab.id)} post={post} />])),
 		} as Record<string, ReactNode>;
-	}, [loaded, isFdl, active]);
+	}, [loaded, isFdl, active, linkTabs]);
 	return (
-		<Tabs items={items} labels={labels} fixed={fixed} hints={hints} keepMounted={[...fixed, ...linkIds]}
-			// Design edits go through the Source editor, so both editors exist from the start.
-			preload={['source', 'script']}
-			active={active} onActive={id => setActive(id as EditorTab)} start={start} end={end} />
+		<>
+			<Tabs items={items} labels={labels} fixed={fixed} hints={hints} keepMounted={ids}
+				// Design edits go through the Source editor, so both editors exist from the start.
+				preload={['source', 'script']}
+				position={tabPosition} order={tabOrder} onReorder={order => setView({ tabOrder: order })}
+				onTabMenu={onTabMenu} onAdd={() => post({ type: 'addTab' })}
+				active={active} onActive={id => setActive(id as EditorTab)} start={start} end={end} />
+			{menu}
+		</>
 	);
 }

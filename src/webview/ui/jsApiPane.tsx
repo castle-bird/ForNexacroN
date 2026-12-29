@@ -1,138 +1,183 @@
-import { useMemo, useState } from 'react';
-import type { SdkMetaIndex } from '../../core/metainfoTypes';
-import type { IncludedScriptInfo } from '../../core/protocol';
+// From ForWebsquare5 2d25d28 (src/webview/ui/jsApiPane.tsx).
+import { useEffect, useMemo, useRef, type KeyboardEvent } from 'react';
+import { clsx } from 'clsx';
+import { filterJsApi, jsApiGroups, searchTerms, type JsApiGroup, type JsApiItem } from '../../core/jsApi';
+import { componentIcon } from '../../core/icons';
+import type { Component } from '../design/components';
+import { useDesign } from '../design/designContext';
+import { post } from '../host';
+import { notify, useEditorStore } from '../store';
+import { EmptyState } from './emptyState';
+import { useFavorites } from './favorites';
+import { Highlight } from './highlight';
+import { JsApiEntry } from './jsApiEntry';
+import { moveInTree } from './jsApiKeys';
+import type { JsApiView } from './jsApiView';
 
-interface JsApiPaneProps {
-	meta?: SdkMetaIndex;
-	includes: readonly IncludedScriptInfo[];
-	onInsert: (snippet: string) => void;
-	onOpenInclude: (specifier: string, line?: number) => void;
+const FAVORITES = '★';
+const rowKey = (group: string, item: JsApiItem) => `${group}\n${item.id}`;
+
+const iconOf = ({ kind, label }: JsApiGroup) => kind === 'file' ? 'file-code' : kind === 'component' ? componentIcon(label)
+	: kind === 'form' ? componentIcon('Form') : 'symbol-namespace';
+
+function copy(text: string) {
+	void navigator.clipboard.writeText(text).then(() => notify('복사했습니다: ' + text), () => notify('복사하지 못했습니다.', true));
 }
 
-export function JsApiPane({ meta, includes, onInsert, onOpenInclude }: JsApiPaneProps) {
-	const [query, setQuery] = useState('');
-	const lower = query.trim().toLowerCase();
-
-	const apiItems = useMemo(() => {
-		if (!meta) {
-			return [];
+/** Included functions, `this`, `nexacro` and the types used in the form. A selected component stands for its type. */
+function useGroups() {
+	const meta = useEditorStore(state => state.meta);
+	const includes = useEditorStore(state => state.includes);
+	const { form, active } = useDesign();
+	return useMemo(() => {
+		const used = new Map<string, string>();
+		const add = ({ element, path, children }: Component) => {
+			// A Tabpage is reached through its Tab and has no methods of its own to look up.
+			if (element.tagName !== 'Tabpage' && !used.has(element.tagName)) {
+				used.set(element.tagName, path);
+			}
+			children.forEach(add);
+		};
+		if (active) {
+			add({ ...active, children: [] });
 		}
-		const list: Array<{ scope: string; name: string; syntax: string; description: string }> = [];
-		const nexacroApi = meta.objects['nexacro.NexacroAPI'];
-		if (nexacroApi) {
-			for (const m of nexacroApi.methods) {
-				list.push({ scope: 'nexacro', name: m.name, syntax: m.syntax, description: m.description });
+		form?.items.forEach(add);
+		for (const object of form?.element.querySelectorAll(':scope > Objects > [id]') ?? []) {
+			if (!used.has(object.tagName)) {
+				used.set(object.tagName, object.id);
 			}
 		}
-		const formObj = meta.objects['nexacro.Form'];
-		if (formObj) {
-			for (const m of formObj.methods) {
-				list.push({ scope: 'this', name: m.name, syntax: m.syntax, description: m.description });
-			}
-		}
-		return list;
-	}, [meta]);
+		const types = [...used].map(([type, path]) => ({ type, path })).sort((a, b) => a.type.localeCompare(b.type));
+		return jsApiGroups(includes, meta, types);
+	}, [meta, includes, form, active]);
+}
 
-	const filteredApi = useMemo(() => {
-		if (!lower) {
-			return apiItems.slice(0, 80);
-		}
-		return apiItems
-			.filter(item =>
-				item.name.toLowerCase().includes(lower)
-				|| item.description.toLowerCase().includes(lower)
-				|| `${item.scope}.${item.name}`.toLowerCase().includes(lower),
-			)
-			.slice(0, 80);
-	}, [apiItems, lower]);
+export function JsApiPane({ view, canInsert, onInsert, onOpenInclude, onClose }: {
+	view: JsApiView;
+	canInsert: boolean;
+	onInsert: (text: string) => void;
+	onOpenInclude: (specifier: string, line?: number) => void;
+	onClose: () => void;
+}) {
+	const font = useEditorStore(state => state.view.panelFont);
+	const metaSource = useEditorStore(state => state.metaSource);
+	const { query, selected } = view;
+	const list = useRef<HTMLDivElement>(null);
+	const all = useGroups();
+	const terms = useMemo(() => searchTerms(query), [query]);
+	const groups = useMemo(() => filterJsApi(all, terms), [all, terms]);
+	const { keys, toggle, handleProps, rowProps, dropClass } = useFavorites('jsApiFavorites');
+	const count = (list: JsApiGroup[]) => list.reduce((sum, group) => sum + group.items.length, 0);
+	const items = groups.flatMap(group => group.items);
+	const favorites = keys.flatMap(key => items.find(item => item.id === key) ?? []);
 
-	const filteredIncludes = useMemo(() => {
-		return includes.map(file => ({
-			...file,
-			symbols: lower
-				? file.symbols.filter(
-					s => s.name.toLowerCase().includes(lower) || s.doc.toLowerCase().includes(lower),
-				)
-				: file.symbols,
-		}));
-	}, [includes, lower]);
+	useEffect(() => {
+		list.current?.querySelector('.jsapi-entry.open')?.scrollIntoView({ block: 'nearest' });
+	}, [selected]);
+
+	const entry = (group: string, item: JsApiItem) => {
+		const key = rowKey(group, item);
+		const open = selected === key;
+		const sortable = group === FAVORITES;
+		return (
+			<div key={key} className={clsx('jsapi-entry', { open }, sortable && ['jsapi-favorite-entry', dropClass(item.id)])} {...sortable && rowProps(item.id)}>
+				<JsApiEntry item={item} rowKey={key} open={open} terms={terms} favorite={keys.includes(item.id)} canInsert={canInsert}
+					onToggle={() => view.setSelected(open ? undefined : key)} onFavorite={() => toggle(item.id)}
+					onCopy={() => copy(item.call)} onInsert={() => onInsert(item.call)}
+					onOpen={() => item.location && onOpenInclude(item.location.specifier, item.location.line)}
+					handle={sortable && (
+						<button type="button" className="jsapi-drag-handle" title="끌거나 ↑↓ 키로 순서 변경" aria-label={`${item.name} 즐겨찾기 순서 변경`}
+							{...handleProps(item.id, favorites.map(favorite => favorite.id))}>
+							<span className="codicon codicon-gripper" aria-hidden="true" />
+						</button>
+					)} />
+			</div>
+		);
+	};
+
+	/** Enter in the search field opens the first result and moves to it. */
+	const openFirst = () => {
+		const [group] = groups;
+		if (!group?.items.length) {
+			return;
+		}
+		if (!favorites.length && !view.isOpen(group.key)) {
+			view.toggle(group.key);
+		}
+		view.setSelected(favorites.length ? rowKey(FAVORITES, favorites[0]) : rowKey(group.key, group.items[0]));
+		requestAnimationFrame(() => list.current?.querySelector<HTMLElement>('.jsapi-row.selected')?.focus());
+	};
+	const onSearchKey = (event: KeyboardEvent) => {
+		if (event.nativeEvent.isComposing) {
+			return;
+		}
+		const actions: Record<string, (() => void) | undefined> = {
+			Escape: query ? () => view.search('') : undefined,
+			Enter: openFirst,
+			ArrowDown: () => list.current?.querySelector<HTMLElement>('[data-nav]')?.focus(),
+		};
+		if (actions[event.key]) {
+			event.preventDefault();
+			event.stopPropagation();
+			actions[event.key]!();
+		}
+	};
 
 	return (
-		<aside className="fnx-api-pane" data-testid="js-api-pane">
-			<div className="fnx-api-header">
-				<span>JS API</span>
-				<input
-					type="search"
-					className="fnx-api-search"
-					placeholder="함수·설명 검색..."
-					value={query}
-					onChange={e => setQuery(e.target.value)}
-				/>
-			</div>
-			<div className="fnx-api-list">
-				{filteredIncludes.length > 0 && (
-					<section className="fnx-api-group">
-						<div className="fnx-api-group-title">포함된 스크립트 (.xjs)</div>
-						{filteredIncludes.map(file => (
-							<div key={file.specifier} className="fnx-api-subgroup">
-								<div className="fnx-api-file">
-									<button
-										type="button"
-										className="fnx-link-btn"
-										onClick={() => onOpenInclude(file.specifier)}
-										title={file.resolvedPath ?? '파일을 찾을 수 없습니다'}
-									>
-										{file.specifier}
-									</button>
-									{!file.resolvedPath && <span className="fnx-warn-tag">미발견</span>}
-								</div>
-								{file.symbols.map(sym => (
-									<div key={`${file.specifier}:${sym.name}`} className="fnx-api-row">
-										<button
-											type="button"
-											className="fnx-api-item"
-											onClick={() => onInsert(`this.${sym.name}(${sym.params.join(', ')})`)}
-											title={sym.doc || sym.name}
-										>
-											<span className="fnx-api-name">{sym.name}({sym.params.join(', ')})</span>
-											{sym.doc && <span className="fnx-api-desc">{sym.doc}</span>}
-										</button>
-										<button
-											type="button"
-											className="fnx-mini-btn"
-											onClick={() => onOpenInclude(file.specifier, sym.line)}
-											title="정의 파일 열기"
-										>
-											이동
-										</button>
-									</div>
-								))}
-							</div>
-						))}
+		<aside className="script-jsapi" data-panel-font={font} aria-label="JS API" data-testid="js-api-pane">
+			<div className="jsapi-pane">
+				<div className="jsapi-title">
+					<span className="jsapi-title-text">JS API</span>
+					<span className="jsapi-count" title={terms.length ? '검색 결과 / 전체' : '전체 함수'}>{terms.length ? `${count(groups)} / ${count(all)}` : count(all)}</span>
+					<button type="button" className="icon codicon codicon-expand-all" title="모두 펼치기" aria-label="모두 펼치기" onClick={() => view.setAll(true)} />
+					<button type="button" className="icon codicon codicon-collapse-all" title="모두 접기" aria-label="모두 접기" onClick={() => view.setAll(false)} />
+					<button type="button" className="icon codicon codicon-close" title="JS API 닫기" aria-label="JS API 닫기" onClick={onClose} />
+				</div>
+				<div className="palette-search jsapi-search">
+					<input type="search" value={query} placeholder="함수명·설명·파라미터 검색" aria-label="JS API 검색"
+						onChange={event => view.search(event.target.value)} onKeyDown={onSearchKey} />
+				</div>
+				<div className="jsapi-list" ref={list} role="tree" aria-label="JS API 목록" onKeyDown={event => moveInTree(event, view)}>
+					<section className="jsapi-favorites" aria-label="즐겨찾기">
+						<h2>즐겨찾기</h2>
+						{favorites.length ? <div>{favorites.map(item => entry(FAVORITES, item))}</div> : (
+							<EmptyState compact kind={terms.length ? 'search' : 'empty'} icon={terms.length ? undefined : 'star-empty'}>
+								{terms.length ? '검색 결과 없음' : '별을 눌러 추가'}
+							</EmptyState>
+						)}
 					</section>
-				)}
-
-				<section className="fnx-api-group">
-					<div className="fnx-api-group-title">
-						Nexacro API ({filteredApi.length}/{apiItems.length})
-					</div>
-					{apiItems.length === 0 ? (
-						<div className="fnx-api-empty">SDK 메타정보(.info)가 로드되면 API 목록이 표시됩니다.</div>
-					) : (
-						filteredApi.map(item => (
-							<button
-								key={`${item.scope}.${item.name}`}
-								type="button"
-								className="fnx-api-item"
-								onClick={() => onInsert(`${item.scope}.${item.name}()`)}
-								title={item.syntax || item.name}
-							>
-								<span className="fnx-api-name">{item.scope}.{item.name}()</span>
-								{item.description && <span className="fnx-api-desc">{item.description}</span>}
-							</button>
-						))
+					{terms.length > 0 && !groups.length && <EmptyState kind="search" hint="Esc로 검색을 지울 수 있습니다">검색 결과 없음</EmptyState>}
+					{groups.map(group => {
+						const open = view.isOpen(group.key);
+						return (
+							<div key={group.key} className="jsapi-group" role="none">
+								<div className="jsapi-group-head">
+									<button type="button" className="jsapi-group-row" role="treeitem" aria-expanded={open} data-nav="group" data-group={group.key}
+										title={group.kind === 'file' ? group.key : group.hint} onClick={() => view.toggle(group.key)}>
+										<span className={'codicon jsapi-chev codicon-chevron-' + (open ? 'down' : 'right')} aria-hidden="true" />
+										<span className={'codicon jsapi-group-icon codicon-' + iconOf(group)} aria-hidden="true" />
+										<span className="jsapi-group-label">
+											<span className="jsapi-group-name"><Highlight text={group.label} terms={terms} /></span>
+											{group.hint && <span className="jsapi-group-hint">{group.hint}</span>}
+										</span>
+										{group.missing ? <span className="jsapi-missing">파일 없음</span> : <span className="jsapi-group-count">{group.items.length}</span>}
+									</button>
+									{group.kind === 'file' && !group.missing && (
+										<button type="button" className="icon jsapi-act codicon codicon-go-to-file" title="파일 열기" aria-label={`${group.label} 열기`}
+											onClick={() => onOpenInclude(group.key)} />
+									)}
+								</div>
+								{open && <div className="jsapi-items" role="group">{group.items.map(item => entry(group.key, item))}</div>}
+							</div>
+						);
+					})}
+					{metaSource === 'loading' && <EmptyState compact kind="loading">SDK API를 불러오고 있습니다…</EmptyState>}
+					{metaSource === 'missing' && (
+						<EmptyState icon="settings-gear" hint={<button type="button" className="btn btn-secondary" onClick={() => post({ type: 'openSetup' })}>환경 설정</button>}>
+							Nexacro N SDK를 찾으면 this·nexacro·컴포넌트 API도 표시합니다
+						</EmptyState>
 					)}
-				</section>
+				</div>
 			</div>
 		</aside>
 	);

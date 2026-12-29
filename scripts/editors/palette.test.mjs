@@ -9,11 +9,37 @@ export default async function (page) {
 	});
 	await openTab(page, 'Design');
 	await page.click('[aria-label="Palette"]');
+
+	// Search looks at names, descriptions and groups. Favourites are saved in order.
+	const names = () => page.$$eval('.palette-component', els => els.filter(el => el.checkVisibility()).map(el => el.textContent));
+	assert.deepEqual(await names(), [], 'groups start folded');
+	const search = async text => {
+		await page.click('[aria-label="컴포넌트 검색"]', { count: 3 });
+		await page.keyboard.type(text);
+	};
+	await search('input 버튼');
+	assert.deepEqual(await names(), ['Button']);
+	await page.click('[aria-label="Button 즐겨찾기 추가"]');
+	await search('grid');
+	await page.click('[aria-label="Grid 즐겨찾기 추가"]');
+	await search('zzz');
+	await page.waitForSelector('.palette-list > .empty-search');
+	await search(' ');
+	await page.focus('[aria-label="Grid 즐겨찾기 순서 변경"]');
+	await page.keyboard.press('ArrowUp');
+	assert.deepEqual(await page.evaluate(() => window.sent.findLast(msg => msg.type === 'setViewSettings').values), { paletteFavorites: ['Grid', 'Button'] });
+	const dragged = await page.$eval('.palette-component[data-type="Grid"]', el => {
+		const event = new DragEvent('dragstart', { bubbles: true, dataTransfer: new DataTransfer() });
+		el.dispatchEvent(event);
+		return event.dataTransfer.getData('application/x-fnx-component');
+	});
+	assert.equal(dragged, 'Grid');
 	const host = await page.$eval('.fnx-form-host', element => {
 		const { x, y } = element.getBoundingClientRect();
 		return { x, y };
 	});
 	await pickType(page, 'Button');
+	assert.equal(await page.$eval('.palette-component[aria-pressed="true"]', el => el.textContent), 'Button');
 	await page.mouse.move(host.x + 30, host.y + 40);
 	const hint = await page.waitForSelector('.fnx-placement-hint', { visible: true });
 	assert.match(await hint.evaluate(el => el.textContent), /Button 추가/);
@@ -74,4 +100,16 @@ export default async function (page) {
 	await page.mouse.click(host.x + 60, host.y + 70);
 	await page.waitForSelector('pierce/[data-component="Button00"]');
 	assert.match(await text(), /<Div [^>]+><Layouts><Layout><Button [^>]+left="30" top="40"/);
+
+	// Dragging an entry adds it where it is dropped, in the container under the pointer.
+	await page.type('[aria-label="컴포넌트 검색"]', 'Edit');
+	const entry = await (await page.waitForSelector('.palette-pane [data-type="Edit"]', { visible: true })).boundingBox();
+	await page.mouse.move(entry.x + 20, entry.y + 10);
+	await page.mouse.down();
+	await page.mouse.move(host.x + 140, host.y + 120);
+	await page.mouse.move(host.x + 150, host.y + 130);
+	await page.waitForSelector('pierce/[data-component="Empty"][data-drop="true"]');
+	await page.mouse.up();
+	await page.waitForFunction(() => /<Edit id="Edit00" [^>]+left="120" top="100"/.test(window.getMockState().docText));
+	assert.equal(await page.$('pierce/[data-drop="true"]'), null);
 }

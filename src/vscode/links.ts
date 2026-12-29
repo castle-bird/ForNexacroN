@@ -2,7 +2,7 @@
 import path from 'node:path';
 import * as vscode from 'vscode';
 import { readSqlDialect } from '../core/codeOptions';
-import { cleanPath, LINK_EXTS, LINK_TABS, type LinkKind, type LinkToExtension, type LinkToWebview } from '../core/links';
+import { cleanPath, LINK_EXTS, type LinkKind, type LinkToExtension, type LinkToWebview } from '../core/links';
 import { searchFiles, suggestLinks } from '../core/linkSuggest';
 import { planMerge, toLf } from '../core/mergeText';
 import type { ToExtension } from '../core/protocol';
@@ -13,10 +13,11 @@ import { openTransaction } from './actionMapping';
 import { closeAutoTabs, isOpenByUser, registerAutoTabs } from './autoTabs';
 import { backendFiles, backendRoots, registerBackendFiles } from './backendFiles';
 import { applyTextEdit } from './documentEdit';
+import { addLinkTab, linkTab, linkTabs, onTabsChanged, registerLinkTabs, removeLinkTab, renameLinkTab } from './linkTabs';
 import { mapperDefinition, mapperLinksOf, registerMapperLink } from './mapperLink';
 import { getEditorSettings } from './setup';
 
-type Saved = Partial<Record<LinkKind, string>>;
+type Saved = Record<LinkKind, string>;
 
 interface Link {
 	/** 같은 탭에 다른 파일을 연결하면 달라진다. 파일마다 버전이 겹쳐 버전만으로는 구분할 수 없다 */
@@ -42,10 +43,12 @@ const moved = new vscode.EventEmitter<(file: string) => string>();
 let lastToken = 0;
 
 export function registerLinks(context: vscode.ExtensionContext): void {
+	registerLinkTabs(context);
 	registerBackendFiles(context);
 	registerMapperLink(context);
 	registerAutoTabs(context, uri => used.has(uri));
-	context.subscriptions.push(vscode.workspace.onDidRenameFiles(event => void followRenames(context.workspaceState, event.files)));
+	context.subscriptions.push(vscode.workspace.onDidRenameFiles(event => void followRenames(context.workspaceState, event.files)),
+		onTabsChanged(({ removed }) => removed && void forgetTab(context.workspaceState, removed)));
 }
 
 export async function followRenames(state: vscode.Memento, files: readonly { oldUri: vscode.Uri; newUri: vscode.Uri }[]): Promise<void> {
@@ -72,6 +75,16 @@ export async function followRenames(state: vscode.Memento, files: readonly { old
 	}
 }
 
+/** 지운 탭의 연결을 모든 화면에서 지운다 */
+export async function forgetTab(state: vscode.Memento, kind: LinkKind): Promise<void> {
+	for (const key of state.keys().filter(name => name.startsWith(KEY))) {
+		const { [kind]: file, ...rest } = state.get<Saved>(key) ?? {};
+		if (file) {
+			await state.update(key, rest);
+		}
+	}
+}
+
 async function isFile(uri: vscode.Uri): Promise<boolean> {
 	return vscode.workspace.fs.stat(uri).then(stat => Boolean(stat.type & vscode.FileType.File), () => false);
 }
@@ -94,6 +107,7 @@ export class LinkedFiles {
 				void this.enqueue(async () => this.follow(move));
 				void this.reload();
 			}),
+			onTabsChanged(({ from, select }) => void this.reload(from === this ? select : undefined)),
 			// 내용이 그대로여도 저장 안 함 표시가 바뀌면 불린다
 			vscode.workspace.onDidChangeTextDocument(event => this.onDocument(event.document, 200)),
 			vscode.workspace.onDidSaveTextDocument(doc => this.onDocument(doc, 0)),
@@ -113,6 +127,9 @@ export class LinkedFiles {
 		switch (msg.type) {
 			case 'link': run(this.link(msg.kind, msg.path)); return true;
 			case 'unlink': run(this.enqueue(() => this.unlink(msg.kind, msg.token))); return true;
+			case 'addTab': run(addLinkTab(this)); return true;
+			case 'renameTab': run(renameLinkTab(msg.kind)); return true;
+			case 'removeTab': run(removeLinkTab(msg.kind)); return true;
 			case 'openLink': run(this.enqueue(() => this.openInEditor(msg.kind, msg.token))); return true;
 			// 저장은 포맷터를 기다릴 수 있어 대기열에서는 앞선 편집만 기다린다
 			case 'saveLink': run(this.enqueue(async () => run(this.save(msg.kind, msg.token)))); return true;
@@ -143,12 +160,17 @@ export class LinkedFiles {
 		}
 	}
 
-	/** 저장된 연결로 맞추고 모든 탭의 상태를 보낸다 */
-	reload(): Promise<void> {
+	/** 탭 목록과 저장된 연결로 맞추고 모든 탭의 상태를 보낸다 */
+	reload(select?: LinkKind): Promise<void> {
 		return this.enqueue(async () => {
 			this.sendOptions();
+			const tabs = linkTabs();
+			this.post({ type: 'linkTabs', tabs, select });
+			for (const kind of [...this.links.keys()].filter(id => !tabs.some(tab => tab.id === id))) {
+				await this.drop(kind);
+			}
 			const saved = this.saved();
-			for (const { id } of LINK_TABS) {
+			for (const { id } of tabs) {
 				const link = this.links.get(id);
 				const file = saved[id];
 				if (link && (!file || pathKey(link.uri.fsPath) !== pathKey(file))) {
@@ -415,7 +437,7 @@ export class LinkedFiles {
 	}
 
 	private async find(kind: LinkKind, query: string): Promise<void> {
-		const tab = LINK_TABS.find(item => item.id === kind);
+		const tab = linkTab(kind);
 		if (!tab) {
 			return;
 		}
@@ -432,7 +454,7 @@ export class LinkedFiles {
 	}
 
 	private async link(kind: LinkKind, input?: string): Promise<void> {
-		const tab = LINK_TABS.find(item => item.id === kind);
+		const tab = linkTab(kind);
 		if (!tab) {
 			return;
 		}
@@ -470,7 +492,7 @@ export class LinkedFiles {
 		}
 		// 한 파일의 버전과 변경 알림은 탭 하나가 맡는다
 		const saved = this.saved();
-		const other = LINK_TABS.find(tab => tab.id !== kind && saved[tab.id] && pathKey(saved[tab.id]!) === pathKey(uri.fsPath));
+		const other = linkTabs().find(tab => tab.id !== kind && saved[tab.id] && pathKey(saved[tab.id]) === pathKey(uri.fsPath));
 		return other && `이미 ${other.label} 탭에 연결된 파일입니다.`;
 	}
 
