@@ -1,4 +1,6 @@
 .context-menu { position: fixed; z-index: 200; box-sizing: border-box; min-width: 170px; max-width: calc(100vw - 8px); max-height: calc(100vh - 8px); overflow-y: auto; overflow-wrap: anywhere; padding: 4px; border-radius: 5px; background: var(--vscode-menu-background, var(--vscode-dropdown-background)); color: var(--vscode-menu-foreground, var(--vscode-foreground)); border: 1px solid var(--vscode-menu-border, var(--vscode-panel-border)); box-shadow: 0 4px 16px var(--vscode-widget-shadow, rgba(0, 0, 0, .25)); }
+/* 이벤트처럼 긴 하위 메뉴는 12줄쯤만 보이고 스크롤한다 */
+.context-menu .context-menu { max-height: min(340px, calc(100vh - 8px)); overscroll-behavior: contain; }
 .context-menu button { display: flex; align-items: center; justify-content: space-between; gap: 24px; width: 100%; padding: 5px 8px; border-radius: 3px; font-size: 12px; text-align: left; color: inherit; background: none; border: 0; cursor: pointer; }
 /* 설정 메뉴의 "애니메이션"이 root의 data-animation으로 끈다(아래 [data-animation="off"] 규칙) */
 /* 투명도만 바꾼다: transform을 쓰면 열리는 동안 메뉴 위치·팝업 크기를 재는 코드(하위 메뉴 자리, 팝업 맞춤 크기)가 어긋난다 */

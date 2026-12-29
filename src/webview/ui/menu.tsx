@@ -32,12 +32,13 @@ export function Menu({ x = 0, y = 0, anchor, placement = 'bottom-start', onClose
 		}
 	}, [placed, ref]);
 	useEffect(() => {
-		const outside = (e: PointerEvent) => { if (!ref.current?.contains(e.target as Node)) { close.current(); } };
+		// 캔버스는 pointerdown을 위로 보내지 않으므로 내려가는 단계에서 받는다. 메뉴를 연 버튼은 스스로 닫는다
+		const outside = (e: PointerEvent) => { if (![ref.current, anchor].some(node => node?.contains(e.target as Node))) { close.current(); } };
 		const escape = (e: globalThis.KeyboardEvent) => { if (e.key === 'Escape') { close.current(); } };
-		document.addEventListener('pointerdown', outside);
+		document.addEventListener('pointerdown', outside, true);
 		document.addEventListener('keydown', escape);
-		return () => { document.removeEventListener('pointerdown', outside); document.removeEventListener('keydown', escape); };
-	}, [ref]);
+		return () => { document.removeEventListener('pointerdown', outside, true); document.removeEventListener('keydown', escape); };
+	}, [ref, anchor]);
 	// 탭 줄처럼 크기 컨테이너인 조상이 있으면 fixed 자리가 그 안으로 잡혀 잘리므로 body에 그린다
 	return createPortal(<div ref={ref} className="context-menu" role="menu" style={style} onKeyDown={moveFocus}><CloseMenu value={onClose}>{children}</CloseMenu></div>, document.body);
 }

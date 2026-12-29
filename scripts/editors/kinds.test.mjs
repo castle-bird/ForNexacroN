@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { field, openTab, pickType, pressInspector, setField } from './ui.mjs';
+import { field, openMenu, openTab, pickMenu, pickType, setField } from './ui.mjs';
 
 export default async function (page) {
 	page.setDefaultTimeout(4000);
@@ -62,8 +62,8 @@ export default async function (page) {
 	await page.waitForFunction(() => document.querySelector('.toast-error')?.textContent.includes('Box'));
 	assert.equal(await text(), before);
 
-	await page.click(component('Tabs'), { offset: { x: 250, y: 100 } });
-	await pressInspector(page, 'Tabpage');
+	await openMenu(page, component('Tabs'), { offset: { x: 250, y: 100 } });
+	await pickMenu(page, '탭 페이지 추가');
 	await has('<Tabpage id="Tabpage1" text="Tabpage1"><Layouts><Layout/></Layouts></Tabpage>');
 	await page.waitForSelector(tab('Main/Tabs/Tabpage1') + '[aria-selected=true]');
 	await page.keyboard.press('Delete');

@@ -221,7 +221,8 @@ export function DesignCanvas() {
 							onContextMenu={event => {
 								// Outside the shadow root the event no longer knows which component was clicked.
 								event.stopPropagation();
-								design.openMenu(event, itemAt(event.target));
+								const page = (event.target as HTMLElement).closest<HTMLElement>('[data-page]')?.dataset.page;
+								design.openMenu(event, page ? findItem(form.items, page) : itemAt(event.target));
 							}}
 							onPointerDownCapture={place}
 							onPointerEnter={followPointer}

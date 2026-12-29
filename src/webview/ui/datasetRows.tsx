@@ -6,6 +6,7 @@ import { cellOf, columnsOf, mixedCell, newRow, pasteCells, remove, rowsOf, setCe
 import { useDesign } from '../design/designContext';
 import { notifyError } from '../store';
 import { CellInput } from './datasetCell';
+import { ToolButton } from './toolButton';
 
 /** Rows drawn at a time. A Dataset with thousands of rows would make every edit slow. */
 const page = 100;
@@ -103,12 +104,8 @@ export function DatasetRows({ dataset }: { dataset: Element }) {
 		<div className="data-editor-body dataset-rows" onPaste={paste}>
 			<div className="data-editor-tools">
 				<span className="dataset-section-title">행 {rows.length}</span>
-				<button type="button" className="btn-tool accent" disabled={!fields.length} onClick={() => addRow()}>
-					<span className="codicon codicon-add" aria-hidden="true" />행 추가
-				</button>
-				<button type="button" className="btn-tool" disabled={selected < 0 || selected >= rows.length} aria-label="행 삭제" onClick={removeRow}>
-					<span className="codicon codicon-trash" aria-hidden="true" />삭제
-				</button>
+				<ToolButton icon="add" label="행 추가" className="accent" disabled={!fields.length} onClick={() => addRow()} />
+				<ToolButton icon="trash" label="삭제" disabled={selected < 0 || selected >= rows.length} aria-label="행 삭제" onClick={removeRow} />
 				<span className="dataset-paste-hint">Enter 아래 · Tab 오른쪽 · Excel 붙여넣기</span>
 			</div>
 			<div className="data-editor-table-wrap" ref={table}>
@@ -136,9 +133,7 @@ export function DatasetRows({ dataset }: { dataset: Element }) {
 			</div>
 			{rows.length > limit && (
 				<div className="dataset-more">
-					<button type="button" className="btn-tool accent" onClick={() => setLimit(limit + page)}>
-						나머지 {rows.length - limit}행 중 {Math.min(page, rows.length - limit)}행 더 보기
-					</button>
+					<ToolButton label={`나머지 ${rows.length - limit}행 중 ${Math.min(page, rows.length - limit)}행 더 보기`} className="accent" onClick={() => setLimit(limit + page)} />
 				</div>
 			)}
 		</div>

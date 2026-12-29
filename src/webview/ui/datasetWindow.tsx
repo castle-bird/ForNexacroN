@@ -5,6 +5,7 @@ import { CellInput } from './datasetCell';
 import { DatasetColumns } from './datasetColumns';
 import { DatasetRows } from './datasetRows';
 import { PopupTitle, usePopupWindow } from './popupWindow';
+import { ToolButton } from './toolButton';
 
 /** The window of the Dataset that is open, if any. The canvas stays usable behind it. */
 export function DatasetPopup() {
@@ -29,9 +30,7 @@ function DatasetWindow({ dataset, form }: { dataset: Element; form: Element }) {
 				<DatasetRows dataset={dataset} />
 			</div>
 			<div className="data-editor-actions">
-				<button type="button" className="btn-tool dataset-delete" onClick={() => removeDataset(dataset)}>
-					<span className="codicon codicon-trash" aria-hidden="true" />Dataset 삭제
-				</button>
+				<ToolButton icon="trash" label="Dataset 삭제" className="dataset-delete" onClick={() => removeDataset(dataset)} />
 				<span className="actions-hint">변경 즉시 반영 · Ctrl+Z 되돌리기</span>
 				<button type="button" className="btn btn-secondary" onClick={close}>닫기</button>
 			</div>

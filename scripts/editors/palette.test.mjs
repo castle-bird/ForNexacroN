@@ -86,8 +86,8 @@ export default async function (page) {
 	await page.keyboard.down('Control');
 	await page.keyboard.press('z');
 	await page.keyboard.up('Control');
+	await page.waitForFunction(() => window.getMockState().docText.includes('Static01'));
 	await page.waitForSelector('pierce/[data-component="Button01"]');
-	assert.match(await text(), /Static01/);
 	await page.mouse.click(host.x + 15, host.y + 200);
 	await page.mouse.click(host.x + 55, host.y + 55);
 	await page.keyboard.press('Delete');

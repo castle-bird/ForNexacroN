@@ -77,7 +77,7 @@ function Marks({ bound, attrs }: { bound: boolean; attrs: Record<string, string>
 }
 
 // A selected page or component is always visible.
-function activePage(tab: Component, selected: string[], pages: Record<string, string>) {
+export function activePage(tab: Component, selected: readonly string[], pages: Record<string, string>) {
 	const { children, key, attrs } = tab;
 	return children.find(page => selected.some(other => other === page.key || other.startsWith(page.key + '/')))
 		?? children.find(page => page.key === pages[key]) ?? children[Number(attrs.tabindex) || 0] ?? children[0];

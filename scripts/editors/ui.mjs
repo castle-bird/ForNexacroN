@@ -73,3 +73,11 @@ export const waitField = (page, name, value) => page.waitForFunction((selector, 
 /** Presses a button of the upper right panel by its text. */
 export const pressInspector = (page, text) => page.$$eval('[data-testid="inspector"] button',
 	(nodes, label) => nodes.find(node => node.textContent === label).click(), text);
+
+export const openMenu = async (page, selector, options = {}) => {
+	await page.click(selector, { ...options, button: 'right' });
+	await page.waitForSelector('.context-menu');
+};
+
+export const pickMenu = (page, text) => page.evaluate(value =>
+	[...document.querySelectorAll('.context-menu button')].find(button => button.textContent.startsWith(value)).click(), text);

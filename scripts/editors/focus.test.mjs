@@ -66,6 +66,18 @@ export default async function (page) {
 	await page.keyboard.press('Escape');
 	await unchanged(edited);
 
+	// Pressing another component closes the menu, although the canvas keeps the press to itself.
+	await page.click(item('A'), { button: 'right' });
+	await page.waitForSelector('.context-menu');
+	await page.click(item('D'), { offset: { x: 5, y: 35 } });
+	await page.waitForSelector('.context-menu', { hidden: true });
+	await waitSelected(page, 'D');
+	// The button that opened a menu closes it again.
+	await page.click(label('설정'));
+	await page.waitForSelector('.context-menu');
+	await page.click(label('설정'));
+	await page.waitForSelector('.context-menu', { hidden: true });
+
 	// Copy after a context menu still belongs to the canvas.
 	await page.click(item('D'), { button: 'right' });
 	await page.waitForSelector('.context-menu');

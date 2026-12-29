@@ -105,6 +105,8 @@
 /* 글자 있는 도구 버튼(컬럼 추가·삭제) */
 .btn-tool { display: inline-flex; align-items: center; gap: 4px; height: 24px; padding: 0 8px; border: 0; border-radius: 4px; background: none;
 	color: var(--vscode-foreground); font: inherit; font-size: 12px; cursor: pointer; }
+/* 한글은 줄 상자의 가운데보다 아래에 그려지고 그 정도가 글꼴마다 다르다. 글자 높이만 남겨 아이콘과 가운데를 맞춘다 */
+.btn-tool .btn-label { text-box: trim-both cap alphabetic; }
 .btn-tool:hover:not(:disabled) { background: var(--vscode-toolbar-hoverBackground); }
 .btn-tool.accent { color: var(--vscode-textLink-foreground); }
 .btn-tool:disabled { opacity: .4; cursor: default; }

@@ -9,6 +9,7 @@ import { datasetFields } from '../design/propertyModel';
 import { EmptyState } from './emptyState';
 import { KvTable, type KvRow, type KvView } from './kvTable';
 import { ValueCell } from './valueCell';
+import { ToolButton } from './toolButton';
 
 function bindableProperties(type: string) {
 	// A Grid shows its rows through binddataset, and its cells bind the columns.
@@ -120,9 +121,9 @@ export function BindPanel({ xml, form, item, object, datasets, view, setView, ap
 						<EmptyState icon="link" hint={main && '바인딩을 추가하거나 Objects의 컬럼을 캔버스로 끌어 놓아 주세요'}>{main} 바인딩 없음</EmptyState>
 					)}
 					{!draft && free.length > 0 && (
-						<button type="button" className="btn-tool bind-add" onClick={() => setDraft({
+						<ToolButton icon="add" label="바인딩 추가" className="bind-add" onClick={() => setDraft({
 							propid: free[0], datasetid: ids.length === 1 ? ids[0] : '', columnid: '',
-						})}><span className="codicon codicon-add" aria-hidden="true" />바인딩 추가</button>
+						})} />
 					)}
 				</>
 			)}

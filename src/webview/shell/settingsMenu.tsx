@@ -35,8 +35,6 @@ export function SettingsButton() {
 		<>
 			<button type="button" className={clsx('tab-settings codicon codicon-settings-gear', { active: anchor, 'has-problem': metaSource === 'missing' })}
 				title={'설정 · ' + sdk} aria-label="설정" aria-haspopup="menu" aria-expanded={Boolean(anchor)} data-sdk={meta?.sdkVersion ?? metaSource}
-				// Pressing the button again only closes the menu.
-				onPointerDown={event => anchor && event.stopPropagation()}
 				onClick={event => setAnchor(anchor ? undefined : event.currentTarget)} />
 			{anchor && (
 				<Menu anchor={anchor} placement="bottom-end" onClose={close}>

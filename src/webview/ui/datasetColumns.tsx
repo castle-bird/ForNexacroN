@@ -7,6 +7,7 @@ import { columnsOf, idProblem } from '../design/datasetTools';
 import { useDesign } from '../design/designContext';
 import { CellInput } from './datasetCell';
 import { useRowDrag } from './rowDrag';
+import { ToolButton } from './toolButton';
 
 const types = ['STRING', 'INT', 'FLOAT', 'BIGDECIMAL', 'DATE', 'TIME', 'DATETIME', 'BLOB'];
 
@@ -88,13 +89,9 @@ export function DatasetColumns({ dataset }: { dataset: Element }) {
 		<div className="data-editor-body dataset-columns">
 			<div className="data-editor-tools">
 				<span className="dataset-section-title">컬럼 {columns.length}</span>
-				<button type="button" className="btn-tool accent" onClick={() => addColumn(dataset) && setSelected(columns.length)}>
-					<span className="codicon codicon-add" aria-hidden="true" />컬럼 추가
-				</button>
-				<button type="button" className="btn-tool" disabled={!active} aria-label="컬럼 삭제"
-					onClick={() => active && removeDataset(dataset, active) && setSelected(Math.min(selected, columns.length - 2))}>
-					<span className="codicon codicon-trash" aria-hidden="true" />삭제
-				</button>
+				<ToolButton icon="add" label="컬럼 추가" className="accent" onClick={() => addColumn(dataset) && setSelected(columns.length)} />
+				<ToolButton icon="trash" label="삭제" disabled={!active} aria-label="컬럼 삭제"
+					onClick={() => active && removeDataset(dataset, active) && setSelected(Math.min(selected, columns.length - 2))} />
 				<span className="tools-gap" />
 				<button type="button" className="icon codicon codicon-arrow-up" title="위로 이동" aria-label="컬럼 위로 이동"
 					disabled={!active || selected === 0} onClick={() => moveColumn(selected, selected - 1)} />

@@ -99,8 +99,8 @@ export function componentCommands(model: DesignModel) {
 	}
 
 	// Deleting a page moves the later ones, so tabindex has to keep pointing at the same page.
-	function keepOpenPage(): TextEditPlan[] {
-		const page = active?.element.tagName === 'Tabpage' ? active.element : undefined;
+	function keepOpenPage({ element }: Component): TextEditPlan[] {
+		const page = element.tagName === 'Tabpage' ? element : undefined;
 		const tab = page?.parentElement?.parentElement;
 		const open = Number(tab?.getAttribute('tabindex'));
 		if (!page || !tab || !open) {
@@ -112,18 +112,20 @@ export function componentCommands(model: DesignModel) {
 			? planAttributes(xml, indices(tab), 'Tab', { tabindex: String(Math.max(0, open - 1)) }) : [];
 	}
 
-	function remove() {
-		if (!active || !selection.every(item => inspectable(item.element.tagName))) {
+	function remove(targets = selection) {
+		if (!targets.length || !targets.every(item => inspectable(item.element.tagName))) {
 			return;
 		}
-		const reason = deletionBlock(selection);
+		const reason = deletionBlock(targets);
 		if (reason) {
 			notify(reason, true);
 			return;
 		}
-		const edits = selection.map(item => removeElement(xml, indices(item.element), item.element.tagName));
-		if (edits.every(edit => edit !== undefined) && apply([...edits, ...keepOpenPage()])) {
-			select([]);
+		const edits = targets.map(item => removeElement(xml, indices(item.element), item.element.tagName));
+		if (edits.every(edit => edit !== undefined) && apply([...edits, ...keepOpenPage(targets[0])])) {
+			// The Tab stays selected, so that more pages can be added or removed.
+			const tab = targets[0].element.tagName === 'Tabpage' ? targets[0].key.slice(0, targets[0].key.lastIndexOf('/')) : undefined;
+			select(tab ? [tab] : []);
 		}
 	}
 

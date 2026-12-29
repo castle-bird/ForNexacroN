@@ -68,11 +68,6 @@ export function InspectorPane({ collapsed, maximize }: { collapsed: boolean; max
 			<>
 				<div className="inspector-target">
 					<span>{selection.length > 1 ? selection.length + '개 선택' : tag + ' · ' + (item?.element.id ?? form.id)}</span>
-					{item && tag === 'Tab' && (
-						<button type="button" className="btn-tool" title="Tabpage를 추가합니다." onClick={() => design.addPage(item)}>
-							<span className="codicon codicon-add" aria-hidden="true" />Tabpage
-						</button>
-					)}
 				</div>
 				{panels[active]()}
 			</>
