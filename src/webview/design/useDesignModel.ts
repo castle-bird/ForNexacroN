@@ -6,6 +6,7 @@ import { currentText, notify, useEditorStore } from '../store';
 import { indices, type Component } from './components';
 import { datasetsOf } from './datasetTools';
 import { ancestorKeys, findItem, parseForm } from './formModel';
+import { useOpenDataset } from './useOpenDataset';
 
 /** The parsed form, the selection, and the single entry point for editing the source. */
 export function useDesignModel() {
@@ -14,7 +15,7 @@ export function useDesignModel() {
 	const meta = useEditorStore(state => state.meta);
 	const project = useEditorStore(state => state.project);
 	const stored = useEditorStore(state => state.selected);
-	const select = useEditorStore(state => state.setSelected);
+	const setSelected = useEditorStore(state => state.setSelected);
 	const latest = useMemo(() => text.replace(/\r\n/g, '\n'), [text]);
 	// Typing in Source must not wait for the panels to parse the form.
 	const deferred = useDeferredValue(latest);
@@ -27,14 +28,18 @@ export function useDesignModel() {
 	const [pages, setPages] = useState<Record<string, string>>({});
 	/** The item the canvas has to scroll to. A new object scrolls again. */
 	const [revealed, setRevealed] = useState<{ key?: string }>();
-	/** Index of the Dataset that is open in the editor. */
-	const [editing, setEditing] = useState<number>();
+	const { opened, openDataset } = useOpenDataset(form);
 	/** Key of the component whose caption is being typed on the canvas. */
 	const [writing, setWriting] = useState<string>();
 	/** Where the component menu is open. */
 	const [menu, setMenu] = useState<{ x: number; y: number }>();
 
 	const selection = form ? stored.map(key => findItem(form.items, key)).filter((item): item is Component => !!item) : [];
+
+	function select(keys: string[]) {
+		setWriting(undefined);
+		setSelected(keys);
+	}
 
 	function apply(edits: TextEditPlan[], join = false) {
 		const ok = sourceEditor.current?.editDesign(xml, edits, join) ?? false;
@@ -98,7 +103,7 @@ export function useDesignModel() {
 		selected: selection.map(item => item.key),
 		active: selection[0] as Component | undefined,
 		select, reveal, revealed,
-		tool, setTool, pages, setPages, editing, setEditing, writing, setWriting, menu, setMenu, openMenu,
+		tool, setTool, pages, setPages, opened, openDataset, writing, setWriting, menu, setMenu, openMenu,
 		apply, change, changeAll, changeForm, objectFor,
 	};
 }

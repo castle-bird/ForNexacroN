@@ -42,6 +42,10 @@ export function useLinkKeys() {
 		}
 		// 편집기 밖(검색칸 등)의 Ctrl+Z가 VS Code로 넘어가 화면(.xfdl)을 되돌리지 않게 한다. 편집기 안은 편집기가 처리한 뒤 막는다
 		const stop = (event: KeyboardEvent) => {
+			// 팝업(Dataset 편집 등)은 자기 되돌리기가 있다
+			if (event.target instanceof Element && event.target.closest('dialog')) {
+				return;
+			}
 			const undo = (event.ctrlKey || event.metaKey) && !event.altKey && /^[zy]$/i.test(event.key);
 			const inEditor = event.target instanceof Element && event.target.closest('.cm-editor') !== null;
 			if (undo && inEditor === (event.currentTarget === document.body)) {

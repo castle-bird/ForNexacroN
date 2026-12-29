@@ -69,7 +69,7 @@ export function Outline({ form, fold }: { form: FormModel; fold: Fold }) {
 	}
 
 	return (
-		<>
+		<div className="fnx-outline">
 			<TreeSearch value={query} placeholder="ID·유형·cssclass 검색" label="Outline 검색" onChange={setQuery} onPick={() => {
 				reveal(rows.find(row => filter?.match.has(row.node))?.node.item);
 				tree.current?.focus({ preventScroll: true });
@@ -119,7 +119,7 @@ export function Outline({ form, fold }: { form: FormModel; fold: Fold }) {
 					{drop && <div className="tree-drop-line" style={{ top: drop.y - 1, left: rowInset(drop.depth) + 16 }} />}
 				</div>
 			</DndContext>
-		</>
+		</div>
 	);
 }
 

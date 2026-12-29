@@ -1,4 +1,4 @@
-import { useRef, useState, type KeyboardEvent } from 'react';
+import { useLayoutEffect, useRef, useState, type KeyboardEvent } from 'react';
 import { clsx } from 'clsx';
 import { classNames } from '../../core/xcss';
 import { notify } from '../store';
@@ -23,32 +23,45 @@ export interface ValueCellProps {
 export function ValueCell(props: ValueCellProps) {
 	const { label, value, placeholder, options, className } = props;
 	const [editing, setEditing] = useState(false);
+	const text = useRef<HTMLDivElement>(null);
+	/** Set while a key closes the input, so that the focus stays in the table without opening it again. */
+	const returning = useRef(false);
+	useLayoutEffect(() => {
+		if (!editing && returning.current) {
+			text.current?.focus();
+			returning.current = false;
+		}
+	}, [editing]);
 	// A single-line input drops line breaks, so committing it would damage the source.
 	const multiline = /[\r\n]/.test(value);
 	if (editing) {
-		return <CellInput {...props} close={() => setEditing(false)} />;
+		return <CellInput {...props} close={byKey => {
+			returning.current = byKey;
+			setEditing(false);
+		}} />;
 	}
 	return (
-		<div className={clsx('value', className, { 'has-list': options && !multiline, unset: !value, locked: multiline })}
+		<div ref={text} className={clsx('value', className, { 'has-list': options && !multiline, unset: !value, locked: multiline })}
 			role="textbox" aria-label={label} aria-readonly={multiline} tabIndex={0}
 			title={multiline ? '줄바꿈이 있는 값은 Source에서 수정해 주세요.' : value || placeholder}
 			onClick={() => setEditing(!multiline)}
-			onFocus={event => setEditing(!multiline && event.currentTarget.matches(':focus-visible'))}>
+			onFocus={event => setEditing(!multiline && !returning.current && event.currentTarget.matches(':focus-visible'))}
+			onKeyDown={event => event.key === 'Enter' && setEditing(!multiline)}>
 			{value || placeholder}
 		</div>
 	);
 }
 
 /** Enter and blur save once, Esc cancels. */
-function CellInput({ label, value, placeholder, options, words, className, validate, commit, close }: ValueCellProps & { close: () => void }) {
+function CellInput({ label, value, placeholder, options, words, className, validate, commit, close }: ValueCellProps & { close: (byKey: boolean) => void }) {
 	const start = words ? classNames(value).join(' ') : value;
 	const [draft, setDraft] = useState(start);
 	const input = useRef<HTMLInputElement>(null);
 	const closed = useRef(false);
 
-	function leave() {
+	function leave(byKey: boolean) {
 		closed.current = true;
-		close();
+		close(byKey);
 	}
 
 	function save(text: string, leaving = false) {
@@ -63,7 +76,7 @@ function CellInput({ label, value, placeholder, options, words, className, valid
 			input.current?.reportValidity();
 			return;
 		}
-		leave();
+		leave(!leaving);
 		if (problem) {
 			notify(problem, true);
 		} else if (next !== start) {
@@ -85,10 +98,13 @@ function CellInput({ label, value, placeholder, options, words, className, valid
 		onFocus: () => input.current?.setSelectionRange(words ? draft.length : 0, draft.length),
 		onBlur: () => save(draft, true),
 		onKeyDown: (event: KeyboardEvent) => {
-			event.stopPropagation();
+			// F1 shows the description of the row.
+			if (event.key !== 'F1') {
+				event.stopPropagation();
+			}
 			if (event.key === 'Escape') {
 				event.preventDefault();
-				leave();
+				leave(true);
 			} else if (event.key === 'Enter' && !event.nativeEvent.isComposing) {
 				event.preventDefault();
 				save(draft);

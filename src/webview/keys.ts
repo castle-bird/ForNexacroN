@@ -3,7 +3,19 @@
 export const isModKey = (e: KeyboardEvent, key: string) => (e.ctrlKey || e.metaKey) && !e.altKey && e.key.toLowerCase() === key;
 export const isUndoRedo = (e: KeyboardEvent) => isModKey(e, 'z') || isModKey(e, 'y');
 
-/** 마지막으로 누른 자리(pointerdown 경로, Shadow DOM 안까지). 같은 키가 어디를 눌렀느냐에 따라 다를 때(F2: Outline은 id 바꾸기, 화면은 부모 고르기) */
+/** 마지막으로 누른 자리(pointerdown 경로, Shadow DOM 안까지). 메뉴는 고르면 사라지므로 그 전에 누른 자리를 남긴다 */
 let pressed: EventTarget[] = [];
-window.addEventListener('pointerdown', e => { pressed = e.composedPath(); }, true);
-export const lastPressedIn = (selector: string) => pressed.some(t => t instanceof Element && t.matches(selector));
+window.addEventListener('pointerdown', event => {
+	const path = event.composedPath();
+	if (!matches(path, '.context-menu')) {
+		pressed = path;
+	}
+}, true);
+
+const matches = (path: EventTarget[], selector: string) => path.some(node => node instanceof Element && node.isConnected && node.matches(selector));
+
+/** Whether a key is meant for a part of the window: the one with the focus, or the one pressed last when nothing has the focus. */
+export function keyIn(event: KeyboardEvent, selector: string) {
+	const path = event.composedPath();
+	return matches(path[0] === document.body ? pressed : path, selector);
+}

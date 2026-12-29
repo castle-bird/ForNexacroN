@@ -92,6 +92,10 @@ export function SearchTable({ target, hint, ...table }: TableProps & {
 export function KvTable({ groups, view, setView, headers }: TableProps & { headers: boolean }) {
 	const [help, setHelp] = useState<Help>();
 	const [fading, setFading] = useState(false);
+	const explain = (title: string, text: string, anchor: HTMLElement) => {
+		setFading(false);
+		setHelp({ title, text, anchor });
+	};
 	const isOpen = (name: string) => !!view.query || !view.folded.includes(name);
 	const toggle = (name: string) => setView({
 		...view, folded: view.folded.includes(name) ? view.folded.filter(other => other !== name) : [...view.folded, name],
@@ -115,11 +119,15 @@ export function KvTable({ groups, view, setView, headers }: TableProps & { heade
 							</tr>
 						)}
 						{isOpen(group.name) && group.rows.map(({ name, label, set, description, cell }) => (
-							<tr key={name} data-row={name} className={clsx({ set })}>
-								<td className={clsx('key', { 'has-help': description })} title={label ? undefined : name} onClick={description ? event => {
-									setFading(false);
-									setHelp({ title: name, text: description, anchor: event.currentTarget });
-								} : undefined}>{label ?? name}</td>
+							<tr key={name} data-row={name} className={clsx({ set })} onKeyDown={event => {
+								if (event.key === 'F1' && description) {
+									event.preventDefault();
+									event.stopPropagation();
+									explain(name, description, event.currentTarget.cells[0]);
+								}
+							}}>
+								<td className={clsx('key', { 'has-help': description })} title={label ? undefined : name}
+									onClick={event => description && explain(name, description, event.currentTarget)}>{label ?? name}</td>
 								<td>{cell}</td>
 							</tr>
 						))}

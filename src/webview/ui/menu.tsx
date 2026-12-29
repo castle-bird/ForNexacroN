@@ -1,10 +1,22 @@
 // From ForWebsquare5 2d25d28 (src/webview/ui/menu.tsx).
-import { createContext, use, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { createContext, use, useEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import type { Placement } from '@floating-ui/dom';
 import { pointAt, useFloating } from './floating';
 
 const CloseMenu = createContext(() => {});
+
+/** ↑↓·Home·End로 항목 사이를 옮긴다. 하위 메뉴가 먼저 쓴 키는 그대로 둔다 */
+function moveFocus(event: KeyboardEvent<HTMLElement>) {
+	if (event.defaultPrevented || !['ArrowDown', 'ArrowUp', 'Home', 'End'].includes(event.key)) {
+		return;
+	}
+	event.preventDefault();
+	const items = [...event.currentTarget.querySelectorAll<HTMLButtonElement>(':scope > button:not(:disabled), :scope > div > button:not(:disabled)')];
+	const at = items.indexOf(document.activeElement as HTMLButtonElement);
+	const to = { Home: 0, End: items.length - 1, ArrowDown: at + 1, ArrowUp: at < 0 ? items.length - 1 : at - 1 }[event.key]!;
+	items.at(to % items.length)?.focus();
+}
 
 /**
  * 우클릭 메뉴: (x, y)에서 열고 화면 밖이면 뒤집거나 밀어 넣는다. 첫 항목에 포커스, 바깥 클릭·Esc로 닫힘.
@@ -16,18 +28,18 @@ export function Menu({ x = 0, y = 0, anchor, placement = 'bottom-start', onClose
 	close.current = onClose;
 	useEffect(() => {
 		if (placed) {
-			ref.current?.querySelector('button')?.focus();
+			ref.current?.querySelector<HTMLButtonElement>('button:not(:disabled)')?.focus();
 		}
 	}, [placed, ref]);
 	useEffect(() => {
 		const outside = (e: PointerEvent) => { if (!ref.current?.contains(e.target as Node)) { close.current(); } };
-		const escape = (e: KeyboardEvent) => { if (e.key === 'Escape') { close.current(); } };
+		const escape = (e: globalThis.KeyboardEvent) => { if (e.key === 'Escape') { close.current(); } };
 		document.addEventListener('pointerdown', outside);
 		document.addEventListener('keydown', escape);
 		return () => { document.removeEventListener('pointerdown', outside); document.removeEventListener('keydown', escape); };
 	}, [ref]);
 	// 탭 줄처럼 크기 컨테이너인 조상이 있으면 fixed 자리가 그 안으로 잡혀 잘리므로 body에 그린다
-	return createPortal(<div ref={ref} className="context-menu" role="menu" style={style}><CloseMenu value={onClose}>{children}</CloseMenu></div>, document.body);
+	return createPortal(<div ref={ref} className="context-menu" role="menu" style={style} onKeyDown={moveFocus}><CloseMenu value={onClose}>{children}</CloseMenu></div>, document.body);
 }
 
 /** An entry that closes the menu and then runs. `detail` is shown beside the label. */
@@ -74,6 +86,6 @@ export function Submenu({ label, children }: { label: string; children: ReactNod
 			onKeyDown={e => { if (e.key === 'ArrowRight') { e.preventDefault(); keyboard.current = true; setOpen(true); ref.current?.querySelector<HTMLButtonElement>('button:not(:disabled)')?.focus(); } }}>
 			{label}<span className="codicon codicon-chevron-right" aria-hidden="true" />
 		</button>
-		{open && <div ref={ref} className="context-menu" role="menu" aria-label={label} style={{ ...style, maxHeight: 'calc(100vh - 8px)', maxWidth: 'calc(100vw - 8px)', overflowY: 'auto', overflowWrap: 'anywhere' }}>{children}</div>}
+		{open && <div ref={ref} className="context-menu" role="menu" aria-label={label} style={style}>{children}</div>}
 	</div>;
 }

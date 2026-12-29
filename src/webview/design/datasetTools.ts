@@ -59,7 +59,7 @@ export function insertInto(xml: string, parent: Element, section: string, lines:
 
 export function newDataset(xml: string, form: Element) {
 	const id = nextId('Dataset', memberIds(form), 2);
-	return insertInto(xml, form, 'Objects', ['<Dataset id="' + id + '">', '  <ColumnInfo/>', '</Dataset>']);
+	return { id, edits: insertInto(xml, form, 'Objects', ['<Dataset id="' + id + '">', '  <ColumnInfo/>', '</Dataset>']) };
 }
 
 export function newColumn(xml: string, dataset: Element) {

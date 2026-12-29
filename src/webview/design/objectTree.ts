@@ -12,8 +12,8 @@ export interface ObjectNode extends TreeNode {
 	hint: string;
 	/** Missing on application Datasets, which are in another file. */
 	element?: Element;
-	/** The form Dataset that the row belongs to, with its place among the others. */
-	dataset?: { element: Element; index: number };
+	/** The form Dataset that the row belongs to. */
+	dataset?: Element;
 	/** Dataset ID of a column that can be dropped on a component. */
 	bindable?: string;
 	children: ObjectNode[];
@@ -21,16 +21,15 @@ export interface ObjectNode extends TreeNode {
 
 const dragHint = '컴포넌트로 끌어 놓으면 바인딩됩니다';
 
-function formDataset(element: Element, index: number): ObjectNode {
-	const dataset = { element, index };
+function formDataset(element: Element): ObjectNode {
 	const key = 'form/' + element.id;
 	const columns = columnsOf(element);
 	return {
-		key, type: 'Dataset', id: element.id, element, dataset, hint: '더블클릭하거나 Enter를 누르면 편집 창이 열립니다',
+		key, type: 'Dataset', id: element.id, element, dataset: element, hint: '더블클릭하거나 Enter를 누르면 편집 창이 열립니다',
 		detail: `${columns.length}열 · ${rowsOf(element).length}행`,
 		children: columns.map(column => ({
 			key: key + '/' + column.id, type: column.tagName, id: column.id, detail: column.getAttribute('type') ?? '',
-			element: column, dataset, bindable: element.id, hint: dragHint, children: [],
+			element: column, dataset: element, bindable: element.id, hint: dragHint, children: [],
 		})),
 	};
 }

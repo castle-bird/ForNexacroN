@@ -16,6 +16,11 @@
 /* 탭 줄이 아래(마지막)면 경계선·고른 탭 표시를 위쪽에 */
 .canvas-frame > .tab-bar:last-child { border-top: 1px solid var(--vscode-panel-border); border-bottom: none; }
 
+/* 좁은 오른쪽 패널: 탭 안쪽 여백을 줄여 탭과 버튼이 모두 보이게 한다 */
+.pane > .tab-bar { container: pane-tabs / inline-size; }
+@container pane-tabs (max-width: 300px) {
+	.pane > .tab-bar > button[role="tab"] { padding-left: 5px; padding-right: 5px; }
+}
 .pane { display: flex; flex-direction: column; height: 100%; background: var(--vscode-sideBar-background); }
 
 /* 탭: IntelliJ 아일랜드처럼 둥근 섬. 고른 탭은 글자색을 옅게 깐 배경(테마 색을 따름), 밑줄 없음 */

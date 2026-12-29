@@ -8,14 +8,14 @@ import { PopupTitle, usePopupWindow } from './popupWindow';
 
 /** The window of the Dataset that is open, if any. The canvas stays usable behind it. */
 export function DatasetPopup() {
-	const { form, editing } = useDesign();
-	const dataset = form && editing !== undefined ? datasetNodes(form.element).at(editing) : undefined;
-	return dataset && <DatasetWindow key={editing} dataset={dataset} form={form!.element} />;
+	const { form, opened } = useDesign();
+	const dataset = form && opened && datasetNodes(form.element).find(node => node.id === opened.id);
+	return dataset && <DatasetWindow key={opened.time} dataset={dataset} form={form!.element} />;
 }
 
 function DatasetWindow({ dataset, form }: { dataset: Element; form: Element }) {
-	const { setEditing, renameDataset, removeDataset } = useDesign();
-	const close = () => setEditing(undefined);
+	const { openDataset, renameDataset, removeDataset } = useDesign();
+	const close = () => openDataset();
 	const { titleProps, resizeHandles, popupProps } = usePopupWindow({ onClose: close });
 	return (
 		<dialog {...popupProps} className="popup data-editor dataset-editor" aria-label="Dataset 편집">

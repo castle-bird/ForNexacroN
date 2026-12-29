@@ -18,7 +18,7 @@ export function useFloating<T extends HTMLElement>(reference: ReferenceElement |
 			return;
 		}
 		let live = true;
-		const place = () => void computePosition(reference, floating, { strategy: 'fixed', placement, middleware: [offset(gap), flip(), shift({ padding: 4 })] })
+		const place = () => void computePosition(reference, floating, { strategy: 'fixed', placement, middleware: [offset(gap), flip(), shift({ padding: 4, crossAxis: true })] })
 			.then(p => live && setAt({ x: p.x, y: p.y }));
 		place();
 			// 내용이 바뀌어 창 크기가 달라지면(목록을 거르면 좁아짐) 다시 잰다: 넓을 때 밀어 넣은 자리가 그대로 남지 않게

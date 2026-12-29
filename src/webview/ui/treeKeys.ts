@@ -1,7 +1,7 @@
 // Adapted from ForWebsquare5 2d25d28 (src/webview/ui/tree.tsx and src/webview/ui/treePane.tsx).
 import { useEffect, useEffectEvent, type KeyboardEvent as ReactKeyboardEvent, type RefObject } from 'react';
 import type { TreeRow } from '../../core/treeFilter';
-import { lastPressedIn } from '../keys';
+import { keyIn } from '../keys';
 import type { Fold } from './treeFold';
 
 const plain = (event: KeyboardEvent | ReactKeyboardEvent) => !event.ctrlKey && !event.metaKey && !event.altKey && !event.shiftKey;
@@ -55,7 +55,7 @@ export function useRenameKey(tree: RefObject<HTMLElement | null>, start: () => b
 	const onKey = useEffectEvent((event: KeyboardEvent) => {
 		const [target] = event.composedPath();
 		if (event.key === 'F2' && plain(event) && target instanceof Element && !target.closest('input, textarea, select, dialog, .cm-editor')
-			&& !lastPressedIn('.fnx-design') && tree.current?.offsetParent && start()) {
+			&& !keyIn(event, '.fnx-design') && tree.current?.offsetParent && start()) {
 			event.preventDefault();
 			event.stopPropagation();
 		}

@@ -1,13 +1,14 @@
 import { notify, notifyError } from '../store';
-import { codeNotice, columnsOf, datasetNodes, idProblem, memberIdProblem, newColumn, newDataset, references, remove, renameData, storedCells } from './datasetTools';
+import { codeNotice, columnsOf, idProblem, memberIdProblem, newColumn, newDataset, references, remove, renameData, storedCells } from './datasetTools';
 import type { DesignModel } from './useDesignModel';
 
 /** Edits of whole Datasets and columns, shared by the Objects tree and the Dataset window. */
-export function datasetCommands({ xml, form, apply, editing, setEditing }: DesignModel) {
+export function datasetCommands({ xml, form, apply, openDataset }: DesignModel) {
 	/** Adds a Dataset and opens it. */
 	function addDataset() {
-		if (form && apply(newDataset(xml, form.element))) {
-			setEditing(datasetNodes(form.element).length);
+		const added = form && newDataset(xml, form.element);
+		if (added && apply(added.edits)) {
+			openDataset(added.id);
 		}
 	}
 
@@ -50,15 +51,11 @@ export function datasetCommands({ xml, form, apply, editing, setEditing }: Desig
 			notify([...new Set(users)].join(', ') + '에서 ' + target.id + '을(를) 사용 중입니다. 바인딩을 먼저 해제해 주세요.', true);
 			return false;
 		}
-		const index = datasetNodes(form.element).indexOf(dataset);
 		const cells = column ? storedCells(dataset, column.id) : [];
 		if (!apply([target, ...cells].flatMap(node => remove(xml, node)))) {
 			return false;
 		}
 		notify(codeNotice(form.element, target.id));
-		if (!column && editing !== undefined && index <= editing) {
-			setEditing(index === editing ? undefined : editing - 1);
-		}
 		return true;
 	}
 

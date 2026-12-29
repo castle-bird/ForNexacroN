@@ -17,7 +17,7 @@ const isColumn = ({ type }: ObjectNode) => type === 'Column' || type === 'ConstC
 
 /** Datasets with their columns, other invisible objects, and the Datasets of the application. */
 export function ObjectList({ form, fold }: { form: FormModel; fold: Fold }) {
-	const { globals, setEditing, openSource, renameDataset } = useDesign();
+	const { globals, openDataset, openSource, renameDataset } = useDesign();
 	const [query, setQuery] = useState('');
 	const [selected, setSelected] = useState<string>();
 	const [renaming, setRenaming] = useState<string>();
@@ -36,7 +36,7 @@ export function ObjectList({ form, fold }: { form: FormModel; fold: Fold }) {
 
 	function openEditor({ dataset }: ObjectNode) {
 		if (dataset) {
-			setEditing(dataset.index);
+			openDataset(dataset.id);
 		}
 		return Boolean(dataset);
 	}
@@ -78,7 +78,7 @@ export function ObjectList({ form, fold }: { form: FormModel; fold: Fold }) {
 							toggle={() => fold.toggle(key, !open)}
 							rename={renaming === key && dataset ? {
 								commit: id => {
-									if (renameDataset(dataset.element, column ? node.element : undefined, id)) {
+									if (renameDataset(dataset, column ? node.element : undefined, id)) {
 										setSelected(key.slice(0, key.lastIndexOf('/') + 1) + id);
 									}
 								},

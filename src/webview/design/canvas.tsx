@@ -19,8 +19,12 @@ import { ZoomControls } from './zoomControls';
 
 // Leaving an input saves its value before the selection moves to another component.
 function saveInput() {
-	if (document.activeElement instanceof HTMLInputElement) {
-		document.activeElement.blur();
+	let focused = document.activeElement;
+	while (focused?.shadowRoot?.activeElement) {
+		focused = focused.shadowRoot.activeElement;
+	}
+	if (focused instanceof HTMLInputElement) {
+		focused.blur();
 	}
 }
 
@@ -62,7 +66,10 @@ export function DesignCanvas() {
 		}
 	}, [root, theme]);
 
-	const cancel = useEffectEvent(() => drag.cancel());
+	const cancel = useEffectEvent(() => {
+		drag.cancel();
+		marquee.end();
+	});
 	useEffect(() => {
 		const released = (event: Event) => {
 			if (!(event instanceof KeyboardEvent) || event.key === 'Alt') {
@@ -228,6 +235,7 @@ export function DesignCanvas() {
 					onPointerMove={marquee.move}
 					onPointerUp={marquee.end}
 					onPointerCancel={marquee.end}
+					onLostPointerCapture={marquee.end}
 					onContextMenu={event => design.openMenu(event)}
 				>
 					<div style={{

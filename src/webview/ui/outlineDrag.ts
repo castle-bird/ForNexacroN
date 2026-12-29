@@ -60,7 +60,8 @@ export function useOutlineDrag(tree: RefObject<HTMLElement | null>, rows: readon
 			onDragEnd() {
 				const item = dragged.current?.item;
 				stop();
-				if (item && drop) {
+				// The document can change while the row is being dragged.
+				if (item && drop && [item, drop.target].every(moved => rows.some(row => row.node.item === moved))) {
 					move(item, drop.target, drop.position);
 				}
 			},

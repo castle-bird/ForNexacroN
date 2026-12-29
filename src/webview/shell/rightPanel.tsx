@@ -47,7 +47,7 @@ export function RightPanel({ panel, open, onOpen }: {
 	const font = useEditorStore(state => state.view.panelFont);
 	const { top, bottom, split, onResize, toggle } = useSplit();
 	return (
-		<Panel id="right-panel" className="right-panel" panelRef={panel} defaultSize={320} minSize={220} collapsible collapsedSize={0}
+		<Panel id="right-panel" className="right-panel" panelRef={panel} defaultSize={320} minSize={240} collapsible collapsedSize={0}
 			onResize={size => onOpen(size.asPercentage > 0)}>
 			<div className="right-panel-content" data-panel-font={font} inert={!open}>
 				<Group orientation="vertical">
