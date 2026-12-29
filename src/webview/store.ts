@@ -10,6 +10,8 @@ export type EditorTab = 'script' | 'source' | 'design' | LinkTarget;
 export type InspectorTab = 'Property' | 'Event' | 'Bind' | 'Style';
 
 interface EditorState {
+	codeTheme: import('../core/codeTheme').CodeThemeState;
+	codeThemeDraft?: Pick<import('../core/codeTheme').CodeThemeState, 'common' | 'own'>;
 	doc?: DocumentPayload;
 	/** Source text that the host has not confirmed yet. */
 	draft?: { text: string; version?: number };
@@ -45,6 +47,7 @@ export const useEditorStore = create<EditorState>(set => ({
 	styles: [],
 	build: { status: 'idle' },
 	locked: false,
+	codeTheme: { theme: 'vscode' },
 	view: defaultViewSettings,
 	selected: [],
 	activeTab: 'source',
@@ -108,6 +111,9 @@ function receive(message: ToWebview) {
 			break;
 		case 'fileLock':
 			set({ locked: message.locked });
+			break;
+		case 'codeTheme':
+			set({ codeTheme: message });
 			break;
 		case 'viewSettings':
 			set({ view: message.values });

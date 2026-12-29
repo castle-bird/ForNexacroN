@@ -52,6 +52,7 @@ async function main() {
 			platform: 'node',
 			outfile: 'dist/extension.js',
 			external: ['vscode'],
+			alias: { 'jsonc-parser': 'jsonc-parser/lib/esm/main.js' },
 		}),
 		esbuild.context({
 			...common,

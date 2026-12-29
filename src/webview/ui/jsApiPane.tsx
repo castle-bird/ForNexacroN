@@ -173,7 +173,7 @@ export function JsApiPane({ view, canInsert, onInsert, onOpenInclude, onClose }:
 					})}
 					{metaSource === 'loading' && <EmptyState compact kind="loading">SDK API를 불러오고 있습니다…</EmptyState>}
 					{metaSource === 'missing' && (
-						<EmptyState icon="settings-gear" hint={<button type="button" className="btn btn-secondary" onClick={() => post({ type: 'openSetup' })}>환경 설정</button>}>
+						<EmptyState icon="settings-gear" hint={<button type="button" className="btn btn-secondary" onClick={() => post({ type: 'openSetting', item: 'setup' })}>환경 설정</button>}>
 							Nexacro N SDK를 찾으면 this·nexacro·컴포넌트 API도 표시합니다
 						</EmptyState>
 					)}

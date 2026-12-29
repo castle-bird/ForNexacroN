@@ -77,7 +77,25 @@ interface IncludesPayload {
 	files: IncludedScriptInfo[];
 }
 
+export interface SignatureInfo {
+	label: string;
+	params: [number, number][];
+	active?: number;
+	doc?: string;
+	paramDoc?: string;
+	index: number;
+	count: number;
+}
+
+export type EditorTarget = 'source' | 'script' | number;
+
 export type ToWebview =
+	| { type: 'formatted'; id: number; text?: string; error?: string }
+	| ({ type: 'codeTheme' } & import('./codeTheme').CodeThemeState)
+	| { type: 'gitRefresh' }
+	| { type: 'gitBase'; target: EditorTarget; text?: string }
+	| { type: 'gitBlame'; target: EditorTarget; id: number; blame?: import('./blame').Blame }
+	| { type: 'gotoSymbol' | 'formatKey' }
 	| LinkToWebview
 	| { type: 'fileLock'; locked: boolean }
 	| { type: 'designTheme'; css?: string }
@@ -90,11 +108,18 @@ export type ToWebview =
 	| IncludesPayload
 	| { type: 'buildStatus'; status: BuildStatus; message?: string };
 
+/** Entries of the settings menu that VS Code shows: pickers, the setup and its own settings. */
+export type SettingItem = 'setup' | 'codeTheme' | 'importCodeTheme' | 'themeColors' | 'sqlDialect' | 'all';
+
 export type ToExtension =
+	| { type: 'format'; target: EditorTarget; id: number; text: string }
+	| { type: 'openSetting'; item: SettingItem }
+	| ({ type: 'saveThemeCustomizations' } & Pick<import('./codeTheme').CodeThemeState, 'common' | 'own'>)
+	| { type: 'gitBase'; target: EditorTarget }
+	| { type: 'gitBlame'; target: EditorTarget; id: number }
 	| LinkToExtension
 	| { type: 'ready' }
 	| { type: 'setCode'; requestId: number; target: 'source' | 'script'; version: number; text: string }
 	| { type: 'openInclude'; specifier: string; line?: number }
 	| { type: 'openQuickView' }
-	| { type: 'setViewSettings'; values: Partial<ViewSettings> }
-	| { type: 'openSetup' };
+	| { type: 'setViewSettings'; values: Partial<ViewSettings> };

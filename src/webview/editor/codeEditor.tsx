@@ -1,23 +1,15 @@
 import { forwardRef, useEffect, useImperativeHandle, useRef } from 'react';
-import { acceptCompletion, autocompletion, startCompletion } from '@codemirror/autocomplete';
-import { defaultKeymap, history, historyKeymap, indentWithTab, isolateHistory, redo, undo } from '@codemirror/commands';
+import { autocompletion, startCompletion } from '@codemirror/autocomplete';
+import { isolateHistory, redo, undo } from '@codemirror/commands';
+import { baseExtensions } from './baseExtensions';
+import { EditorSymbols } from '../ui/symbolPicker';
+import { scriptSignature } from './scriptSignature';
 import type { TextEditPlan } from '../../core/xfdl';
 import { javascript } from '@codemirror/lang-javascript';
 import { xml } from '@codemirror/lang-xml';
-import { bracketMatching, foldGutter, indentOnInput } from '@codemirror/language';
 import { linter, lintGutter, type Diagnostic } from '@codemirror/lint';
-import { highlightSelectionMatches, searchKeymap } from '@codemirror/search';
-import { Compartment, EditorState, Prec, Transaction, type Extension } from '@codemirror/state';
-import {
-	EditorView,
-	highlightActiveLine,
-	highlightActiveLineGutter,
-	hoverTooltip,
-	keymap,
-	lineNumbers,
-} from '@codemirror/view';
-import { vsCodeDark } from '@fsegurai/codemirror-theme-vscode-dark';
-import { vsCodeLight } from '@fsegurai/codemirror-theme-vscode-light';
+import { Compartment, EditorState, Transaction, type Extension } from '@codemirror/state';
+import { EditorView, hoverTooltip } from '@codemirror/view';
 import type { SdkMetaIndex } from '../../core/metainfoTypes';
 import type { IncludedScriptInfo, JsVersion, ToExtension, ToWebview } from '../../core/protocol';
 import { planMinimalReplace } from '../../core/xfdl';
@@ -46,11 +38,6 @@ interface CodeEditorProps {
 	onDraft?: (draft: { text: string; version?: number } | undefined) => void;
 	onDefinition: (text: string, position: number) => boolean;
 }
-
-const extraKeys = Prec.high(keymap.of([
-	{ key: 'Tab', run: acceptCompletion },
-	{ key: 'Mod-Shift-z', run: redo, preventDefault: true },
-]));
 
 let globalRequestId = 0;
 
@@ -164,27 +151,10 @@ export const CodeEditor = forwardRef<CodeEditorHandle, CodeEditorProps>(function
 			});
 		};
 
-		const isLight = document.body.classList.contains('vscode-light');
-		const cspNonce = document.querySelector<HTMLScriptElement>('script[nonce]')?.nonce ?? '';
 		const readOnlyComp = readOnlyCompartmentRef.current;
 		const extensions: Extension[] = [
-			EditorView.cspNonce.of(cspNonce),
 			readOnlyComp.of(EditorState.readOnly.of(initialRef.current.readOnly)),
-			lineNumbers(),
-			highlightActiveLineGutter(),
-			highlightActiveLine(),
-			foldGutter(),
-			history({ joinToEvent: (transaction, adjacent) => adjacent || transaction.isUserEvent('input.type.nudge') }),
-			indentOnInput(),
-			bracketMatching(),
-			highlightSelectionMatches(),
-			extraKeys,
-			keymap.of([...defaultKeymap, ...historyKeymap, ...searchKeymap, indentWithTab]),
-			isLight ? vsCodeLight : vsCodeDark,
-			EditorView.theme({
-				'&': { height: '100%', fontSize: 'var(--vscode-editor-font-size, 13px)' },
-				'.cm-scroller': { fontFamily: 'var(--vscode-editor-font-family, Consolas, monospace)' },
-			}),
+			baseExtensions(mode),
 			// 실행 취소·다시 실행은 CodeMirror만 처리: VS Code 웹뷰가 키를 가로채 문서를 한 번 더 되돌리는 충돌을 막는다.
 			EditorView.domEventObservers({
 				keydown(event) {
@@ -238,6 +208,7 @@ export const CodeEditor = forwardRef<CodeEditorHandle, CodeEditorProps>(function
 				javascript({ typescript: true }),
 				transactionLinks(msg => postRef.current(msg)),
 				lintGutter(),
+				scriptSignature(() => metaRef.current, () => includesRef.current),
 				linter((view) => {
 					const code = view.state.doc.toString();
 					const pre = preprocessXscript(code);
@@ -385,5 +356,5 @@ export const CodeEditor = forwardRef<CodeEditorHandle, CodeEditorProps>(function
 		}
 	}, [value, version]);
 
-	return <div className="fnx-cm-host" ref={hostRef} data-testid={`editor-${mode}`} />;
+	return <div className="fnx-cm-host code-editor" ref={hostRef} data-testid={`editor-${mode}`}><EditorSymbols editor={viewRef} file={mode} /></div>;
 });

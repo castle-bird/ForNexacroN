@@ -1,18 +1,16 @@
 import { useEffect, useRef } from 'react';
-import { acceptCompletion, autocompletion } from '@codemirror/autocomplete';
-import { defaultKeymap, history, historyKeymap, indentWithTab, redo } from '@codemirror/commands';
-import { bracketMatching, foldGutter, indentOnInput } from '@codemirror/language';
-import { highlightSelectionMatches, searchKeymap } from '@codemirror/search';
+import { autocompletion } from '@codemirror/autocomplete';
 import { Compartment, EditorState, Prec } from '@codemirror/state';
-import { EditorView, highlightActiveLine, highlightActiveLineGutter, keymap, lineNumbers } from '@codemirror/view';
-import { vsCodeDark } from '@fsegurai/codemirror-theme-vscode-dark';
-import { vsCodeLight } from '@fsegurai/codemirror-theme-vscode-light';
+import { EditorView, keymap } from '@codemirror/view';
+import { baseExtensions } from '../editor/baseExtensions';
+import { EditorSymbols } from './symbolPicker';
 import type { LinkKind, LinkToExtension } from '../../core/links';
 import { javaHitAt, xmlHitAt } from '../../core/mapperLink';
 import type { ToWebview } from '../../core/protocol';
 import { linkLanguage } from '../editor/linkLanguages';
 import { LinkedSync } from '../editor/linkedSync';
 import { mapperLinks, mapperLinksEffect, posAt } from '../editor/mapperLinks';
+import { isModKey } from '../keys';
 import { useLinkStore } from '../linkStore';
 import { LinkBar } from './linkBar';
 
@@ -36,7 +34,7 @@ export default function LinkedEditor({ kind, token, path, text, version, dirty, 
 	const initialRef = useRef({ text, version });
 	const pathRef = useRef(path);
 	pathRef.current = path;
-	const dialect = useLinkStore(state => state.sqlDialect);
+	const dialect = useLinkStore(state => state.options.sqlDialect);
 	const marks = useLinkStore(state => state.marks[kind]);
 	const reveal = useLinkStore(state => state.reveal);
 
@@ -56,28 +54,12 @@ export default function LinkedEditor({ kind, token, path, text, version, dirty, 
 			state: EditorState.create({
 				doc: initialRef.current.text,
 				extensions: [
-					EditorView.cspNonce.of(document.querySelector<HTMLScriptElement>('script[nonce]')?.nonce ?? ''),
+					baseExtensions(token),
 					mapperLinks(jump),
-					lineNumbers(),
-					highlightActiveLineGutter(),
-					highlightActiveLine(),
-					foldGutter(),
-					history(),
-					indentOnInput(),
-					bracketMatching(),
-					highlightSelectionMatches(),
 					languageRef.current.of([]),
 					Prec.high(keymap.of([
-						{ key: 'Tab', run: acceptCompletion },
-						{ key: 'Mod-Shift-z', run: redo, preventDefault: true },
 						{ key: 'F12', run: target => jump(target, target.state.selection.main.head) },
 					])),
-					keymap.of([...defaultKeymap, ...historyKeymap, ...searchKeymap, indentWithTab]),
-					document.body.classList.contains('vscode-light') ? vsCodeLight : vsCodeDark,
-					EditorView.theme({
-						'&': { height: '100%', fontSize: 'var(--vscode-editor-font-size, 13px)' },
-						'.cm-scroller': { fontFamily: 'var(--vscode-editor-font-family, Consolas, monospace)' },
-					}),
 					EditorView.domEventHandlers({
 						mousedown(event, target) {
 							const pos = event.button === 0 && (event.ctrlKey || event.metaKey) ? target.posAtCoords({ x: event.clientX, y: event.clientY }) : null;
@@ -150,7 +132,7 @@ export default function LinkedEditor({ kind, token, path, text, version, dirty, 
 		}
 		// VS Code 웹뷰는 키를 window에서 VS Code로 넘긴다. 그러면 화면(.xfdl)이 저장되므로 먼저 가로챈다
 		const onKey = (event: KeyboardEvent) => {
-			if ((event.ctrlKey || event.metaKey) && !event.altKey && !event.shiftKey && event.key.toLowerCase() === 's') {
+			if (isModKey(event, 's') && !event.shiftKey) {
 				event.preventDefault();
 				event.stopPropagation();
 				syncRef.current?.whenSettled(() => post({ type: 'saveLink', kind, token }));
@@ -164,7 +146,7 @@ export default function LinkedEditor({ kind, token, path, text, version, dirty, 
 	return (
 		<>
 			<LinkBar path={path} dirty={dirty} onRun={run} />
-			<div className="fnx-cm-host" ref={hostRef} data-testid={`editor-link-${kind}`} />
+			<div className="fnx-cm-host code-editor" ref={hostRef} data-testid={`editor-link-${kind}`}><EditorSymbols editor={viewRef} file={path} /></div>
 		</>
 	);
 }

@@ -17,7 +17,11 @@ import {
 } from '../project/xprj';
 import { applyTextEdit } from './documentEdit';
 import type { DeployController } from './deploy';
+import { codeTheme, saveCustomizations } from './codeTheme';
+import { formatCode } from './format';
+import { gitInfo, onGitChange } from './gitBase';
 import { LinkedFiles } from './links';
+import { openSetting } from './settings';
 import { getEditorSettings, getMetaCacheDir, pickProjectRoot, resolveInstall } from './setup';
 import type { ViewSettingsStore } from './viewSettings';
 
@@ -47,6 +51,7 @@ export class ScreenSession {
 		this.links = new LinkedFiles(document, context.workspaceState, msg => this.post(msg), () => this.project);
 		this.disposables.push(
 			this.links,
+			onGitChange(() => this.post({ type: 'gitRefresh' })),
 			view.onChange(values => this.post({ type: 'viewSettings', values })),
 			deploy.onStatus(({ project, status, message }) => {
 				if (this.project?.xprjPath === project) {
@@ -98,14 +103,43 @@ export class ScreenSession {
 		}
 	}
 
+	command(type: 'gotoSymbol' | 'formatKey'): void {
+		if (this.panel.active) { this.post({ type }); }
+	}
+
 	private async handleMessage(msg: ToExtension): Promise<void> {
 		if (this.disposed) {
+			return;
+		}
+		if (msg.type === 'format') {
+			const { id, target, text } = msg;
+			try {
+				const linked = typeof target === 'number' ? await this.links.documentFor(target) : undefined;
+				if (target !== 'script' && !linked) { throw new Error('포맷할 수 없는 문서입니다.'); }
+				this.post({ type: 'formatted', id, text: await formatCode(text, linked) });
+			} catch (error) {
+				this.post({ type: 'formatted', id, error: error instanceof Error ? error.message : '포맷하지 못했습니다.' });
+			}
+			return;
+		}
+		if (msg.type === 'gitBase' || msg.type === 'gitBlame') {
+			if (!vscode.workspace.isTrusted || (msg.type === 'gitBlame' && !this.view.get().codeBlame)) { return; }
+			const doc = typeof msg.target === 'number' ? await this.links.documentFor(msg.target) : this.document;
+			if (doc) { await gitInfo(doc, msg).then(result => this.post(result), () => undefined); }
+			return;
+		}
+		if (msg.type === 'saveThemeCustomizations') {
+			await saveCustomizations(msg.common, msg.own).catch(() => {
+				this.post({ type: 'codeTheme', ...codeTheme() });
+				void vscode.window.showErrorMessage('테마 색을 저장하지 못했습니다.');
+			});
 			return;
 		}
 		if (this.links.handle(msg)) {
 			return;
 		}
 		if (msg.type === 'ready') {
+			this.post({ type: 'codeTheme', ...codeTheme() });
 			this.post({ type: 'viewSettings', values: this.view.get() });
 			void this.links.reload();
 			void this.checkFileLock();
@@ -121,8 +155,8 @@ export class ScreenSession {
 			await this.openIncludeFile(msg.specifier, msg.line);
 		} else if (msg.type === 'setViewSettings') {
 			await this.view.update(msg.values);
-		} else if (msg.type === 'openSetup') {
-			await vscode.commands.executeCommand('for-nexacro-n.setup');
+		} else if (msg.type === 'openSetting') {
+			await openSetting(msg.item, this.document.uri);
 		} else if (msg.type === 'openQuickView' && this.project) {
 			await this.editQueue;
 			void this.checkFileLock();
@@ -428,7 +462,7 @@ export class ScreenSession {
 		}
 	}
 
-	private post(msg: ToWebview): void {
+	post(msg: ToWebview): void {
 		if (!this.disposed) {
 			void Promise.resolve(this.panel.webview.postMessage(msg)).catch(() => undefined);
 		}

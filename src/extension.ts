@@ -1,5 +1,7 @@
 import * as vscode from 'vscode';
+import { registerCodeTheme } from './vscode/codeTheme';
 import { registerCreateForm } from './vscode/createForm';
+import { registerFormatDocuments } from './vscode/format';
 import { registerLinks } from './vscode/links';
 import { DeployController } from './vscode/deploy';
 import { ScreenSession, VIEW_TYPE } from './vscode/screenSession';
@@ -16,11 +18,21 @@ export function activate(context: vscode.ExtensionContext): void {
 		}
 	});
 	registerXjsSupport(context);
+	registerCodeTheme(context, message => {
+		for (const session of sessions) { session.post(message); }
+	});
 	registerCreateForm(context);
 	registerLinks(context);
 	const deploy = new DeployController(context);
 	const view = new ViewSettingsStore(context.globalState);
 	context.subscriptions.push(
+		registerFormatDocuments(),
+		vscode.commands.registerCommand('for-nexacro-n.format', () => {
+			for (const session of sessions) { session.command('formatKey'); }
+		}),
+		vscode.commands.registerCommand('for-nexacro-n.gotoSymbol', () => {
+			for (const session of sessions) { session.command('gotoSymbol'); }
+		}),
 		deploy,
 		view,
 		vscode.window.registerCustomEditorProvider(

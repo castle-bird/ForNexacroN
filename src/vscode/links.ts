@@ -1,7 +1,7 @@
 // 화면마다 연결한 서버 쪽 파일. 연결 정보는 이 PC의 workspaceState에만 저장한다
 import path from 'node:path';
 import * as vscode from 'vscode';
-import { readSqlDialect } from '../core/codeOptions';
+import { affectsCodeOptions, codeOptions } from './codeOptions';
 import { cleanPath, LINK_EXTS, type LinkKind, type LinkToExtension, type LinkToWebview } from '../core/links';
 import { searchFiles, suggestLinks } from '../core/linkSuggest';
 import { planMerge, toLf } from '../core/mergeText';
@@ -114,6 +114,8 @@ export class LinkedFiles {
 			vscode.workspace.onDidChangeConfiguration(event => {
 				if (event.affectsConfiguration('for-nexacro-n')) {
 					void this.reload();
+				} else if (affectsCodeOptions(event)) {
+					this.sendOptions();
 				}
 			}),
 		];
@@ -196,6 +198,13 @@ export class LinkedFiles {
 		});
 	}
 
+	async documentFor(token: number) {
+		for (const [kind, link] of this.links) {
+			if (link.token === token) { return this.open(kind, link); }
+		}
+		return undefined;
+	}
+
 	private linkOf(kind: LinkKind, token: number): Link | undefined {
 		const link = this.links.get(kind);
 		return link?.token === token ? link : undefined;
@@ -227,10 +236,9 @@ export class LinkedFiles {
 	}
 
 	private sendOptions(): void {
-		const config = vscode.workspace.getConfiguration('for-nexacro-n', this.owner.uri);
 		this.post({
 			type: 'linkOptions',
-			sqlDialect: readSqlDialect(config.get('sqlDialect')),
+			...codeOptions(this.owner.uri),
 			transactionWrappers: getEditorSettings(this.owner.uri).transactionWrappers,
 		});
 	}

@@ -5,6 +5,8 @@ export interface ViewSettings {
 	tabOrder: string[];
 	panelFont: 'ui' | 'editor';
 	animation: boolean;
+	minimap: boolean;
+	codeBlame: boolean;
 	jsApiPanel: boolean;
 	jsApiWidth: number;
 	jsApiFavorites: string[];
@@ -16,6 +18,8 @@ export const defaultViewSettings: ViewSettings = {
 	tabOrder: [],
 	panelFont: 'editor',
 	animation: true,
+	minimap: true,
+	codeBlame: true,
 	jsApiPanel: true,
 	jsApiWidth: 300,
 	jsApiFavorites: [],

@@ -273,14 +273,14 @@ export function resolveScriptHover(
 		above: true,
 		create() {
 			const dom = document.createElement('div');
-			dom.className = 'fnx-tooltip';
+			dom.className = 'ws-hover';
 			const head = document.createElement('div');
-			head.className = 'fnx-tooltip-title';
+			head.className = 'ws-doc-sig';
 			head.textContent = title;
 			dom.appendChild(head);
 			if (body) {
 				const desc = document.createElement('div');
-				desc.className = 'fnx-tooltip-desc';
+				desc.className = 'ws-doc-desc';
 				desc.textContent = body;
 				dom.appendChild(desc);
 			}

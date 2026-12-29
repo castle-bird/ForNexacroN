@@ -1,5 +1,5 @@
 import type { TransactionWrapperConfig } from './calls';
-import type { SqlDialect } from './codeOptions';
+import type { CodeOptions } from './codeOptions';
 import type { LinkSuggestion } from './linkSuggest';
 import type { MapperLinkMark } from './mapperLink';
 
@@ -61,7 +61,7 @@ export interface TextSpan {
 export type LinkToWebview =
 	/** select는 방금 추가해 바로 보여 줄 탭 */
 	| { type: 'linkTabs'; tabs: LinkTab[]; select?: LinkKind }
-	| { type: 'linkOptions'; sqlDialect: SqlDialect; transactionWrappers: TransactionWrapperConfig[] }
+	| ({ type: 'linkOptions'; transactionWrappers: TransactionWrapperConfig[] } & CodeOptions)
 	/** path가 없으면 연결 안 함, text가 없으면 파일을 찾지 못함. token은 연결마다 다르고 파일 이름이 바뀌어도 그대로다 */
 	| { type: 'linked'; kind: LinkKind; token?: number; path?: string; text?: string; version?: number; dirty?: boolean }
 	/** 문서가 보낸 글과 다르면(거부, 그사이 밖에서 바뀜) text로 지금 내용을 같이 보내 웹뷰가 합친다 */

@@ -38,6 +38,7 @@
   "main": "./dist/extension.js",
   "files": [
     "dist/**",
+    "media/themes/**",
     "README.md",
     "CHANGELOG.md",
     "LICENSE"
@@ -113,7 +114,38 @@
         "priority": "default"
       }
     ],
+    "keybindings": [
+      {
+        "command": "for-nexacro-n.format",
+        "key": "ctrl+alt+l",
+        "mac": "cmd+alt+l",
+        "when": "activeCustomEditorId == for-nexacro-n.designer"
+      },
+      {
+        "command": "for-nexacro-n.gotoSymbol",
+        "key": "ctrl+shift+o",
+        "mac": "cmd+shift+o",
+        "when": "activeCustomEditorId == for-nexacro-n.designer"
+      }
+    ],
     "commands": [
+      {
+        "command": "for-nexacro-n.format",
+        "title": "ForNexacroN: 코드 포맷"
+      },
+      {
+        "command": "for-nexacro-n.codeTheme",
+        "title": "ForNexacroN: 코드 테마 선택"
+      },
+      {
+        "command": "for-nexacro-n.importCodeTheme",
+        "title": "ForNexacroN: 테마 파일 가져오기"
+      },
+      {
+        "command": "for-nexacro-n.gotoSymbol",
+        "title": "기호로 이동",
+        "category": "ForNexacroN"
+      },
       {
         "command": "for-nexacro-n.setup",
         "title": "ForNexacroN: Nexacro N 환경 설정"
@@ -181,6 +213,11 @@
           "items": { "type": "string" },
           "default": [],
           "description": "작업 영역 밖에 있는 Spring·MyBatis 소스 폴더 목록입니다. 연결 파일 검색, Controller 이동, Mapper 이동에서 작업 영역과 함께 찾습니다. 상대 경로는 첫 번째 작업 영역 폴더를 기준으로 합니다."
+        },
+        "for-nexacro-n.codeThemeCustomizations": {
+          "type": "object",
+          "default": {},
+          "description": "코드 편집기의 색과 문법 강조를 변경합니다. [테마 이름] 안에 넣으면 해당 테마에만 적용합니다."
         },
         "for-nexacro-n.sqlDialect": {
           "type": "string",
@@ -289,6 +326,7 @@
     "@codemirror/lang-xml": "^6.1.0",
     "@codemirror/language": "^6.13.1",
     "@codemirror/lint": "^6.9.8",
+    "@codemirror/merge": "^6.13.0",
     "@codemirror/search": "^6.7.3",
     "@codemirror/state": "^6.7.6",
     "@codemirror/view": "^6.44.5",
@@ -300,12 +338,15 @@
     "@lezer/highlight": "^1.2.5",
     "@lezer/java": "^1.2.4",
     "@lezer/javascript": "^1.5.8",
+    "@replit/codemirror-indentation-markers": "^6.5.3",
     "@vscode/codicons": "^0.0.46-24",
     "acorn": "^8.19.2",
     "acorn-loose": "^8.5.2",
     "clsx": "^2.1.1",
     "domhandler": "^5.0.3",
+    "fuzzysort": "^4.1.0",
     "htmlparser2": "^9.1.0",
+    "jsonc-parser": "^3.3.1",
     "react": "^19.3.0",
     "react-dom": "^19.3.0",
     "react-resizable-panels": "^4.28.2",

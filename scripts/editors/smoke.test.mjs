@@ -47,7 +47,7 @@ export default async function (page) {
 	await page.keyboard.type('/*]]>*/');
 	await page.waitForSelector('[data-testid="error-banner"]');
 	for (let i = 0; i < 7; i++) {
-		await page.keyboard.press('Backspace');
+		await page.keyboard.press('Backspace', { delay: 12 });
 	}
 	await page.keyboard.type('/*ok*/');
 	await page.waitForFunction(() => window.getMockState().docScript.includes('/*ok*/'));

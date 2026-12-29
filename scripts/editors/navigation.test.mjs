@@ -62,11 +62,21 @@ export default async function (page) {
 	await active('Design');
 	await waitSelected(page, 'Tabs');
 
-	const last = () => page.evaluate(() => window.sent.at(-1));
+	const last = () => page.evaluate(() => window.sent.filter(msg => !msg.type.startsWith('git')).at(-1));
 	await page.click('pierce/[data-page="Main/Tabs/First"]');
 	await page.click(field('url 열기'));
 	assert.deepEqual(await last(), { type: 'openInclude', specifier: 'Base::Page.xfdl' });
 	await openTab(page, 'Script');
+	await page.waitForSelector('[data-testid="editor-script"] .cm-minimap');
+	await on('script', 'gfnAlert');
+	await page.keyboard.down('Control');
+	await page.keyboard.down('Shift');
+	await page.keyboard.press('KeyO');
+	await page.keyboard.up('Shift');
+	await page.keyboard.up('Control');
+	await page.waitForSelector('.symbol-picker .symbol-name');
+	assert.equal(await page.$eval('.symbol-picker .symbol-name', el => el.textContent), 'this.Save_onclick');
+	await page.keyboard.press('Enter');
 	await on('script', 'Base::Popup', true);
 	assert.deepEqual(await last(), { type: 'openInclude', specifier: 'Base::Popup.xfdl' });
 	await on('script', 'gfnAlert');
