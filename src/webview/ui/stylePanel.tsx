@@ -1,6 +1,6 @@
 import type { MetaEnumValue, MetaObject } from '../../core/metainfoTypes';
 import { classesFor, classNames, matchStyles, propertyOf, type StyleMatch, type XcssFile } from '../../core/xcss';
-import type { Component } from './componentTools';
+import type { Component } from '../design/components';
 import { Choice, TextField } from './fields';
 
 const common = ['background', 'color', 'font', 'border', 'borderRadius', 'padding', 'textAlign', 'verticalAlign', 'opacity'];

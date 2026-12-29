@@ -1,0 +1,137 @@
+.fnx-tab-panel {
+	height: 100%;
+	display: flex;
+}
+
+.fnx-link-editor {
+	display: flex;
+	flex-direction: column;
+}
+
+.fnx-link-editor .fnx-cm-host {
+	flex: 1;
+	min-height: 0;
+}
+
+.fnx-link-bar {
+	display: flex;
+	align-items: center;
+	gap: 6px;
+	padding: 5px 10px;
+	border-bottom: 1px solid var(--vscode-panel-border, #383838);
+	font-size: 12px;
+}
+
+.fnx-link-path {
+	flex: 1;
+	min-width: 0;
+	overflow: hidden;
+	color: var(--vscode-descriptionForeground, #9d9d9d);
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+.fnx-link-dirty {
+	color: var(--vscode-editorWarning-foreground, #cca700);
+}
+
+.fnx-link-picker {
+	flex: 1;
+	max-width: 720px;
+	margin: 0 auto;
+	padding: 24px;
+	overflow: auto;
+	font-size: 12px;
+}
+
+.fnx-link-picker h3 {
+	margin: 0 0 10px;
+	font-size: 14px;
+}
+
+.fnx-link-picker h4 {
+	margin: 16px 0 6px;
+}
+
+.fnx-link-picker p {
+	color: var(--vscode-descriptionForeground, #9d9d9d);
+}
+
+.fnx-link-picker .fnx-link-missing {
+	color: var(--vscode-editorWarning-foreground, #cca700);
+}
+
+.fnx-link-missing button {
+	margin-left: 8px;
+}
+
+.fnx-link-search {
+	display: flex;
+	gap: 6px;
+}
+
+.fnx-link-search input {
+	flex: 1;
+	min-width: 0;
+	height: var(--ctl-height);
+	box-sizing: border-box;
+	padding: 0 8px;
+	border: 1px solid var(--vscode-input-border, #555);
+	border-radius: var(--ctl-radius);
+	color: var(--vscode-input-foreground, #ddd);
+	background: var(--vscode-input-background, #333);
+	font: inherit;
+}
+
+.fnx-link-search input:focus {
+	outline: 1px solid var(--vscode-focusBorder, #0078d4);
+}
+
+.fnx-link-picker ul {
+	margin: 8px 0 0;
+	padding: 0;
+	list-style: none;
+}
+
+.fnx-link-picker li button {
+	display: flex;
+	align-items: baseline;
+	gap: 8px;
+	width: 100%;
+	padding: 6px 8px;
+	border: 0;
+	border-radius: var(--ctl-radius);
+	color: inherit;
+	background: transparent;
+	font: inherit;
+	text-align: left;
+	cursor: pointer;
+}
+
+.fnx-link-picker li button:hover,
+.fnx-link-picker li button:focus-visible {
+	background: var(--vscode-list-hoverBackground, #2a2d2e);
+}
+
+.fnx-link-picker li span {
+	flex-shrink: 0;
+}
+
+.fnx-link-picker li small {
+	flex: 1;
+	overflow: hidden;
+	opacity: .7;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+.fnx-link-picker li em {
+	font-size: 11px;
+	font-style: normal;
+	opacity: .8;
+}
+
+.fnx-link-picker .fnx-link-fit em {
+	color: var(--vscode-textLink-foreground, #4daafc);
+	opacity: 1;
+}

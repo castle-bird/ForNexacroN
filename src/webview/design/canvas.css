@@ -1,0 +1,72 @@
+.fnx-design {
+	display: flex;
+	height: 100%;
+	flex-direction: column;
+	min-width: 0;
+}
+
+.fnx-design-bar {
+	display: flex;
+	align-items: center;
+	gap: 16px;
+	padding: 6px 12px;
+	background: var(--vscode-editor-background, #1e1e1e);
+	border-bottom: 1px solid var(--vscode-panel-border, #383838);
+	font-size: 12px;
+	font-variant-numeric: tabular-nums;
+	white-space: nowrap;
+	overflow-x: auto;
+}
+
+.fnx-design-mode {
+	margin-left: auto;
+	color: var(--vscode-descriptionForeground, #aaa);
+}
+
+.fnx-design-bar select {
+	color: var(--vscode-dropdown-foreground, #ddd);
+	background: var(--vscode-dropdown-background, #333);
+	border: 1px solid var(--vscode-dropdown-border, #555);
+	border-radius: var(--ctl-radius);
+	padding: 3px 6px;
+}
+
+.fnx-design-scroll {
+	flex: 1;
+	overflow: auto;
+	padding: 24px;
+	background: radial-gradient(var(--vscode-panel-border, #464646) 1px, transparent 1px) 0 0 / 12px 12px;
+}
+
+.fnx-design-scroll[data-pan="ready"] * {
+	cursor: grab;
+}
+
+.fnx-design-scroll[data-pan="active"] * {
+	cursor: grabbing;
+}
+
+.fnx-placement-hint {
+	position: fixed;
+	inset: 0 auto auto 0;
+	z-index: 10;
+	pointer-events: none;
+	white-space: nowrap;
+	padding: 4px 9px;
+	background: var(--vscode-button-background, #0078d4);
+	color: var(--vscode-button-foreground, white);
+	border: 1px solid var(--vscode-contrastBorder, #ffffff55);
+	border-radius: var(--ctl-radius);
+	box-shadow: 0 2px 6px #0003;
+	font-size: 12px;
+}
+
+.fnx-placement-hint b {
+	font-size: 16px;
+	line-height: 1;
+	vertical-align: -1px;
+}
+
+.fnx-form-host {
+	box-shadow: 0 0 0 1px var(--vscode-panel-border, #444), 0 3px 12px #0003;
+}

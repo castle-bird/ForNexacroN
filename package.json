@@ -292,18 +292,23 @@
     "@codemirror/search": "^6.7.3",
     "@codemirror/state": "^6.7.6",
     "@codemirror/view": "^6.44.5",
+    "@dnd-kit/core": "^6.3.1",
+    "@floating-ui/dom": "^1.8.1",
     "@fsegurai/codemirror-theme-vscode-dark": "^6.5.0",
     "@fsegurai/codemirror-theme-vscode-light": "^6.5.0",
     "@lezer/common": "^1.5.7",
     "@lezer/highlight": "^1.2.5",
     "@lezer/java": "^1.2.4",
     "@lezer/javascript": "^1.5.8",
+    "@vscode/codicons": "^0.0.46-24",
     "acorn": "^8.19.2",
     "acorn-loose": "^8.5.2",
+    "clsx": "^2.1.1",
     "domhandler": "^5.0.3",
     "htmlparser2": "^9.1.0",
     "react": "^19.3.0",
     "react-dom": "^19.3.0",
+    "react-resizable-panels": "^4.28.2",
     "zustand": "^5.0.15"
   }
 }

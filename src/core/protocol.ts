@@ -1,5 +1,6 @@
 import type { LinkToExtension, LinkToWebview } from './links';
 import type { SdkMetaIndex } from './metainfoTypes';
+import type { ViewSettings } from './viewSettings';
 import type { XcssFile } from './xcss';
 
 export type JsVersion = 'es5' | 'es2015';
@@ -81,6 +82,7 @@ export type ToWebview =
 	| { type: 'fileLock'; locked: boolean }
 	| { type: 'designTheme'; css?: string }
 	| { type: 'styles'; files: XcssFile[] }
+	| { type: 'viewSettings'; values: ViewSettings }
 	| DocumentPayload
 	| CodeAckPayload
 	| MetaInfoPayload
@@ -94,4 +96,5 @@ export type ToExtension =
 	| { type: 'setCode'; requestId: number; target: 'source' | 'script'; version: number; text: string }
 	| { type: 'openInclude'; specifier: string; line?: number }
 	| { type: 'openQuickView' }
+	| { type: 'setViewSettings'; values: Partial<ViewSettings> }
 	| { type: 'openSetup' };

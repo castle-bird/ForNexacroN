@@ -30,7 +30,7 @@ export async function createHarness() {
 		bundle.outputFiles.map(file => ['/' + path.relative(path.resolve('test-bundle'), file.path).replaceAll(path.sep, '/'), file.contents]),
 	);
 
-	const html = `<!doctype html><html><head>
+	const html = `<!doctype html><html><head><meta charset="utf-8">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'nonce-test'; style-src 'self' 'nonce-test'; font-src 'self'; img-src 'self' data:;">
 <link rel="stylesheet" href="/editor.css">
 </head><body class="vscode-dark"><div id="root"></div>

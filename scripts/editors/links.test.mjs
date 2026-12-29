@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { openTab } from './ui.mjs';
 
 const JAVA = `package sample.user;
 
@@ -16,7 +17,7 @@ const XML = `<mapper namespace="sample.user.UserMapper">
 const cm = kind => `[data-testid="editor-link-${kind}"] .cm-content`;
 
 export default async function (page) {
-	const openTab = name => page.evaluate(label => [...document.querySelectorAll('.fnx-tab')].find(el => el.textContent.startsWith(label)).click(), name);
+	const tabs = '.canvas-frame [role="tab"]';
 	const sent = type => page.evaluate(t => window.sent.filter(m => m.type === t), type);
 	const waitSent = (type, count) => page.waitForFunction((t, n) => window.sent.filter(m => m.type === t).length >= n, {}, type, count);
 	const chord = async key => {
@@ -52,10 +53,10 @@ export default async function (page) {
 	}, JAVA, XML);
 
 	// 1. 연결 안 한 탭: 흐리게, 이름 추천과 검색 결과에서 연결
-	await page.waitForSelector('.fnx-tab');
-	assert.deepEqual(await page.$$eval('.fnx-tab', els => els.map(el => el.textContent)), ['Design', 'Script', 'Source', 'Controller', 'Service', 'ServiceImpl', 'Mapper', 'Mybatis']);
-	assert.equal(await page.$$eval('.fnx-tab-unlinked', els => els.length), 5);
-	await openTab('Controller');
+	await page.waitForSelector(tabs);
+	assert.deepEqual(await page.$$eval(tabs, els => els.map(el => el.textContent)), ['Design', 'Script', 'Source', 'Controller', 'Service', 'ServiceImpl', 'Mapper', 'Mybatis']);
+	assert.equal(await page.$$eval(tabs + '.unlinked', els => els.length), 5);
+	await openTab(page, 'Controller');
 	await page.waitForSelector('[data-testid="link-controller"] ul[aria-label="추천 파일"] button');
 	await page.type('[aria-label="Controller 파일 검색"]', 'none');
 	await page.waitForFunction(() => document.querySelector('[data-testid="link-controller"]').textContent.includes('검색 결과가 없습니다'));
@@ -70,7 +71,7 @@ export default async function (page) {
 
 	// 2. 연결한 탭: 색, 입력, 저장 안 함 표시, 반영을 기다린 뒤 저장
 	await page.evaluate(() => { window.push('mapper'); window.push('mybatis'); window.linkDelay = 60; });
-	await openTab('Mapper');
+	await openTab(page, 'Mapper');
 	await page.waitForSelector(cm('mapper'));
 	await page.waitForFunction(() => document.querySelectorAll('[data-testid="editor-link-mapper"] .cm-line span[class]').length > 5);
 	await page.click(cm('mapper'));
@@ -79,9 +80,9 @@ export default async function (page) {
 	await chord('KeyS');
 	await waitSent('saveLink', 1);
 	assert.equal(await textOf('mapper'), `${JAVA}// 끝`, '저장 요청은 마지막 입력이 반영된 뒤에 보낸다');
-	assert.ok(await page.$('[aria-label="저장 안 됨"]'));
+	assert.ok(await page.$(tabs + '.dirty'));
 	await page.evaluate(() => window.push('mapper'));
-	await page.waitForFunction(() => !document.querySelector('[aria-label="저장 안 됨"]'));
+	await page.waitForFunction(() => !document.querySelector('.canvas-frame .dirty'));
 
 	// 3. 보내는 중에 다른 줄이 밖에서 바뀌면 둘 다 남는다
 	await page.keyboard.type('A');
@@ -185,7 +186,7 @@ export default async function (page) {
 	await page.waitForFunction(() => document.querySelector('.fnx-link-missing')?.textContent.includes('sql/Gone.xml'));
 
 	// 9. Script의 transaction URL에서 F12·Ctrl+클릭. 다른 자리에서는 아무것도 보내지 않는다
-	await openTab('Script');
+	await openTab(page, 'Script');
 	await page.click('[data-testid="editor-script"] .cm-content');
 	await chord('End');
 	await page.keyboard.press('Enter');
@@ -226,9 +227,9 @@ export default async function (page) {
 	await page.setViewport({ width: 760, height: 600 });
 	const visible = selector => page.waitForFunction(value => {
 		const box = [...document.querySelectorAll(value)].at(-1).getBoundingClientRect();
-		return box.width > 0 && box.left >= 0 && box.right <= document.querySelector('.fnx-tab-bar').getBoundingClientRect().right;
+		return box.width > 0 && box.left >= 0 && box.right <= document.querySelector('.canvas-frame > .tab-bar').getBoundingClientRect().right;
 	}, {}, selector);
-	await page.evaluate(() => [...document.querySelectorAll('.fnx-tabs .fnx-tab')].at(-1).click());
-	await visible('.fnx-tabs .active');
-	await visible('.fnx-meta-bar button');
+	await openTab(page, 'Mybatis');
+	await visible('.canvas-frame [role="tab"].active');
+	await visible('.canvas-frame > .tab-bar > button');
 }

@@ -29,7 +29,7 @@ if (list) {
 					}
 				});
 				await page.goto(harness.url);
-				await page.waitForSelector('[data-testid="fdl-badge"]');
+				await page.waitForSelector('[data-testid="editor-script"]');
 				const { default: test } = await import(`./editors/${name}.test.mjs`);
 				await test(page);
 				assert.deepEqual(errors, [], `${name}: browser errors`);

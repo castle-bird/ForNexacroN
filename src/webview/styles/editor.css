@@ -1,0 +1,49 @@
+.fnx-cm-host {
+	flex: 1;
+	height: 100%;
+	min-width: 0;
+	min-height: 0;
+}
+
+.fnx-tooltip {
+	padding: 6px 8px;
+	max-width: 420px;
+	font-size: 12px;
+}
+
+.fnx-tooltip-title {
+	font-family: var(--vscode-editor-font-family, Consolas, monospace);
+	font-weight: 600;
+	margin-bottom: 4px;
+}
+
+.fnx-tooltip-desc {
+	color: var(--vscode-descriptionForeground, #9d9d9d);
+	white-space: pre-wrap;
+}
+
+.cm-mapper-gutter {
+	width: 0;
+}
+
+.cm-has-mapper-links .cm-mapper-gutter {
+	width: 18px;
+}
+
+.cm-mapper-icon {
+	display: block;
+	height: 100%;
+	padding: 0 2px;
+	border: 0;
+	color: var(--vscode-textLink-foreground, #4daafc);
+	background: transparent;
+	cursor: pointer;
+}
+
+.cm-mapper-icon svg {
+	display: block;
+}
+
+.fnx-sql {
+	color: var(--vscode-editor-foreground, #d4d4d4);
+}

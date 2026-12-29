@@ -2,7 +2,7 @@ import { insertChildren, planAttributes, planText, removeElement } from '../../c
 import type { DatasetSummary } from '../../core/protocol';
 import { renameInScript } from '../../core/idRename';
 import { extractScriptBlock, type TextEditPlan } from '../../core/xfdl';
-import { indices, valueProperty, type Component } from './componentTools';
+import { indices, valueProperty, type Component } from './components';
 
 const identifier = /^[\p{L}_][\p{L}\p{N}_]*$/u;
 

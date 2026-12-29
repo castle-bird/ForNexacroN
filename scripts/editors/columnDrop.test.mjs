@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { openTab } from './ui.mjs';
 
 export default async function (page) {
 	page.setDefaultTimeout(4000);
@@ -14,10 +15,10 @@ export default async function (page) {
 			projectName: 'sample', xprjPath: '', screenIds: [], servicePrefixes: [], toolsFound: true, sdkFound: true,
 			globalDatasets: [{ id: 'gdsCode', columns: ['LABEL'] }, { id: 'dsUser', columns: ['HIDDEN'] }],
 		} });
-		document.querySelector('.fnx-tab').click();
 	});
+	await openTab(page, 'Design');
 	await page.waitForSelector('pierce/[data-component="Name"]');
-	await page.click('.fnx-outline .fnx-inspector-tabs button:nth-child(2)');
+	await openTab(page, 'Objects');
 	await page.waitForSelector('[data-dataset="gdsCode"]');
 	for (const button of await page.$$('[data-dataset]')) {
 		await button.click();
@@ -58,7 +59,7 @@ export default async function (page) {
 	const bound = await text();
 	await dragTo('LABEL', 'Name');
 	await has('compid="Box.form.Name" propid="value" datasetid="gdsCode" columnid="LABEL"');
-	await page.waitForSelector('.fnx-banner-warn');
+	await page.waitForSelector('.toast');
 	assert.equal((await text()).match(/<BindItem/g).length, 1);
 	await page.keyboard.down('Control');
 	await page.keyboard.press('z');

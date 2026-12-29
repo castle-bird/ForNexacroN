@@ -1,9 +1,10 @@
 import assert from 'node:assert/strict';
+import { openTab } from './ui.mjs';
 
 export default async function (page) {
 	page.setDefaultTimeout(4000);
 	await page.waitForSelector('[data-testid="editor-script"]');
-	await page.waitForFunction(() => document.querySelector('[data-testid="sdk-status"]').textContent.includes('24.0'));
+	await page.waitForSelector('[data-sdk^="24"]');
 	await page.evaluate(() => {
 		window.loadForm('<FDL><Form id="Main" width="600" height="300"><Layouts><Layout>' +
 			'<Button id="Save" text="저장" left="20" top="20" width="100" height="40" cssclass="x,btn_main"/></Layout></Layouts></Form></FDL>');
@@ -25,16 +26,16 @@ export default async function (page) {
 			{ selectors: ['.Button.other'], line: 22, values: [['color', 'blue']] },
 			{ selectors: ['.Button .icon'], line: 27, values: [] },
 		] }] });
-		document.querySelector('.fnx-tab').click();
 	});
+	await openTab(page, 'Design');
 	await page.click('pierce/[data-component="Save"]');
-	await page.click('.fnx-inspector-tabs button:nth-child(4)');
+	await openTab(page, 'Style');
 	const has = part => page.waitForFunction(value => window.getMockState().docText.includes(value), {}, part);
 	const field = name => '.fnx-styles [aria-label="' + name + '"]';
 	const canvas = property => page.$eval('pierce/[data-component="Save"]', (node, name) => getComputedStyle(node)[name], property);
 
 	assert.equal(await page.$(field('edge')), null);
-	assert.ok(await page.$eval('.fnx-inspector-top', node => node.scrollWidth <= node.clientWidth));
+	assert.ok(await page.$eval('[data-testid="inspector"] .tab-body', node => node.scrollWidth <= node.clientWidth));
 	assert.equal(await page.$eval(field('color'), node => node.placeholder), '#112233');
 	assert.equal(await page.$eval(field('textAlign'), node => node.options[0].text), '테마: left');
 	assert.deepEqual(await page.$$eval('.fnx-styles > button small', nodes => nodes.map(node => node.textContent)),

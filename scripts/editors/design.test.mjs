@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { field, openTab, setField, waitField, waitSelected } from './ui.mjs';
 
 export default async function (page) {
 	page.setDefaultTimeout(4000);
@@ -10,8 +11,8 @@ export default async function (page) {
 				'<Edit id="edit" width="50%" right="10" bottom="5" height="30"/></Layout></Layouts></Div>' +
 				'</Layout></Layouts></Form></FDL>');
 		window.send({ type: 'designTheme', css: 'div {position:absolute} .Button {color:rgb(1, 2, 3)}' });
-		[...document.querySelectorAll('.fnx-tab')].find(tab => tab.textContent === 'Design').click();
 	});
+	await openTab(page, 'Design');
 	await page.waitForSelector('pierce/[data-component="edit"]');
 	const result = await page.evaluate(() => {
 		const root = document.querySelector('.fnx-form-host').shadowRoot.firstChild.shadowRoot;
@@ -19,15 +20,15 @@ export default async function (page) {
 		button.click();
 		return {
 			color: getComputedStyle(button).color,
-			toolbar: getComputedStyle(document.querySelector('.fnx-tabs')).position,
+			toolbar: getComputedStyle(document.querySelector('.canvas-frame > .tab-bar')).position,
 			boxes: [...root.querySelectorAll('[data-component]')].map(node =>
 				[node.offsetLeft, node.offsetTop, node.offsetWidth, node.offsetHeight]),
 		};
 	});
 	assert.deepEqual(result.boxes, [[60, 4, 100, 32], [170, 4, 410, 100], [195, 65, 205, 30]]);
 	assert.equal(result.color, 'rgb(1, 2, 3)');
-	assert.equal(result.toolbar, 'static');
-	await page.waitForFunction(() => document.querySelector('.fnx-design-bar strong').textContent === 'btn');
+	assert.equal(result.toolbar, 'relative');
+	await waitSelected(page, 'btn');
 	await page.select('.fnx-design-bar select', '50');
 	assert.equal(await page.$eval('.fnx-form-host', host => host.getBoundingClientRect().width), 300);
 	page.setDefaultTimeout(3000);
@@ -60,15 +61,13 @@ export default async function (page) {
 	await page.keyboard.press('z');
 	await page.keyboard.up('Control');
 	await page.waitForFunction(() => window.getMockState().docText.includes('left="15%" top="24" width="100" height="32"'));
-	const input = await page.waitForSelector('.fnx-properties input[value="Run"]');
-	await input.evaluate(field => field.select());
-	await page.keyboard.type('A & B');
-	await page.keyboard.press('Enter');
+	await waitField(page, 'text', 'Run');
+	await setField(page, 'text', 'A & B');
 	await page.waitForFunction(() => window.getMockState().docText.includes('text="A &amp; B"'));
-	await page.evaluate(() => [...document.querySelectorAll('.fnx-tab')].find(tab => tab.textContent === 'Source').click());
+	await openTab(page, 'Source');
 	await page.waitForFunction(() => document.querySelector('[data-testid="editor-source"] .cm-content').textContent.includes('A &amp; B'));
 	await page.evaluate(() => window.loadForm(window.getMockState().docText.replace('A &amp; B', 'Updated')));
-	await page.evaluate(() => [...document.querySelectorAll('.fnx-tab')].find(tab => tab.textContent === 'Design').click());
+	await openTab(page, 'Design');
 	await page.waitForFunction(() => document.querySelector('.fnx-form-host').shadowRoot.firstChild.shadowRoot.querySelector('.Button').textContent === 'Updated');
 	await page.evaluate(() => {
 		window.send({ type: 'fileLock', locked: true });
@@ -78,6 +77,9 @@ export default async function (page) {
 			'</Layout></Layouts></Form></FDL>');
 	});
 	await page.waitForSelector('.fnx-banner-warn');
+	// The zoom level is kept while other tabs are open.
+	assert.equal(await page.$eval('[aria-label="배율"]', node => node.value), '50');
+	await page.select('[aria-label="배율"]', '100');
 	const outside = await page.waitForSelector('pierce/[data-component="outside"]');
 	const start = await outside.boundingBox();
 	await page.mouse.move(start.x + 60, start.y + 25);
@@ -86,7 +88,7 @@ export default async function (page) {
 	await page.mouse.up();
 	await page.waitForFunction(() => window.getMockState().docText.includes('top="105"'));
 	await page.mouse.click(40, 400);
-	await page.waitForFunction(() => !document.querySelector('.fnx-properties'));
+	await page.waitForSelector(field('id'), { hidden: true });
 	await page.mouse.move(start.x + 60, start.y + 130);
 	await page.mouse.down();
 	await page.mouse.move(start.x + 60, start.y + 25, { steps: 4 });
@@ -101,8 +103,8 @@ export default async function (page) {
 	await page.evaluate(text => window.loadForm(text), pair);
 	for (const [value, next] of [['One', 'pierce/[data-component="B"]'], ['Two', '.fnx-design-scroll']]) {
 		await page.click('pierce/[data-component="A"]');
-		const field = await page.waitForSelector('.fnx-properties input[value="' + (value === 'One' ? 'Alpha' : 'One') + '"]');
-		await field.evaluate(node => node.select());
+		await waitField(page, 'text', value === 'One' ? 'Alpha' : 'One');
+		await page.click(field('text'), { count: 3 });
 		await page.keyboard.type(value);
 		await page.click(next, { offset: { x: 5, y: 5 } });
 		await page.waitForFunction(text => window.getMockState().docText.includes('text="' + text + '"'), {}, value);
@@ -113,8 +115,8 @@ export default async function (page) {
 	await page.keyboard.down('Control');
 	await page.click('pierce/[data-component="B"]');
 	await page.keyboard.up('Control');
-	await page.waitForFunction(() => document.querySelector('.fnx-design-bar strong').textContent === '2개 선택');
+	await waitSelected(page, '2개 선택');
 	await page.evaluate(text => window.loadForm(text), pair.replace(/<Button id="A".*\n/, ''));
-	await page.waitForFunction(() => document.querySelector('.fnx-design-bar strong').textContent === 'B');
+	await waitSelected(page, 'B');
 	assert.equal((await page.$$('pierce/[data-component="B"] [data-handle]')).length, 8);
 }

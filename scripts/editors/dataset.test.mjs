@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { field, openTab } from './ui.mjs';
 
 const form = '<FDL><Form id="Main" width="700" height="300"><Layouts><Layout>\n' +
 	'<Div id="Box" left="0" top="0" width="200" height="100"><Layouts><Layout>' +
@@ -17,17 +18,17 @@ export default async function (page) {
 	await page.waitForSelector('[data-testid="editor-script"]');
 	await page.evaluate(text => {
 		window.loadForm(text);
-		document.querySelector('.fnx-tab').click();
 	}, form);
+	await openTab(page, 'Design');
 	const text = () => page.evaluate(() => window.getMockState().docText);
 	const has = part => page.waitForFunction(value => window.getMockState().docText.includes(value), {}, part);
 	const label = name => '[aria-label="' + name + '"]';
 	const click = name => page.evaluate(value =>
 		[...document.querySelectorAll('button')].find(button => button.textContent === value).click(), name);
 	const type = async (name, value) => {
-		await page.$eval(label(name), field => {
-			field.focus();
-			field.select();
+		await page.$eval(label(name), node => {
+			node.focus();
+			node.select();
 		});
 		await page.keyboard.type(value);
 		await page.keyboard.press('Enter');
@@ -35,14 +36,14 @@ export default async function (page) {
 
 	// Focusing a multi-line value must not flatten it.
 	await page.click('pierce/[data-component="Note"]');
-	await page.$eval('.fnx-properties input[readonly]', field => {
-		field.focus();
-		field.blur();
+	await page.$eval(field('text'), node => {
+		node.focus();
+		node.blur();
 	});
 	assert.equal(await text(), form);
 
 	// Renames follow XML references and `this` members, but not strings or comments.
-	await click('Objects');
+	await openTab(page, 'Objects');
 	await page.click('[data-dataset="dsUser"]');
 	assert.equal(await page.$eval('.fnx-dataset-node ul', node => node.textContent), 'NAMESTRINGAGEINT');
 	assert.equal(await page.$('.fnx-dataset'), null);

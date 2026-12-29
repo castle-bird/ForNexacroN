@@ -1,34 +1,24 @@
-import { lazy, Suspense, useEffect, useState } from 'react';
+import { lazy, Suspense, useEffect, useMemo, useState } from 'react';
 import { cleanPath, LINK_EXTS, LINK_TABS, linkTarget, type LinkTab, type LinkToExtension } from '../../core/links';
 import type { LinkSuggestion } from '../../core/linkSuggest';
 import { useLinkStore } from '../linkStore';
 import { useEditorStore } from '../store';
+import type { TabHint } from './tabs';
 
 // Java·SQL·CSS 문법이 커서 연결된 탭을 처음 열 때 불러온다
 const LinkedEditor = lazy(() => import('./linkedEditor'));
 
 type Post = (msg: LinkToExtension) => void;
 
-export function LinkTabButtons() {
-	const activeTab = useEditorStore(state => state.activeTab);
-	const setActiveTab = useEditorStore(state => state.setActiveTab);
+/** 탭 줄에 붙일 연결 상태: 연결 안 함은 흐리게, 저장 안 함은 점으로 표시한다 */
+export function useLinkHints(): Record<string, TabHint> {
 	const links = useLinkStore(state => state.links);
-	return LINK_TABS.map(({ id, label }) => {
+	return useMemo(() => Object.fromEntries(LINK_TABS.map(({ id }) => {
 		const link = links[id];
 		const linked = link?.text !== undefined;
-		return (
-			<button
-				key={id}
-				type="button"
-				className={`fnx-tab ${activeTab === linkTarget(id) ? 'active' : ''} ${linked ? '' : 'fnx-tab-unlinked'}`}
-				title={!link?.path ? '연결된 파일이 없습니다.' : linked ? link.path : `파일을 찾지 못했습니다: ${link.path}`}
-				onClick={() => setActiveTab(linkTarget(id))}
-			>
-				{label}
-				{linked && link.dirty && <span className="fnx-link-dot" role="img" aria-label="저장 안 됨"> ●</span>}
-			</button>
-		);
-	});
+		const title = !link?.path ? '연결된 파일이 없습니다.' : linked ? link.path : `파일을 찾지 못했습니다: ${link.path}`;
+		return [linkTarget(id), { title, unlinked: !linked, dirty: linked && link.dirty }];
+	})), [links]);
 }
 
 export function LinkNotice() {
@@ -41,9 +31,9 @@ export function LinkNotice() {
 	);
 }
 
-export function LinkPanels({ post }: { post: Post }) {
-	const activeTab = useEditorStore(state => state.activeTab);
-	const active = activeTab.startsWith('link:');
+/** 연결 탭이 보이는 동안 화면(.xfdl)의 실행 취소를 막는다 */
+export function useLinkKeys() {
+	const active = useEditorStore(state => state.activeTab.startsWith('link:'));
 	useEffect(() => {
 		if (!active) {
 			return;
@@ -63,23 +53,15 @@ export function LinkPanels({ post }: { post: Post }) {
 			document.body.removeEventListener('keydown', stop);
 		};
 	}, [active]);
-	return LINK_TABS.map(tab => <LinkPanel key={tab.id} tab={tab} active={activeTab === linkTarget(tab.id)} post={post} />);
 }
 
-/** 한 번 연 탭은 숨겨 두기만 해서 실행 취소 기록과 보내는 중인 편집을 지킨다 */
-function LinkPanel({ tab, active, post }: { tab: LinkTab; active: boolean; post: Post }) {
+/** 탭 줄이 한 번 연 탭을 숨겨 두기만 해서 실행 취소 기록과 보내는 중인 편집을 지킨다 */
+export function LinkPanel({ tab, active, post }: { tab: LinkTab; active: boolean; post: Post }) {
 	const link = useLinkStore(state => state.links[tab.id]);
-	const [opened, setOpened] = useState(active);
-	if (active && !opened) {
-		setOpened(true);
-	}
-	if (!opened) {
-		return null;
-	}
 	return (
-		<div className="fnx-tab-panel" hidden={!active} data-testid={`link-${tab.id}`}>
+		<div className="fnx-tab-panel" data-testid={`link-${tab.id}`}>
 			{link?.path && link.text !== undefined && link.version !== undefined && link.token !== undefined ? (
-				<div className="fnx-editor-wrap fnx-link-editor">
+				<div className="fnx-link-editor">
 					<Suspense fallback={<div className="fnx-loading">편집기를 불러오고 있습니다...</div>}>
 						<LinkedEditor key={link.token} kind={tab.id} token={link.token} path={link.path} text={link.text} version={link.version}
 							dirty={Boolean(link.dirty)} active={active} post={post} />

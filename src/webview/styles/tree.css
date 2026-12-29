@@ -1,0 +1,246 @@
+.tree-row:hover { background: var(--vscode-list-hoverBackground); }
+/* 들여쓰기 안내선: 각 깊이의 위치를 따로 지정해 소수 배율에서도 부모 화살표와 맞춘다 */
+[role="tree"] { --tree-guide: var(--vscode-tree-inactiveIndentGuidesStroke, color-mix(in srgb, var(--vscode-foreground) 12%, transparent)); }
+[role="tree"]:hover { --tree-guide: var(--vscode-tree-indentGuidesStroke, color-mix(in srgb, var(--vscode-foreground) 30%, transparent)); }
+.tree-row { position: relative; }
+.tree-guide { position: absolute; top: 0; bottom: 0; width: 1px; pointer-events: none; background: var(--tree-guide); }
+.tree-row.selected { background: var(--vscode-list-activeSelectionBackground); color: var(--vscode-list-activeSelectionForeground); }
+.tree-row.dragging { opacity: .4; }
+/* F2 id 바꾸기: id 자리의 입력칸(VS Code 탐색기 이름 바꾸기처럼) */
+.tree-row .tree-rename { box-sizing: border-box; flex: 0 1 180px; min-width: 60px; height: 20px; padding: 0 4px; font: inherit; line-height: 18px; user-select: text; cursor: text; border-radius: 2px;
+	color: var(--vscode-input-foreground); background: var(--vscode-input-background); border: 1px solid var(--vscode-focusBorder); outline: none; }
+.tree-row.drop-inside { background: var(--vscode-list-dropBackground, var(--vscode-list-hoverBackground)); outline: 1px solid var(--vscode-focusBorder); outline-offset: -1px; }
+/* Outline 끌기: 놓일 곳의 부모 그릇(점선), 줄 사이 선(놓일 깊이만큼 들여씀, 앞 점) */
+.tree-row.drop-parent { outline: 1px dashed var(--vscode-focusBorder); outline-offset: -1px; }
+[role="tree"] { position: relative; width: max-content; min-width: 100%; }
+[role="tree"]:focus { outline: none; }
+.tree-row:focus-visible { outline: 1px solid var(--vscode-focusBorder); outline-offset: -1px; }
+.tree-drop-line { position: absolute; right: 4px; height: 2px; background: var(--vscode-focusBorder); pointer-events: none; }
+.tree-drop-line::before { content: ''; position: absolute; left: -4px; top: -2px; width: 6px; height: 6px; box-sizing: border-box; border: 2px solid var(--vscode-focusBorder); border-radius: 50%; background: var(--vscode-sideBar-background, var(--vscode-editor-background)); }
+.tree-row.drop-before { box-shadow: inset 0 2px 0 0 var(--vscode-focusBorder); }
+.tree-row.drop-after { box-shadow: inset 0 -2px 0 0 var(--vscode-focusBorder); }
+/* 펼침 화살표: VS Code Codicon chevron-right·down(JSX에서 codicon 클래스로 고른다) */
+.chevron { flex: none; width: 16px; height: 16px; }
+.tree-row .chevron { position: relative; z-index: 1; }
+.chevron.hidden { visibility: hidden; }
+.tree-icon { flex: none; font-size: 14px; opacity: .8; }
+.id { opacity: .7; }
+.id::before { content: '#'; }
+/* 연하게는 opacity가 아니라 글자색으로: opacity는 안의 검색 강조(mark)까지 연하게 만든다 */
+.tree-row .name, .tree-row .cls { color: color-mix(in srgb, currentColor 55%, transparent); }
+.tree-row .id { opacity: 1; color: color-mix(in srgb, currentColor 70%, transparent); }
+/* 화면 점검 경고(core/check): 마우스를 올리면 이유. 접힌 줄은 안쪽 문제를 흐리게 */
+.tree-row .tree-problem { flex: none; margin-left: 4px; font-size: 13px; color: var(--vscode-editorWarning-foreground, var(--vscode-problemsWarningIcon-foreground, #cca700)); }
+.tree-row .tree-problem.inside { opacity: .55; }
+/* 트리 위 경고 개수: 누르면 다음 경고 줄로 */
+button.icon.tree-problems { display: inline-flex; align-items: center; gap: 3px; padding: 2px 5px; font: inherit; font-size: 12px; color: var(--vscode-editorWarning-foreground, var(--vscode-problemsWarningIcon-foreground, #cca700)); opacity: 1; }
+.drag-ghost { position: fixed; top: -100px; left: 0; display: inline-flex; align-items: center; gap: 4px; padding: 2px 8px; border-radius: 4px; font-size: 12px; white-space: nowrap; color: var(--vscode-list-activeSelectionForeground, #fff); background: var(--vscode-list-activeSelectionBackground, #0e639c); }
+.tree-row .name::before { content: '· '; }
+/* 트리 검색에 맞은 글자 */
+mark.tree-hit { color: var(--vscode-foreground); background: var(--vscode-editor-findMatchHighlightBackground, rgba(234, 92, 0, .33)); border-radius: 2px; }
+.tree-row.selected mark.tree-hit { color: var(--vscode-list-activeSelectionForeground); background: var(--vscode-editor-findMatchBackground, rgba(234, 92, 0, .6)); }
+
+.fnx-tree {
+	overflow: auto;
+	padding-bottom: 6px;
+}
+
+.fnx-tree ul {
+	list-style: none;
+	padding: 0;
+	margin: 0;
+}
+
+.fnx-tree ul ul {
+	margin-left: 13px;
+	border-left: 1px solid var(--vscode-tree-indentGuidesStroke, #555);
+}
+
+.fnx-tree button {
+	border: none;
+	background: transparent;
+	color: inherit;
+	font: inherit;
+	cursor: pointer;
+	text-align: left;
+}
+
+.fnx-tree-root {
+	width: 100%;
+	padding: 5px 12px;
+}
+
+.fnx-tree-row {
+	display: flex;
+	align-items: center;
+}
+
+.fnx-tree-row:hover,
+.fnx-tree-root:hover {
+	background: var(--vscode-list-hoverBackground, #333);
+}
+
+.fnx-tree-row[data-selected=true] {
+	background: var(--vscode-list-activeSelectionBackground, #074c80);
+	color: var(--vscode-list-activeSelectionForeground, white);
+}
+
+.fnx-disclosure {
+	flex: 0 0 21px;
+}
+
+.fnx-tree button[data-outline] {
+	display: flex;
+	flex: 1;
+	justify-content: space-between;
+	align-items: center;
+	min-width: 0;
+	gap: 6px;
+	padding: 5px 10px 5px 0;
+}
+
+.fnx-tree button span {
+	white-space: nowrap;
+	overflow: hidden;
+	text-overflow: ellipsis;
+}
+
+.fnx-tree small {
+	flex-shrink: 0;
+	font-size: 11px;
+	opacity: .8;
+}
+
+.fnx-objects {
+	overflow: auto;
+	padding: 0 8px 8px;
+}
+
+.fnx-dataset-node > button,
+.fnx-dataset-node li,
+.fnx-objects > div:not(.fnx-dataset-node) {
+	display: flex;
+	justify-content: space-between;
+	gap: 8px;
+	width: 100%;
+	box-sizing: border-box;
+	padding: 6px 4px;
+	border: 0;
+	background: transparent;
+	color: inherit;
+	font: inherit;
+	text-align: left;
+}
+
+.fnx-dataset-node > button {
+	cursor: pointer;
+}
+
+.fnx-dataset-node > button:hover {
+	background: var(--vscode-list-hoverBackground, #333);
+}
+
+.fnx-dataset-node ul {
+	list-style: none;
+	margin: 0 0 4px 9px;
+	padding: 0 0 0 9px;
+	border-left: 1px solid var(--vscode-tree-indentGuidesStroke, #555);
+}
+
+.fnx-dataset-node li {
+	padding: 3px 4px;
+}
+
+.fnx-dataset-node li[draggable="true"] {
+	cursor: grab;
+}
+
+.fnx-dataset-node li[draggable="true"]:hover {
+	background: var(--vscode-list-hoverBackground, #333);
+}
+
+.fnx-drag-ghost {
+	position: fixed;
+	top: -100px;
+	padding: 4px 8px;
+	border-radius: var(--ctl-radius, 3px);
+	background: var(--vscode-button-background, #0078d4);
+	color: var(--vscode-button-foreground, #fff);
+	white-space: nowrap;
+}
+
+.fnx-objects span {
+	overflow: hidden;
+	text-overflow: ellipsis;
+}
+
+.fnx-objects small {
+	flex-shrink: 0;
+	opacity: .8;
+}
+
+.fnx-dataset {
+	width: min(920px, 92vw);
+	max-height: 86vh;
+	box-sizing: border-box;
+	padding: 14px 16px;
+	overflow: auto;
+	border: 1px solid var(--vscode-panel-border, #444);
+	border-radius: 6px;
+	color: var(--vscode-foreground, #ccc);
+	background: var(--vscode-editor-background, #1f1f1f);
+	font-size: 12px;
+}
+
+.fnx-dataset::backdrop {
+	background: #0008;
+}
+
+.fnx-dataset header {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+}
+
+.fnx-dataset header button:nth-of-type(1) {
+	margin-left: auto;
+}
+
+.fnx-dataset h3 {
+	margin: 16px 0 6px;
+	font-size: 12px;
+}
+
+.fnx-dataset h3 button {
+	margin-left: 8px;
+}
+
+.fnx-dataset-table {
+	max-height: 32vh;
+	overflow: auto;
+}
+
+.fnx-dataset table {
+	border-collapse: collapse;
+}
+
+.fnx-dataset th,
+.fnx-dataset td {
+	padding: 2px 4px 2px 0;
+	font-weight: normal;
+	text-align: left;
+	white-space: nowrap;
+}
+
+.fnx-dataset thead th {
+	position: sticky;
+	top: 0;
+	padding: 4px 6px 4px 0;
+	color: var(--vscode-descriptionForeground, #aaa);
+	background: var(--vscode-editor-background, #1f1f1f);
+}
+
+.fnx-dataset td input {
+	width: 130px;
+	box-sizing: border-box;
+}

@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { field, openTab, setField } from './ui.mjs';
 
 const script = 'include "lib::common.xjs";\n' +
 	'this.Box_Go_onclick = function(obj:nexacro.Button, e:nexacro.ClickEventInfo) {\n' +
@@ -21,22 +22,15 @@ export default async function (page) {
 	await page.waitForSelector('[data-testid="editor-script"]');
 	await page.evaluate(text => {
 		window.loadForm(text);
-		document.querySelector('.fnx-tab').click();
 	}, form);
+	await openTab(page, 'Design');
 	const text = () => page.evaluate(() => window.getMockState().docText);
 	const has = part => page.waitForFunction(value => window.getMockState().docText.includes(value), {}, part);
-	const rename = async value => {
-		await page.$eval('.fnx-properties input', field => {
-			field.focus();
-			field.select();
-		});
-		await page.keyboard.type(value);
-		await page.keyboard.press('Enter');
-	};
+	const rename = value => setField(page, 'id', value);
 
 	await page.click('[data-outline="Main/Box/Go"]');
 	await rename('After');
-	assert.equal(await page.$eval('.fnx-properties input', field => field.checkValidity()), false);
+	assert.equal(await page.$eval(field('id'), node => node.checkValidity()), false);
 	assert.equal(await text(), form);
 
 	// Only the Go inside Box changes; the Form member with the same ID stays.

@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { inspectable, type Component } from './componentTools';
+import { inspectable, type Component } from '../design/components';
 
 interface OutlineProps {
 	form: Element;

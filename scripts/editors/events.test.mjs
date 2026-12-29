@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { openTab } from './ui.mjs';
 
 export default async function (page) {
 	page.setDefaultTimeout(4000);
@@ -9,8 +10,8 @@ export default async function (page) {
 	await page.evaluate(text => {
 		window.loadForm(text);
 		window.ackDelayMs = 100;
-		document.querySelector('.fnx-tab').click();
 	}, xml);
+	await openTab(page, 'Design');
 	await page.waitForSelector('pierce/[data-component="Save"]');
 	await page.click('pierce/[data-component="Save"]', { count: 2 });
 	await page.waitForSelector('[data-testid="editor-script"] .cm-focused');
@@ -20,10 +21,10 @@ export default async function (page) {
 	await page.keyboard.type('return true;');
 	await page.waitForFunction(() => window.getMockState().docScript.includes('return true;'));
 	assert.match(await page.evaluate(() => window.getMockState().docScript), /\{\s*return true;\s*\}/);
-	await page.evaluate(() => document.querySelector('.fnx-tab').click());
+	await openTab(page, 'Design');
 	await page.waitForSelector('pierce/[data-component="Save"]');
 	await page.click('pierce/[data-component="Save"]');
-	await page.click('.fnx-inspector-tabs button:nth-child(2)');
+	await openTab(page, 'Event');
 	await page.type('.fnx-events input', 'save_on');
 	assert.match(await page.$eval('.fnx-events button', el => el.textContent), /Save_onclick/);
 	const version = await page.evaluate(() => window.getMockState().docVersion);

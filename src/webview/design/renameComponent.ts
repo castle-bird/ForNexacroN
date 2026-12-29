@@ -1,6 +1,6 @@
 import { coordinates, planAttributes, referenceOf } from '../../core/designEdit';
 import type { TextEditPlan } from '../../core/xfdl';
-import { indices, type Component } from './componentTools';
+import { indices, type Component } from './components';
 import { renameScript } from './datasetTools';
 
 // `Tab00.Tabpage1.form.Button00` names its event functions `Tab00_Tabpage1_Button00_onclick`.

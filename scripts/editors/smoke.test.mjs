@@ -1,12 +1,12 @@
 import assert from 'node:assert/strict';
+import { openTab } from './ui.mjs';
 
 export default async function (page) {
-	await page.waitForFunction(() => document.querySelector('[data-testid="fdl-badge"]')?.textContent === 'FDL');
+	await page.waitForFunction(() => document.querySelector('[role="tab"]')?.textContent === 'Design');
 	await page.waitForSelector('[data-testid="editor-script"] .cm-content');
 	await page.waitForSelector('[data-testid="js-api-pane"]');
 
-	const sdkStatus = await page.$eval('[data-testid="sdk-status"]', el => el.textContent);
-	assert.match(sdkStatus ?? '', /SDK 24\.0\.0\.1100/);
+	await page.waitForSelector('[data-sdk="24.0.0.1100"]');
 
 	// 1. 직접 타이핑 `this.` → 자동완성 팝업 즉시 표시 확인
 	const beforeTyping = await page.$eval('[data-testid="editor-script"] .cm-content', el => el.textContent ?? '');
@@ -23,12 +23,8 @@ export default async function (page) {
 	await page.keyboard.press('Escape');
 	await page.evaluate(() => { window.ackDelayMs = 60; });
 	await page.keyboard.type('XYZ');
-	await page.evaluate(() => {
-		[...document.querySelectorAll('.fnx-tab')].find(el => el.textContent === 'Source')?.click();
-	});
-	await page.evaluate(() => {
-		[...document.querySelectorAll('.fnx-tab')].find(el => el.textContent === 'Script')?.click();
-	});
+	await openTab(page, 'Source');
+	await openTab(page, 'Script');
 	await page.waitForFunction(() => window.getMockState().docScript.includes('this.XYZ'));
 	await page.evaluate(() => { window.ackDelayMs = 5; });
 
@@ -57,9 +53,7 @@ export default async function (page) {
 	await page.waitForFunction(() => window.getMockState().docScript.includes('/*ok*/'));
 
 	// 4. Source 탭 전환 → `<` 및 `<Button ` 자동완성 팝업 표시 확인
-	await page.evaluate(() => {
-		[...document.querySelectorAll('.fnx-tab')].find(el => el.textContent === 'Source')?.click();
-	});
+	await openTab(page, 'Source');
 	await page.waitForSelector('[data-testid="editor-source"] .cm-content');
 	await page.click('[data-testid="editor-source"] .cm-content');
 	await page.keyboard.press('End');

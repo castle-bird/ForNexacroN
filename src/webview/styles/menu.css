@@ -1,0 +1,36 @@
+.context-menu { position: fixed; z-index: 200; min-width: 170px; padding: 4px; border-radius: 5px; background: var(--vscode-menu-background, var(--vscode-dropdown-background)); color: var(--vscode-menu-foreground, var(--vscode-foreground)); border: 1px solid var(--vscode-menu-border, var(--vscode-panel-border)); box-shadow: 0 4px 16px var(--vscode-widget-shadow, rgba(0, 0, 0, .25)); }
+.context-menu button { display: flex; align-items: center; justify-content: space-between; gap: 24px; width: 100%; padding: 5px 8px; border-radius: 3px; font-size: 12px; text-align: left; color: inherit; background: none; border: 0; cursor: pointer; }
+/* 설정 메뉴의 "애니메이션"이 root의 data-animation으로 끈다(아래 [data-animation="off"] 규칙) */
+/* 투명도만 바꾼다: transform을 쓰면 열리는 동안 메뉴 위치·팝업 크기를 재는 코드(하위 메뉴 자리, 팝업 맞춤 크기)가 어긋난다 */
+.context-menu { animation: menu-in .12s ease-out; }
+@keyframes menu-in { from { opacity: 0; } }
+@keyframes popup-in { from { opacity: 0; } }
+[data-animation="off"] :is(.tab-pill, .context-menu, .popup[open], .tree-row, button.icon, .context-menu button, .palette-list button, .tab-bar button, .kv tr) { animation: none; transition: none; }
+.context-menu button:hover, .context-menu button:focus { outline: none; background: var(--vscode-menu-selectionBackground, var(--vscode-list-hoverBackground)); color: var(--vscode-menu-selectionForeground, inherit); }
+.context-menu button:disabled { opacity: .45; cursor: default; background: none; }
+.context-menu kbd { font: inherit; opacity: .7; }
+.context-menu .menu-detail { max-width: 220px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; opacity: .6; }
+.context-menu .menu-separator { height: 1px; margin: 4px 2px; background: var(--vscode-menu-separatorBackground, var(--vscode-panel-border)); }
+
+/* 입력칸 + 고를 값 목록(ui/combo.tsx) */
+.combo-list { position: fixed; z-index: 2147483647; max-height: 220px; overflow-y: auto; margin: 0; padding: 3px; list-style: none; box-sizing: border-box; border-radius: 4px; font: inherit;
+	background: var(--vscode-editorSuggestWidget-background, var(--vscode-dropdown-background, #fff)); color: var(--vscode-editorSuggestWidget-foreground, var(--vscode-dropdown-foreground, #000));
+	border: 1px solid var(--vscode-editorSuggestWidget-border, var(--vscode-focusBorder)); box-shadow: 0 3px 10px var(--vscode-widget-shadow, rgba(0, 0, 0, .25)); }
+.combo-list li { padding: 2px 8px; border-radius: 3px; cursor: pointer; white-space: nowrap; }
+.combo-list li.current { font-weight: 600; }
+.combo-list li[aria-selected="true"], .combo-list li:hover { background: var(--vscode-list-activeSelectionBackground, #0060c0); color: var(--vscode-list-activeSelectionForeground, #fff); }
+
+/* 잠깐 뜨는 알림(ui/toast.tsx): 캔버스 hover와 같은 파란 파스텔(focusBorder 15% + 흰색)이라 어두운 테마에서도 눈에 띈다 */
+.toast {
+	position: fixed; right: 16px; bottom: 16px; z-index: 1000; max-width: min(420px, calc(100vw - 32px)); box-sizing: border-box; padding: 12px 16px; border-radius: 6px;
+	font-size: calc(var(--vscode-font-size) + 2px); line-height: 1.4; color: color-mix(in srgb, var(--vscode-focusBorder) 30%, #000);
+	background: color-mix(in srgb, var(--vscode-focusBorder) 15%, #fff); border: 1px solid color-mix(in srgb, var(--vscode-focusBorder) 45%, #fff);
+	box-shadow: 0 2px 10px var(--vscode-widget-shadow, #0006); animation: toast-in .15s ease-out; white-space: pre-line;
+}
+/* 값: 웹뷰 기본 code 색(노란 textPreformat)은 연한 배경에서 안 보여서 흰 칩에 진한 남색 */
+.toast code { padding: 1px 6px; border-radius: 3px; font-family: var(--vscode-editor-font-family, monospace); font-size: .92em; font-weight: 600; color: color-mix(in srgb, var(--vscode-focusBorder) 55%, #000); background: #fff; border: 1px solid color-mix(in srgb, var(--vscode-focusBorder) 35%, #fff); }
+@keyframes toast-in { from { opacity: 0; transform: translateY(6px); } }
+.toast-error { color: color-mix(in srgb, var(--vscode-errorForeground, #c72e0f) 45%, #000); background: color-mix(in srgb, var(--vscode-errorForeground, #c72e0f) 12%, #fff); border-color: color-mix(in srgb, var(--vscode-errorForeground, #c72e0f) 45%, #fff); }
+.context-menu .menu-label { display: inline-flex; align-items: center; gap: 6px; }
+.context-menu .menu-label .codicon { font-size: 14px; }
+.context-menu .menu-hint { padding: 4px 12px; color: var(--vscode-descriptionForeground); font-size: 12px; cursor: default; user-select: none; }

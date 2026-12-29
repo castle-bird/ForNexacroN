@@ -2,10 +2,12 @@ import { useEffect, useRef, useState } from 'react';
 import { planAttributes } from '../../core/designEdit';
 import type { DatasetSummary } from '../../core/protocol';
 import type { TextEditPlan } from '../../core/xfdl';
-import { indices } from './componentTools';
+import { indices } from '../design/components';
+import { useDesign } from '../design/designContext';
+import { notify, useEditorStore } from '../store';
 import {
 	cellOf, codeNotice, columnsOf, idProblem, memberIdProblem, newColumn, newRow, references, remove, renameData, setCell, storedCells,
-} from './datasetTools';
+} from '../design/datasetTools';
 import { Choice, TextField } from './fields';
 
 const columnTypes = ['STRING', 'INT', 'FLOAT', 'BIGDECIMAL', 'DATE', 'TIME', 'DATETIME', 'BLOB'];
@@ -82,7 +84,18 @@ export function ObjectList({ form, globals, open, add }: {
 	);
 }
 
-export function DatasetEditor({ xml, form, dataset, message, apply, fail, notify, close }: {
+/** The Dataset that is open in the editor, if any. */
+export function DatasetPopup() {
+	const { xml, form, editing, setEditing, apply } = useDesign();
+	const toast = useEditorStore(state => state.toast);
+	const dataset = editing === undefined ? undefined : form?.element.querySelectorAll(':scope > Objects > Dataset')[editing];
+	return form && dataset && (
+		<DatasetEditor key={editing} xml={xml} form={form.element} dataset={dataset} message={toast?.message ?? ''}
+			apply={apply} fail={message => notify(message, true)} notify={notify} close={() => setEditing(undefined)} />
+	);
+}
+
+function DatasetEditor({ xml, form, dataset, message, apply, fail, notify, close }: {
 	xml: string;
 	form: Element;
 	dataset: Element;

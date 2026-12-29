@@ -1,9 +1,10 @@
 import assert from 'node:assert/strict';
+import { field, openTab, pickType, pressInspector } from './ui.mjs';
 
 export default async function (page) {
 	page.setDefaultTimeout(4000);
 	await page.waitForSelector('[data-testid="editor-script"]');
-	await page.waitForFunction(() => document.querySelector('[data-testid="sdk-status"]').textContent.includes('24.0'));
+	await page.waitForSelector('[data-sdk^="24"]');
 	await page.evaluate(() => {
 		window.loadForm('<FDL><Form id="Main" width="700" height="500"><Layouts><Layout>' +
 			'<Tab id="Tabs" tabindex="1" left="10" top="10" width="300" height="200" onchanged="Tabs_onchanged"><Tabpages>' +
@@ -17,8 +18,8 @@ export default async function (page) {
 			'<Script type="xscript5.1"><![CDATA[this.fnA = function() { this.Tabs.First.form.Name.set_value(""); };]]></Script></Form></FDL>');
 		window.send({ type: 'projectInfo', project: { projectName: 'sample', xprjPath: '', screenIds: [], servicePrefixes: [], toolsFound: true,
 			sdkFound: true, globalDatasets: [], components: ['Button', 'Edit', 'Tab'] } });
-		document.querySelector('.fnx-tab').click();
 	});
+	await openTab(page, 'Design');
 	const text = () => page.evaluate(() => window.getMockState().docText);
 	const has = part => page.waitForFunction(value => window.getMockState().docText.includes(value), {}, part);
 	const component = id => 'pierce/[data-component="' + id + '"]';
@@ -29,21 +30,22 @@ export default async function (page) {
 	assert.equal(await page.$(component('Name')), null);
 
 	// The palette only offers registered types, and a new component lands in the open page.
-	await page.click('.fnx-design-bar button');
-	assert.deepEqual(await page.$$eval('.fnx-palette button', nodes => nodes.map(node => node.textContent)), ['Button', 'Edit', 'Tab']);
-	await page.click('.fnx-palette button');
+	await page.click('[aria-label="Palette"]');
+	await page.waitForSelector('.palette-pane');
+	assert.deepEqual(await page.$$eval('.palette-pane [data-type]', nodes => nodes.map(node => node.dataset.type)), ['Button', 'Edit', 'Tab']);
+	await pickType(page, 'Button');
 	const box = await (await page.$('pierce/.page')).boundingBox();
 	await page.mouse.click(box.x + 40, box.y + 50);
 	await has('<Tabpage id="Second" text="둘"><Layouts><Layout><Button id="Button00" taborder="0" text="Button00" left="40" top="50"');
 	await page.click(component('Button00'), { count: 2 });
 	await has('this.Tabs_Second_Button00_onclick = function');
-	await page.evaluate(() => document.querySelector('.fnx-tab').click());
+	await openTab(page, 'Design');
 
 	await page.click(tab('Main/Tabs/First'));
 	await page.waitForSelector(component('Name'));
 	assert.equal(await page.$(component('Button00')), null);
 	assert.match(await page.$eval('.fnx-property-type', node => node.textContent), /Tabpage · First/);
-	const id = '.fnx-properties label:first-of-type input';
+	const id = field('id');
 	await page.click(id, { count: 3 });
 	await page.keyboard.type('Second');
 	await page.keyboard.press('Enter');
@@ -59,14 +61,14 @@ export default async function (page) {
 	const before = await text();
 	await page.click(tab('Main/Tabs/Main1'));
 	await page.keyboard.press('Delete');
-	await page.waitForSelector('.fnx-banner-err');
+	await page.waitForSelector('.toast-error');
 	await page.click(component('Kinds'));
 	await page.keyboard.press('Delete');
-	await page.waitForFunction(() => document.querySelector('.fnx-banner-err')?.textContent.includes('Box'));
+	await page.waitForFunction(() => document.querySelector('.toast-error')?.textContent.includes('Box'));
 	assert.equal(await text(), before);
 
 	await page.click(component('Tabs'), { offset: { x: 250, y: 100 } });
-	await page.$$eval('.fnx-properties button', nodes => nodes.find(node => node.textContent === '+ Tabpage').click());
+	await pressInspector(page, '+ Tabpage');
 	await has('<Tabpage id="Tabpage1" text="Tabpage1"><Layouts><Layout/></Layouts></Tabpage>');
 	await page.waitForSelector(tab('Main/Tabs/Tabpage1') + '[aria-selected=true]');
 	await page.keyboard.press('Delete');
@@ -89,11 +91,10 @@ export default async function (page) {
 	await page.focus(tab('Main/Tabs/Second'));
 	await page.keyboard.press('Enter');
 	await page.waitForSelector(tab('Main/Tabs/Second') + '[aria-selected=true]');
-	await page.click('.fnx-design-bar button');
-	await page.click('.fnx-palette button');
+	await pickType(page, 'Button');
 	await page.click(tab('Main/Tabs/Main1'), { count: 2 });
 	await page.waitForSelector(tab('Main/Tabs/Main1') + '[aria-selected=true]');
-	assert.equal(await page.$eval('.fnx-tabs .active', node => node.textContent), 'Design');
+	assert.equal(await page.$eval('.canvas-frame [role="tab"].active', node => node.textContent), 'Design');
 	assert.equal(await text(), before);
 
 	// A renamed page stays open after the selection moves away.

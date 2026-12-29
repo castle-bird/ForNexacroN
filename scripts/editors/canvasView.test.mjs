@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { openTab } from './ui.mjs';
 
 export default async function (page) {
 	page.setDefaultTimeout(4000);
@@ -8,8 +9,8 @@ export default async function (page) {
 			'<Button id="A" left="100" top="100" width="100" height="40"/>' +
 			'<Div id="Box" left="260" top="80" width="300" height="200"><Layouts><Layout><Edit id="B" left="40" top="100" width="100" height="24"/></Layout></Layouts></Div>' +
 			'</Layout></Layouts></Form></FDL>');
-		document.querySelector('.fnx-tab').click();
 	});
+	await openTab(page, 'Design');
 	const center = async id => {
 		const box = await (await page.waitForSelector('pierce/[data-component="' + id + '"]')).boundingBox();
 		return [box.x + box.width / 2, box.y + box.height / 2];

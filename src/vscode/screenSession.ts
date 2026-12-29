@@ -19,6 +19,7 @@ import { applyTextEdit } from './documentEdit';
 import type { DeployController } from './deploy';
 import { LinkedFiles } from './links';
 import { getEditorSettings, getMetaCacheDir, pickProjectRoot, resolveInstall } from './setup';
+import type { ViewSettingsStore } from './viewSettings';
 
 export const VIEW_TYPE = 'for-nexacro-n.designer';
 
@@ -41,10 +42,12 @@ export class ScreenSession {
 		private readonly document: vscode.TextDocument,
 		private readonly panel: vscode.WebviewPanel,
 		private readonly deploy: DeployController,
+		private readonly view: ViewSettingsStore,
 	) {
 		this.links = new LinkedFiles(document, context.workspaceState, msg => this.post(msg), () => this.project);
 		this.disposables.push(
 			this.links,
+			view.onChange(values => this.post({ type: 'viewSettings', values })),
 			deploy.onStatus(({ project, status, message }) => {
 				if (this.project?.xprjPath === project) {
 					this.post({ type: 'buildStatus', status, message });
@@ -103,6 +106,7 @@ export class ScreenSession {
 			return;
 		}
 		if (msg.type === 'ready') {
+			this.post({ type: 'viewSettings', values: this.view.get() });
 			void this.links.reload();
 			void this.checkFileLock();
 			await this.refreshEncodingWarning(false);
@@ -115,6 +119,8 @@ export class ScreenSession {
 			this.enqueueEdit(() => this.applyCodeChange(msg.requestId, msg.target, msg.version, msg.text));
 		} else if (msg.type === 'openInclude') {
 			await this.openIncludeFile(msg.specifier, msg.line);
+		} else if (msg.type === 'setViewSettings') {
+			await this.view.update(msg.values);
 		} else if (msg.type === 'openSetup') {
 			await vscode.commands.executeCommand('for-nexacro-n.setup');
 		} else if (msg.type === 'openQuickView' && this.project) {

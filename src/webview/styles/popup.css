@@ -1,0 +1,105 @@
+.popup {
+	position: fixed; inset: 0; margin: auto; box-sizing: border-box; padding: 0;
+	overflow: hidden; min-width: min(400px, calc(100vw - 32px)); min-height: 260px;
+	max-width: calc(100vw - 16px); max-height: calc(100vh - 16px);
+	border: 1px solid var(--vscode-widget-border, var(--vscode-panel-border));
+	border-radius: 8px; color: var(--vscode-foreground); background: var(--vscode-editor-background);
+	box-shadow: 0 14px 40px rgba(0, 0, 0, .4), 0 2px 10px rgba(0, 0, 0, .15);
+}
+.popup::backdrop { display: none; }
+/* 팝업 입력칸(input·select·textarea)은 모두 VS Code 편집기 글꼴(editor.fontFamily). 칸마다 따로 꾸민 규칙은 크기만 정한다 */
+.popup :is(input, select, textarea) { font-family: var(--vscode-editor-font-family); }
+.popup[open] { display: flex; flex-direction: column; }
+.popup-title {
+	flex: none; height: 38px; display: flex; align-items: center; justify-content: space-between;
+	padding: 0 10px 0 12px; border-bottom: 1px solid var(--vscode-panel-border);
+	background: var(--vscode-titleBar-activeBackground, var(--vscode-sideBar-background));
+	font-weight: 600; font-size: 13px; cursor: move; user-select: none; touch-action: none;
+}
+.popup-title-left { display: flex; align-items: center; gap: 8px; min-width: 0; flex: 1; }
+.popup-badge {
+	/* 높이를 정하고 글자 줄 높이를 같게: 글꼴의 위·아래 여백 차이로 아래가 좁아 보이지 않게 */
+	display: inline-block; height: 18px; line-height: 18px; padding: 0 6px; border-radius: 3px;
+	font-size: 11px; font-weight: 600; background: var(--vscode-badge-background); color: var(--vscode-badge-foreground);
+}
+.popup-close {
+	width: 24px; height: 24px; border: none; background: none; border-radius: 4px;
+	cursor: pointer; opacity: .7; display: flex; align-items: center; justify-content: center;
+	transition: background-color .15s ease, opacity .15s ease;
+}
+.popup-close:hover { opacity: 1; background: var(--vscode-toolbar-hoverBackground); }
+/* 제목줄의 id: 평소엔 글자처럼(점선 밑줄 = 고칠 수 있음), 누르면 입력칸 */
+.data-editor-id {
+	field-sizing: content; min-width: 160px; max-width: 320px; padding: 2px 4px; font-family: var(--vscode-editor-font-family); font-size: 12px; font-weight: 600;
+	cursor: text; border-radius: 3px; color: var(--vscode-foreground); background: transparent;
+	border: 1px solid transparent; border-bottom: 1px dashed var(--vscode-descriptionForeground);
+}
+.data-editor-id:hover { background: var(--vscode-input-background); }
+.data-editor-id:focus { border: 1px solid var(--vscode-focusBorder); background: var(--vscode-input-background); outline: none; }
+.popup-meta { flex: none; font-weight: 400; font-size: 12px; color: var(--vscode-descriptionForeground); }
+.popup .error { margin: 6px 14px 8px; font-size: 12px; }
+.popup-resize { position: absolute; z-index: 2; touch-action: none; }
+.popup-resize.resize-n, .popup-resize.resize-s { left: 12px; right: 12px; height: 7px; cursor: ns-resize; }
+.popup-resize.resize-n { top: 0; }
+.popup-resize.resize-s { bottom: 0; }
+.popup-resize.resize-e, .popup-resize.resize-w { top: 12px; bottom: 12px; width: 7px; cursor: ew-resize; }
+.popup-resize.resize-e { right: 0; }
+.popup-resize.resize-w { left: 0; }
+.popup-resize.resize-nw, .popup-resize.resize-ne, .popup-resize.resize-sw, .popup-resize.resize-se { width: 14px; height: 14px; }
+.popup-resize.resize-nw { top: 0; left: 0; cursor: nwse-resize; }
+.popup-resize.resize-ne { top: 0; right: 0; cursor: nesw-resize; }
+.popup-resize.resize-sw { bottom: 0; left: 0; cursor: nesw-resize; }
+.popup-resize.resize-se { bottom: 0; right: 0; cursor: nwse-resize; }
+
+/* 컬럼·키가 많을 수 있어 넉넉하게, 넘치면 표만 스크롤 */
+.data-editor { width: min(800px, calc(100vw - 32px)); height: min(640px, calc(100vh - 32px)); }
+.data-editor-body {
+	flex: 1; min-height: 0; margin: 12px; display: flex; flex-direction: column;
+	overflow: hidden;
+	border: 1px solid var(--vscode-panel-border); border-radius: 6px; background: var(--vscode-editor-background);
+}
+.data-editor-tools {
+	flex: none; display: flex; align-items: center; gap: 4px; padding: 6px 8px;
+	border-bottom: 1px solid var(--vscode-panel-border); background: var(--vscode-sideBar-background);
+}
+/* scrollbar-gutter: 세로 스크롤바 자리를 늘 비워 둬서 행이 늘어 스크롤바가 생겨도 표 폭(마지막 열)이 흔들리지 않는다 */
+.data-editor-table-wrap {
+	flex: 1; min-height: 0; overflow: auto; position: relative; scrollbar-gutter: stable;
+}
+.data-editor-body table { border-collapse: collapse; table-layout: fixed; }
+/* 가로선만, 왼쪽 정렬, 머리글은 작고 흐리게 */
+.data-editor-body th, .data-editor-body td { padding: 0; border: 0; border-bottom: 1px solid var(--vscode-panel-border); text-align: left; }
+.data-editor-body th {
+	position: relative; height: 28px; padding: 0 8px;
+	background: var(--vscode-sideBarSectionHeader-background, var(--vscode-sideBar-background));
+	font-weight: 500; font-size: 11px; color: var(--vscode-descriptionForeground);
+}
+.data-editor-body th:first-child, .data-editor-body td:first-child { text-align: center; }
+.data-editor-body td { height: 30px; }
+.data-editor-body tbody tr:hover:not(.selected) { background: var(--vscode-list-hoverBackground); }
+.data-col-resizer { position: absolute; top: 0; right: -4px; bottom: 0; width: 8px; z-index: 3; cursor: col-resize; touch-action: none; }
+.data-col-resizer:hover { background: var(--vscode-sash-hoverBorder, var(--vscode-focusBorder)); }
+.data-editor-body tr.selected { background: var(--vscode-list-activeSelectionBackground); }
+.data-editor-body tr.drop-before { box-shadow: inset 0 2px var(--vscode-focusBorder); }
+.data-editor-body tr.drop-after { box-shadow: inset 0 -2px var(--vscode-focusBorder); }
+.data-row-handle { width: 100%; padding: 4px 0; border: 0; background: none; cursor: grab; user-select: none; touch-action: none; display: inline-flex; align-items: center; justify-content: center; gap: 2px; font-size: 11px; color: var(--vscode-descriptionForeground); }
+.data-row-handle .codicon { font-size: 12px; }
+.data-row-handle:active { cursor: grabbing; }
+.data-editor-body input:not([type="checkbox"]), .data-editor-body select {
+	box-sizing: border-box; width: 100%; min-width: 0; padding: 4px 8px; border: 0;
+	color: var(--vscode-input-foreground); background: transparent; font-size: 12px;
+}
+.data-editor-body input:focus, .data-editor-body select:focus {
+	background: var(--vscode-input-background); outline: 1px solid var(--vscode-focusBorder); outline-offset: -1px;
+}
+.data-editor-body input[type="checkbox"]:not(.switch) { margin-left: 10px; }
+/* dataType: 알약 모양 select */
+.data-editor .data-editor-body select { width: auto; min-width: 90px; height: 22px; padding: 0 6px 0 10px; margin-left: 6px; border-radius: 11px; border: 1px solid var(--vscode-input-border, var(--vscode-panel-border)); cursor: pointer; }
+/* 켜고 끄는 값(encYN): 스위치(input.switch, 아래 공통) */
+.data-editor .data-editor-body input.switch { vertical-align: middle; margin-left: 8px; }
+.data-editor-actions { display: flex; justify-content: flex-end; align-items: center; gap: 8px; padding: 0 12px 12px; }
+.actions-hint { margin-right: auto; font-size: 12px; color: var(--vscode-descriptionForeground); }
+/* 글자 있는 도구 버튼(컬럼 추가·삭제) */
+.btn-tool { display: inline-flex; align-items: center; gap: 4px; height: 24px; padding: 0 8px; border: 0; border-radius: 4px; background: none;
+	color: var(--vscode-foreground); font: inherit; font-size: 12px; cursor: pointer; }
+.btn-tool:hover:not(:disabled) { background: var(--vscode-toolbar-hoverBackground); }

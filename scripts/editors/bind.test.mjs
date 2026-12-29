@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { openTab } from './ui.mjs';
 
 export default async function (page) {
 	page.setDefaultTimeout(4000);
@@ -13,14 +14,14 @@ export default async function (page) {
 			projectName: 'sample', xprjPath: '', screenIds: [], servicePrefixes: [], toolsFound: true, sdkFound: true,
 			globalDatasets: [{ id: 'gdsCode', columns: ['CODE', 'LABEL'] }],
 		} });
-		document.querySelector('.fnx-tab').click();
 	});
+	await openTab(page, 'Design');
 	const has = part => page.waitForFunction(value => window.getMockState().docText.includes(value), {}, part);
 	const label = name => '[aria-label="' + name + '"]';
 
 	// The runtime only resolves a nested component through its own form.
 	await page.click('pierce/[data-component="Name"]');
-	await page.click('.fnx-inspector-tabs button:nth-child(3)');
+	await openTab(page, 'Bind');
 	const click = name => page.evaluate(value =>
 		[...document.querySelectorAll('.fnx-binds button')].find(button => button.textContent === value).click(), name);
 	const version = await page.evaluate(() => window.getMockState().docVersion);
@@ -43,7 +44,7 @@ export default async function (page) {
 	for (const id of ['Name', 'Box']) {
 		await page.click('pierce/[data-component="' + id + '"]', { offset: { x: 5, y: id === 'Box' ? 80 : 5 } });
 		await page.keyboard.press('Delete');
-		await page.waitForSelector('.fnx-banner-err');
+		await page.waitForSelector('.toast-error');
 	}
 	assert.equal(await page.evaluate(() => window.getMockState().docText), before);
 

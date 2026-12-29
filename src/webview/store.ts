@@ -2,55 +2,121 @@ import { create } from 'zustand';
 import type { LinkTarget } from '../core/links';
 import type { SdkMetaIndex } from '../core/metainfoTypes';
 import type { XcssFile } from '../core/xcss';
-import type { DocumentPayload, IncludedScriptInfo, ProjectSummary } from '../core/protocol';
+import type { BuildStatus, DocumentPayload, IncludedScriptInfo, ProjectSummary, ToWebview } from '../core/protocol';
+import { defaultViewSettings, type ViewSettings } from '../core/viewSettings';
+import { post } from './host';
 
-type EditorTab = 'script' | 'source' | 'design' | LinkTarget;
+export type EditorTab = 'script' | 'source' | 'design' | LinkTarget;
+export type InspectorTab = 'Property' | 'Event' | 'Bind' | 'Style';
 
 interface EditorState {
 	doc?: DocumentPayload;
+	/** Source text that the host has not confirmed yet. */
+	draft?: { text: string; version?: number };
 	meta?: SdkMetaIndex;
 	metaSource: 'loading' | 'cache' | 'parsed' | 'missing';
 	project?: ProjectSummary;
 	includes: IncludedScriptInfo[];
 	styles: XcssFile[];
+	/** Theme CSS from the last QuickView build. */
+	theme?: string;
+	build: { status: BuildStatus; message?: string };
+	locked: boolean;
+	view: ViewSettings;
 	/** Selected component keys. Kept here so the selection survives a tab change. */
 	selected: string[];
 	activeTab: EditorTab;
+	inspectorTab: InspectorTab;
+	paletteOpen: boolean;
 	apiPanelOpen: boolean;
+	/** Script position to show once the editor has this text. */
+	jump?: { script: string; cursor: number };
 	errorBanner?: string;
-	setDocument: (doc: DocumentPayload) => void;
-	setMeta: (meta: SdkMetaIndex | undefined, source: 'cache' | 'parsed' | 'missing') => void;
-	setProject: (project: ProjectSummary | undefined) => void;
-	setIncludes: (files: IncludedScriptInfo[]) => void;
-	setStyles: (files: XcssFile[]) => void;
+	toast?: { message: string; error: boolean; key: number };
 	setSelected: (keys: string[]) => void;
 	setActiveTab: (tab: EditorTab) => void;
-	toggleApiPanel: () => void;
 	setErrorBanner: (message?: string) => void;
+	setView: (values: Partial<ViewSettings>) => void;
 }
 
 export const useEditorStore = create<EditorState>(set => ({
-	doc: undefined,
-	meta: undefined,
 	metaSource: 'loading',
-	project: undefined,
 	includes: [],
 	styles: [],
+	build: { status: 'idle' },
+	locked: false,
+	view: defaultViewSettings,
 	selected: [],
 	activeTab: 'source',
+	inspectorTab: 'Property',
+	paletteOpen: false,
 	apiPanelOpen: true,
-	errorBanner: undefined,
-	setDocument: doc => set(state => ({
-		doc,
-		// 최초 로드 시 Script 블록이 있으면 Script 탭, 아니면 Source 탭을 유지
-		activeTab: state.doc ? state.activeTab : (doc.hasScriptBlock ? 'script' : 'source'),
-	})),
-	setMeta: (meta, source) => set({ meta, metaSource: source }),
-	setProject: project => set({ project }),
-	setIncludes: files => set({ includes: files }),
-	setStyles: files => set({ styles: files }),
 	setSelected: selected => set({ selected }),
 	setActiveTab: activeTab => set({ activeTab }),
-	toggleApiPanel: () => set(state => ({ apiPanelOpen: !state.apiPanelOpen })),
 	setErrorBanner: errorBanner => set({ errorBanner }),
+	setView: values => {
+		set(state => ({ view: { ...state.view, ...values } }));
+		post({ type: 'setViewSettings', values });
+	},
 }));
+
+let toastKey = 0;
+
+export function notify(message: string, error = false) {
+	useEditorStore.setState({ toast: message ? { message, error, key: ++toastKey } : undefined });
+}
+
+/** The newest Source text, including edits the host has not confirmed yet. */
+export function currentText({ doc, draft }: EditorState) {
+	return draft && (draft.version === undefined || draft.version > (doc?.version ?? 0)) ? draft.text : doc?.text;
+}
+
+function receive(message: ToWebview) {
+	const set = useEditorStore.setState;
+	switch (message.type) {
+		case 'document':
+			set(state => ({
+				doc: message,
+				activeTab: state.doc ? state.activeTab : message.hasScriptBlock ? 'script' : 'source',
+			}));
+			break;
+		case 'codeAck':
+			set(message.ok ? { errorBanner: undefined } : { errorBanner: message.error, jump: undefined });
+			break;
+		case 'metainfo':
+			set({ meta: message.meta, metaSource: message.source });
+			break;
+		case 'projectInfo':
+			set({ project: message.project });
+			break;
+		case 'includes':
+			set({ includes: message.files });
+			break;
+		case 'buildStatus':
+			set({ build: message });
+			break;
+		case 'designTheme':
+			set({ theme: message.css });
+			break;
+		case 'styles':
+			set({ styles: message.files });
+			break;
+		case 'fileLock':
+			set({ locked: message.locked });
+			break;
+		case 'viewSettings':
+			set({ view: message.values });
+			break;
+	}
+}
+
+let started = false;
+window.addEventListener('message', ({ data }: MessageEvent<ToWebview | undefined>) => {
+	if (data?.type === 'viewSettings' && !started) {
+		started = true;
+		useEditorStore.setState({ apiPanelOpen: data.values.jsApiPanel });
+	}
+	if (data) {
+		receive(data);
+	}
+});

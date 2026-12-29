@@ -1,9 +1,10 @@
 import assert from 'node:assert/strict';
+import { openTab, pressInspector, waitSelected } from './ui.mjs';
 
 export default async function (page) {
 	page.setDefaultTimeout(4000);
 	await page.waitForSelector('[data-testid="editor-script"]');
-	await page.waitForFunction(() => document.querySelector('[data-testid="sdk-status"]').textContent.includes('24.0'));
+	await page.waitForSelector('[data-sdk^="24"]');
 	await page.evaluate(() => {
 		const script = 'this.Save_onclick = function(obj:nexacro.Button,e:nexacro.ClickEventInfo)\n{\n\tgfnAlert("x");\n\tthis.Tabs.Second.form.Name.set_value("");\n' +
 			'\tnexacro.open("pop", "Base::Popup.xfdl", this);\n};';
@@ -17,8 +18,7 @@ export default async function (page) {
 		window.send({ type: 'document', version: state.docVersion + 1, fileName: 'Sample.xfdl', isFdl: true, hasScriptBlock: true,
 			scriptText: script, jsVersion: 'es2015', text: state.docText });
 	});
-	const tab = name => page.evaluate(value => [...document.querySelectorAll('.fnx-tabs .fnx-tab')].find(node => node.textContent === value).click(), name);
-	const active = name => page.waitForFunction(value => document.querySelector('.fnx-tabs .active').textContent === value, {}, name);
+	const active = name => page.waitForFunction(value => document.querySelector('.canvas-frame [role="tab"].active').textContent === value, {}, name);
 	const editor = name => '[data-testid="editor-' + name + '"] .cm-content';
 	// Put the cursor on a word through the same coordinates a user clicks.
 	async function on(name, word, control = false) {
@@ -45,7 +45,7 @@ export default async function (page) {
 		}
 	}
 
-	await tab('Source');
+	await openTab(page, 'Source');
 	await on('source', 'Name');
 	await page.keyboard.press('F12');
 	await active('Design');
@@ -60,13 +60,13 @@ export default async function (page) {
 	await page.waitForFunction(() => document.querySelector('[data-testid="editor-script"] .cm-activeLine')?.textContent.startsWith('this.Save_onclick'));
 	await on('script', 'Tabs', true);
 	await active('Design');
-	await page.waitForFunction(() => document.querySelector('.fnx-design-bar strong').textContent === 'Tabs');
+	await waitSelected(page, 'Tabs');
 
 	const last = () => page.evaluate(() => window.sent.at(-1));
 	await page.click('pierce/[data-page="Main/Tabs/First"]');
-	await page.$$eval('.fnx-properties button', nodes => nodes.find(node => node.textContent === '열기').click());
+	await pressInspector(page, '열기');
 	assert.deepEqual(await last(), { type: 'openInclude', specifier: 'Base::Page.xfdl' });
-	await tab('Script');
+	await openTab(page, 'Script');
 	await on('script', 'Base::Popup', true);
 	assert.deepEqual(await last(), { type: 'openInclude', specifier: 'Base::Popup.xfdl' });
 	await on('script', 'gfnAlert');

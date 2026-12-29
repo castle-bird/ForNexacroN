@@ -2,8 +2,8 @@ import { useState } from 'react';
 import { coordinates, validPosition } from '../../core/designEdit';
 import { isFileUri } from '../../core/definition';
 import type { MetaEnumValue, MetaObject } from '../../core/metainfoTypes';
-import { valueProperty, type Component } from './componentTools';
-import { idProblem, memberIdProblem } from './datasetTools';
+import { valueProperty, type Component } from '../design/components';
+import { idProblem, memberIdProblem } from '../design/datasetTools';
 import { Choice, TextField } from './fields';
 
 function renameProblem({ element }: Component, id: string) {
@@ -49,7 +49,7 @@ export function PropertyPanel({ item, object, enums, change, rename, addPage, op
 			<div className="fnx-property-type">{type} · {element.id}</div>
 			<label>
 				<span>id</span>
-				<TextField value={element.id} commit={rename} validate={id => renameProblem(item, id)} />
+				<TextField label="id" value={element.id} commit={rename} validate={id => renameProblem(item, id)} />
 			</label>
 			{fields.map(name => {
 				const value = element.getAttribute(name) ?? '';
@@ -58,13 +58,13 @@ export function PropertyPanel({ item, object, enums, change, rename, addPage, op
 					<label key={name}>
 						<span>{name}</span>
 						{name === 'enable' ? (
-							<select value={value || 'true'} onChange={event => change({ enable: event.target.value })}>
+							<select aria-label={name} value={value || 'true'} onChange={event => change({ enable: event.target.value })}>
 								<option>true</option>
 								<option>false</option>
 							</select>
 						) : (
 							<span className="fnx-style-field">
-								<TextField value={value} commit={next => change({ [name]: next })}
+								<TextField label={name} value={value} commit={next => change({ [name]: next })}
 									validate={next => (coordinate && !validPosition(next)) || (name === 'taborder' && !/^\d+$/.test(next))
 										? '올바른 값을 입력해 주세요.' : undefined} />
 								{name === 'url' && isFileUri(value) && (

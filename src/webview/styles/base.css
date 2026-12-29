@@ -1,0 +1,158 @@
+html, body, #root { height: 100%; margin: 0; padding: 0; overflow: hidden; }
+body {
+	font-family: var(--vscode-font-family);
+	font-size: var(--vscode-font-size);
+	color: var(--vscode-foreground);
+	background: var(--vscode-editor-background);
+}
+button { font: inherit; color: inherit; }
+/* 입력 상자 높이 조절 손잡이는 어디서도 보이지 않게 */
+textarea { resize: none; }
+/* 스크롤바: VS Code 목록·편집기처럼 10px 막대, 테마 scrollbarSlider 색(캔버스는 canvas.css에서 따로) */
+::-webkit-scrollbar { width: 10px; height: 10px; }
+::-webkit-scrollbar-track, ::-webkit-scrollbar-corner { background: transparent; }
+::-webkit-scrollbar-thumb { background: var(--vscode-scrollbarSlider-background, rgba(121, 121, 121, .4)); }
+::-webkit-scrollbar-thumb:hover { background: var(--vscode-scrollbarSlider-hoverBackground, rgba(100, 100, 100, .7)); }
+::-webkit-scrollbar-thumb:active { background: var(--vscode-scrollbarSlider-activeBackground, rgba(191, 191, 191, .4)); }
+
+/*
+ * 기본 입력 컴포넌트(웹뷰 전체, 캔버스 제외). :where로 우선순위 0 → 표 안 입력칸·검색칸처럼 따로 꾸민 곳은 그대로.
+ * 높이 28px, 둥근 모서리 6px, 포커스는 테두리 + 옅은 링. 색은 VS Code 테마
+ */
+/* VS Code 색 변수가 html·body 어디에 있든 풀리도록 body에 */
+body {
+	--ctl-height: 28px; --ctl-radius: 6px;
+	--ctl-border: var(--vscode-input-border, var(--vscode-panel-border));
+	--ctl-ring: color-mix(in srgb, var(--vscode-focusBorder) 35%, transparent);
+}
+:where(input:not([type="checkbox"], [type="radio"], [type="file"], [type="range"], [type="color"]), select, textarea) {
+	box-sizing: border-box; font: inherit; color: var(--vscode-input-foreground); background: var(--vscode-input-background);
+	border: 1px solid var(--ctl-border); border-radius: var(--ctl-radius); transition: border-color .15s ease, box-shadow .15s ease;
+}
+:where(input:not([type="checkbox"], [type="radio"], [type="file"], [type="range"], [type="color"]), select) { height: var(--ctl-height); padding: 0 8px; }
+:where(textarea) { padding: 6px 8px; line-height: 1.45; }
+:where(input, select, textarea):focus-visible { outline: none; border-color: var(--vscode-focusBorder); box-shadow: 0 0 0 2px var(--ctl-ring); }
+:where(input, select, textarea):disabled { opacity: .5; cursor: default; }
+:where(input, textarea)::placeholder { color: var(--vscode-input-placeholderForeground); }
+/* 펼친 목록까지 꾸밀 수 있는 브라우저(Chromium base-select)에서만: 둥근 목록, 고른 값 강조. 아니면 기본 목록 */
+@supports (appearance: base-select) {
+	:where(select) { appearance: base-select; display: inline-flex; align-items: center; gap: 6px; overflow: hidden; cursor: pointer; }
+	:where(select) selectedcontent { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+	:where(select)::picker-icon { content: "\eab4"; flex: none; margin-left: auto; font: 14px/1 codicon; color: var(--vscode-descriptionForeground); }
+	:where(select)::picker(select) {
+		appearance: base-select; margin-top: 2px; padding: 4px; border-radius: 8px;
+		color: var(--vscode-dropdown-foreground, var(--vscode-foreground)); background: var(--vscode-dropdown-background, var(--vscode-input-background));
+		border: 1px solid var(--vscode-dropdown-border, var(--ctl-border)); box-shadow: 0 6px 20px var(--vscode-widget-shadow, rgba(0, 0, 0, .45));
+		/* 긴 목록(이미지 폴더 등)은 12줄(옵션 28px)까지만 펼치고 스크롤 */
+		box-sizing: border-box; max-height: calc(12 * 28px + 10px); overflow-y: auto;
+	}
+	:where(select) option { min-height: 24px; padding: 2px 8px; border-radius: 5px; gap: 8px; cursor: pointer; }
+	:where(select) option:is(:hover, :focus-visible) { outline: none; background: var(--vscode-list-hoverBackground); }
+	:where(select) option:checked {
+		background: color-mix(in srgb, var(--vscode-focusBorder) 28%, var(--vscode-dropdown-background, var(--vscode-input-background)));
+		color: var(--vscode-foreground); font-weight: 600;
+	}
+	:where(select) option::checkmark { content: "\eab2"; order: 1; margin-left: auto; font: 15px/1 codicon; }
+	:where(select) option:checked::checkmark { color: var(--vscode-foreground); }
+}
+/* 체크박스·라디오: 둥근 네모·원에 테마 강조색. 섹션 입력칸 규칙보다 우선하도록 일반 우선순위 */
+input[type="checkbox"]:not(.switch), input[type="radio"] {
+	appearance: none; flex: none; box-sizing: border-box; width: 16px; height: 16px; margin: 0; padding: 0; display: inline-grid; place-content: center;
+	vertical-align: middle; cursor: pointer; border: 1px solid var(--vscode-checkbox-border, var(--ctl-border));
+	background: var(--vscode-checkbox-background, var(--vscode-input-background)); transition: background-color .15s ease, border-color .15s ease;
+}
+input[type="checkbox"]:not(.switch) { border-radius: 4px; }
+input[type="radio"] { border-radius: 50%; }
+input[type="checkbox"]:not(.switch):is(:checked, :indeterminate) { background: var(--vscode-button-background); border-color: transparent; }
+input[type="checkbox"]:not(.switch):checked::before { content: "\eab2"; font: 12px/1 codicon; color: var(--vscode-button-foreground); }
+input[type="checkbox"]:not(.switch):indeterminate::before { content: ""; width: 8px; height: 2px; border-radius: 1px; background: var(--vscode-button-foreground); }
+input[type="radio"]:checked { border: 5px solid var(--vscode-button-background); background: var(--vscode-button-foreground); }
+input:is([type="checkbox"], [type="radio"]):focus-visible { outline: none; box-shadow: 0 0 0 2px var(--ctl-ring); }
+input:is([type="checkbox"], [type="radio"]):disabled { opacity: .5; cursor: default; }
+/* 검색칸 지우기(브라우저 기본 X) → VS Code Codicon close. 아이콘 모양만 바꾸고 동작(지우면 input 이벤트)은 그대로 */
+input[type="search"]::-webkit-search-cancel-button {
+	appearance: none; width: 16px; height: 16px; margin: 0 -4px 0 4px; cursor: pointer;
+	background: var(--vscode-icon-foreground, currentColor); mask: url('@vscode/codicons/src/icons/close.svg') center / 16px no-repeat;
+	opacity: .8;
+}
+input[type="search"]::-webkit-search-cancel-button:hover { opacity: 1; }
+/* 선택지가 몇 개뿐인 값(Span Direction 등): 버튼 묶음 */
+.segmented { display: inline-flex; align-self: flex-start; height: var(--ctl-height); box-sizing: border-box; border: 1px solid var(--ctl-border); border-radius: var(--ctl-radius); overflow: hidden; }
+.segmented button { display: flex; align-items: center; padding: 0 12px; border: 0; font-size: 12px; line-height: 1; background: none; cursor: pointer; color: var(--vscode-descriptionForeground); }
+.segmented button + button { border-left: 1px solid var(--ctl-border); }
+.segmented button:hover { background: var(--vscode-toolbar-hoverBackground); color: var(--vscode-foreground); }
+.segmented button[aria-checked="true"] { background: var(--vscode-button-background); color: var(--vscode-button-foreground); }
+.segmented button:focus-visible { outline: none; box-shadow: inset 0 0 0 2px var(--ctl-ring); }
+/* 빈 상태 안내(ui/emptyState.tsx): 가운데 아이콘 + 한 줄 문구 + 보조 문구. compact는 한 줄 */
+.empty { display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 24px 12px; text-align: center; color: var(--vscode-descriptionForeground); }
+.empty .codicon { font-size: 24px; opacity: .6; }
+.empty-text { font-size: 12px; color: var(--vscode-foreground); opacity: .85; }
+.empty-hint { font-size: 11px; opacity: .75; }
+.empty.compact { flex-direction: row; justify-content: flex-start; gap: 6px; padding: 4px 8px; text-align: left; }
+.empty.compact .codicon { font-size: 14px; }
+.error { color: var(--vscode-errorForeground); white-space: pre-wrap; }
+
+.btn {
+	display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+	box-sizing: border-box; min-width: 72px; height: 28px; padding: 0 12px;
+	font: inherit; font-size: 12px; font-weight: 500;
+	border: 1px solid transparent; border-radius: 4px; cursor: pointer; user-select: none;
+	transition: background-color .15s ease, border-color .15s ease, opacity .15s ease;
+}
+.btn-primary {
+	background: var(--vscode-button-background); color: var(--vscode-button-foreground);
+}
+.btn-primary:hover:not(:disabled) {
+	background: var(--vscode-button-hoverBackground);
+}
+.btn-secondary {
+	background: var(--vscode-button-secondaryBackground); color: var(--vscode-button-secondaryForeground);
+	border-color: var(--vscode-button-border, var(--vscode-panel-border));
+}
+.btn-secondary:hover:not(:disabled) {
+	background: var(--vscode-button-secondaryHoverBackground, var(--vscode-toolbar-hoverBackground));
+}
+.btn:disabled {
+	opacity: .45; cursor: default; pointer-events: none;
+}
+.btn-icon {
+	min-width: 26px; width: 26px; height: 26px; padding: 0; border-radius: 4px;
+	display: inline-flex; align-items: center; justify-content: center;
+	border: 1px solid var(--vscode-button-border, var(--vscode-panel-border));
+	color: var(--vscode-button-secondaryForeground); background: var(--vscode-button-secondaryBackground);
+	cursor: pointer; transition: background-color .15s ease;
+}
+.btn-icon:hover:not(:disabled) {
+	background: var(--vscode-button-secondaryHoverBackground, var(--vscode-toolbar-hoverBackground));
+}
+.btn-icon:disabled {
+	opacity: .45; cursor: default;
+}
+
+.fnx-tool-btn,
+.fnx-mini-btn {
+	height: 24px;
+	padding: 0 8px;
+	border: 1px solid var(--vscode-panel-border, #3c3c3c);
+	border-radius: var(--ctl-radius);
+	background: transparent;
+	color: var(--vscode-foreground, #cccccc);
+	font-size: 11px;
+	cursor: pointer;
+	white-space: nowrap;
+}
+
+.fnx-tool-btn:hover,
+.fnx-mini-btn:hover {
+	background: var(--vscode-toolbar-hoverBackground, #5a5d5e50);
+}
+
+.fnx-tool-btn:disabled,
+.fnx-mini-btn:disabled {
+	opacity: .45;
+	cursor: default;
+}
+
+.fnx-tool-btn.active {
+	border-color: var(--vscode-focusBorder, #007fd4);
+}

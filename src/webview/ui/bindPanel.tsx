@@ -2,8 +2,8 @@ import { useState } from 'react';
 import { planAttributes } from '../../core/designEdit';
 import type { DatasetSummary } from '../../core/protocol';
 import type { TextEditPlan } from '../../core/xfdl';
-import { indices, listFields, valueProperty, type Component } from './componentTools';
-import { newBind, remove } from './datasetTools';
+import { indices, listFields, valueProperty, type Component } from '../design/components';
+import { newBind, remove } from '../design/datasetTools';
 import { Choice } from './fields';
 
 function bindableProperties(type: string) {
