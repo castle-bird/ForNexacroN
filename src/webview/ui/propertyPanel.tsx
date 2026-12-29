@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { coordinates, validPosition } from '../../core/designEdit';
+import { isFileUri } from '../../core/definition';
 import type { MetaEnumValue, MetaObject } from '../../core/metainfoTypes';
 import { valueProperty, type Component } from './componentTools';
 import { idProblem, memberIdProblem } from './datasetTools';
@@ -13,13 +14,14 @@ function renameProblem({ element }: Component, id: string) {
 		: memberIdProblem(siblings.parentElement!.parentElement!, id);
 }
 
-export function PropertyPanel({ item, object, enums, change, rename, addPage }: {
+export function PropertyPanel({ item, object, enums, change, rename, addPage, open }: {
 	item: Component;
 	object?: MetaObject;
 	enums?: Record<string, MetaEnumValue[]>;
 	change: (values: Record<string, string | undefined>) => void;
 	rename: (id: string) => void;
 	addPage: () => void;
+	open: (uri: string) => void;
 }) {
 	const [query, setQuery] = useState('');
 	const [all, setAll] = useState(false);
@@ -61,9 +63,14 @@ export function PropertyPanel({ item, object, enums, change, rename, addPage }: 
 								<option>false</option>
 							</select>
 						) : (
-							<TextField value={value} commit={next => change({ [name]: next })}
-								validate={next => (coordinate && !validPosition(next)) || (name === 'taborder' && !/^\d+$/.test(next))
-									? '올바른 값을 입력해 주세요.' : undefined} />
+							<span className="fnx-style-field">
+								<TextField value={value} commit={next => change({ [name]: next })}
+									validate={next => (coordinate && !validPosition(next)) || (name === 'taborder' && !/^\d+$/.test(next))
+										? '올바른 값을 입력해 주세요.' : undefined} />
+								{name === 'url' && isFileUri(value) && (
+									<button type="button" className="fnx-mini-btn" onClick={() => open(value)}>열기</button>
+								)}
+							</span>
 						)}
 					</label>
 				);

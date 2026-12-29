@@ -383,7 +383,7 @@ export class ScreenSession {
 
 	private async openIncludeFile(specifier: string, line?: number): Promise<void> {
 		if (!this.project) {
-			void vscode.window.showWarningMessage('프로젝트(.xprj)를 찾지 못해 include 경로를 열 수 없습니다.');
+			void vscode.window.showWarningMessage('프로젝트(.xprj)를 찾지 못해 파일을 열 수 없습니다.');
 			return;
 		}
 		const resolved = await resolveServiceUriSafe(this.project, specifier);
@@ -392,6 +392,11 @@ export class ScreenSession {
 			return;
 		}
 		try {
+			if (/\.xfdl$/i.test(resolved)) {
+				// Opens the designer, unlike showTextDocument.
+				await vscode.commands.executeCommand('vscode.open', vscode.Uri.file(resolved));
+				return;
+			}
 			const doc = await vscode.workspace.openTextDocument(vscode.Uri.file(resolved));
 			const editor = await vscode.window.showTextDocument(doc, { preview: false });
 			if (line && line > 0) {

@@ -22,6 +22,7 @@ import type { SdkMetaIndex } from '../../core/metainfoTypes';
 import type { IncludedScriptInfo, JsVersion, ToExtension, ToWebview } from '../../core/protocol';
 import { planMinimalReplace } from '../../core/xfdl';
 import { lintXscript, preprocessXscript } from '../../core/xscript';
+import { definitionKeys } from './definitions';
 import { createScriptCompletion, createSourceCompletion, resolveScriptHover } from './completions';
 
 export interface CodeEditorHandle {
@@ -41,7 +42,7 @@ interface CodeEditorProps {
 	includes: readonly IncludedScriptInfo[];
 	post: (msg: ToExtension) => void;
 	onDraft?: (draft: { text: string; version?: number } | undefined) => void;
-	onOpenInclude: (specifier: string) => void;
+	onDefinition: (text: string, position: number) => boolean;
 }
 
 const extraKeys = Prec.high(keymap.of([
@@ -52,7 +53,7 @@ const extraKeys = Prec.high(keymap.of([
 let globalRequestId = 0;
 
 export const CodeEditor = forwardRef<CodeEditorHandle, CodeEditorProps>(function CodeEditor(
-	{ mode, value, version, readOnly = false, jsVersion, meta, includes, post, onOpenInclude, onDraft },
+	{ mode, value, version, readOnly = false, jsVersion, meta, includes, post, onDefinition, onDraft },
 	ref,
 ) {
 	const hostRef = useRef<HTMLDivElement | null>(null);
@@ -62,7 +63,7 @@ export const CodeEditor = forwardRef<CodeEditorHandle, CodeEditorProps>(function
 	const includesRef = useRef(includes);
 	const jsVersionRef = useRef(jsVersion);
 	const postRef = useRef(post);
-	const onOpenIncludeRef = useRef(onOpenInclude);
+	const onDefinitionRef = useRef(onDefinition);
 	const initialRef = useRef({ value, readOnly });
 	const syncRef = useRef<{
 		base: number;
@@ -76,7 +77,7 @@ export const CodeEditor = forwardRef<CodeEditorHandle, CodeEditorProps>(function
 	includesRef.current = includes;
 	jsVersionRef.current = jsVersion;
 	postRef.current = post;
-	onOpenIncludeRef.current = onOpenInclude;
+	onDefinitionRef.current = onDefinition;
 
 	useImperativeHandle(ref, () => ({
 		reveal(text, offset) {
@@ -273,27 +274,10 @@ export const CodeEditor = forwardRef<CodeEditorHandle, CodeEditorProps>(function
 						includesRef.current,
 					);
 				}),
-				EditorView.domEventHandlers({
-					mousedown(event, view) {
-						if (!(event.ctrlKey || event.metaKey)) {
-							return false;
-						}
-						const pos = view.posAtCoords({ x: event.clientX, y: event.clientY });
-						if (pos === null) {
-							return false;
-						}
-						const pre = preprocessXscript(view.state.doc.toString());
-						const hit = pre.includes.find(inc => pos >= inc.specStart && pos <= inc.specEnd);
-						if (hit) {
-							event.preventDefault();
-							onOpenIncludeRef.current(hit.specifier);
-							return true;
-						}
-						return false;
-					},
-				}),
 			);
 		}
+		// After the mode's own handlers, which know more about their calls.
+		extensions.push(definitionKeys((text, position) => onDefinitionRef.current(text, position)));
 
 		const state = EditorState.create({
 			doc: initialRef.current.value.replace(/\r\n/g, '\n'),

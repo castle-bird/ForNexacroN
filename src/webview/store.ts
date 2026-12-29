@@ -12,6 +12,8 @@ interface EditorState {
 	project?: ProjectSummary;
 	includes: IncludedScriptInfo[];
 	styles: XcssFile[];
+	/** Selected component keys. Kept here so the selection survives a tab change. */
+	selected: string[];
 	activeTab: EditorTab;
 	apiPanelOpen: boolean;
 	errorBanner?: string;
@@ -20,6 +22,7 @@ interface EditorState {
 	setProject: (project: ProjectSummary | undefined) => void;
 	setIncludes: (files: IncludedScriptInfo[]) => void;
 	setStyles: (files: XcssFile[]) => void;
+	setSelected: (keys: string[]) => void;
 	setActiveTab: (tab: EditorTab) => void;
 	toggleApiPanel: () => void;
 	setErrorBanner: (message?: string) => void;
@@ -32,6 +35,7 @@ export const useEditorStore = create<EditorState>(set => ({
 	project: undefined,
 	includes: [],
 	styles: [],
+	selected: [],
 	activeTab: 'source',
 	apiPanelOpen: true,
 	errorBanner: undefined,
@@ -44,6 +48,7 @@ export const useEditorStore = create<EditorState>(set => ({
 	setProject: project => set({ project }),
 	setIncludes: files => set({ includes: files }),
 	setStyles: files => set({ styles: files }),
+	setSelected: selected => set({ selected }),
 	setActiveTab: activeTab => set({ activeTab }),
 	toggleApiPanel: () => set(state => ({ apiPanelOpen: !state.apiPanelOpen })),
 	setErrorBanner: errorBanner => set({ errorBanner }),

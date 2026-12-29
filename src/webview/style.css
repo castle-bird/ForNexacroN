@@ -193,6 +193,14 @@ body,
 	background: radial-gradient(var(--vscode-panel-border, #464646) 1px, transparent 1px) 0 0 / 12px 12px;
 }
 
+.fnx-design-scroll[data-pan="ready"] * {
+	cursor: grab;
+}
+
+.fnx-design-scroll[data-pan="active"] * {
+	cursor: grabbing;
+}
+
 .fnx-design-body {
 	display: flex;
 	flex: 1;

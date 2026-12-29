@@ -15,6 +15,8 @@ import { columnMime, DatasetEditor, ObjectList } from './datasets';
 import { datasetsOf, dropColumn, insertInto, newDataset } from './datasetTools';
 import { handlerPrefix, renameComponent } from './renameComponent';
 import { ComponentBody } from './componentBody';
+import { useCanvasView, zoomLevels } from './canvasView';
+import { distanceLines, type Bounds } from './distance';
 import { PropertyPanel } from './propertyPanel';
 import type { CodeEditorHandle } from '../editor/codeEditor';
 import { allocator, baseLayout, copyItems, defaults, deletionBlock, indices, inspectable, newComponent, newPage, pasteItems, valueProperty, type Component } from './componentTools';
@@ -149,6 +151,9 @@ const canvasStyles = [
 	'.Grid tr:first-child { background:#edf1f6 }',
 	'#nexacontainer [data-drop=true] { outline:2px dashed #16825d; outline-offset:-2px }',
 	'#nexacontainer [data-movable=true] { cursor:move; user-select:none; touch-action:none }',
+	'.distances { position:absolute; left:0; top:0; overflow:visible; pointer-events:none; z-index:3 }',
+	'.distances line { stroke:#e5484d }',
+	'.distances text { fill:#e5484d; stroke:white; paint-order:stroke; font-family:sans-serif }',
 	'#nexacontainer [data-handle] { position:absolute; width:8px; height:8px; background:#0078d4; border:1px solid white; z-index:2; box-sizing:border-box }',
 	'#nexacontainer[data-placing], #nexacontainer[data-placing] * { cursor:crosshair !important }',
 ].join('\n');
@@ -168,6 +173,46 @@ function findItem(items: Component[], key?: string): Component | undefined {
 			return found;
 		}
 	}
+}
+
+// Position in the Form, including the containers around the component.
+function boundsOf(items: Component[], key: string, x = 0, y = 0): Bounds | undefined {
+	const item = items.find(entry => key === entry.key || key.startsWith(entry.key + '/'));
+	if (!item) {
+		return undefined;
+	}
+	const left = x + item.rect.x;
+	const top = y + item.rect.y;
+	return key === item.key ? { left, top, right: left + item.rect.width, bottom: top + item.rect.height }
+		: boundsOf(item.children, key, left, top);
+}
+
+function Distances({ form, from, to, zoom }: { form: NonNullable<ReturnType<typeof parseForm>>; from: Component[]; to: string; zoom: number }) {
+	const boxes = from.map(item => boundsOf(form.items, item.key)!);
+	const target = to ? boundsOf(form.items, to) : { left: 0, top: 0, right: form.width, bottom: form.height };
+	if (!target || from.some(item => item.key === to)) {
+		return null;
+	}
+	const group = {
+		left: Math.min(...boxes.map(box => box.left)), top: Math.min(...boxes.map(box => box.top)),
+		right: Math.max(...boxes.map(box => box.right)), bottom: Math.max(...boxes.map(box => box.bottom)),
+	};
+	const size = 100 / zoom;
+	return (
+		<svg className="distances" width={form.width} height={form.height}>
+			{distanceLines(group, target).map(({ x1, y1, x2, y2, horizontal, guide }, index) => {
+				const length = Math.abs(horizontal ? x2 - x1 : y2 - y1);
+				return length > 0 && (
+					<g key={index} strokeWidth={size} fontSize={11 * size}>
+						<line x1={x1} y1={y1} x2={x2} y2={y2} />
+						{guide && <line {...guide} strokeDasharray={3 * size} />}
+						<text x={(x1 + x2) / 2 + (horizontal ? 0 : 4 * size)} y={(y1 + y2) / 2 - (horizontal ? 4 * size : 0)}
+							textAnchor={horizontal ? 'middle' : 'start'} strokeWidth={3 * size}>{formatPixel(length)}</text>
+					</g>
+				);
+			})}
+		</svg>
+	);
 }
 
 function movable(item: Component) {
@@ -300,12 +345,13 @@ function TabPages({ tab, page, ...shared }: { tab: Component; page?: Component }
 	);
 }
 
-export function DesignCanvas({ text, theme, source, onScript, onInclude }: {
+export function DesignCanvas({ text, theme, source, onScript, onInclude, onSource }: {
 	text: string;
 	theme?: string;
 	source: RefObject<CodeEditorHandle | null>;
 	onScript: (jump: { script: string; cursor: number }) => void;
 	onInclude: (specifier: string, line?: number) => void;
+	onSource: (xml: string, offset: number) => void;
 }) {
 	const meta = useEditorStore(state => state.meta);
 	const includes = useEditorStore(state => state.includes);
@@ -319,7 +365,8 @@ export function DesignCanvas({ text, theme, source, onScript, onInclude }: {
 	const xml = useMemo(() => text.replace(/\r\n/g, '\n'), [text]);
 	const form = useMemo(() => parseForm(xml), [xml]);
 	const [root, setRoot] = useState<ShadowRoot>();
-	const [selected, setSelected] = useState<string[]>([]);
+	const selected = useEditorStore(state => state.selected);
+	const setSelected = useEditorStore(state => state.setSelected);
 	const [palette, setPalette] = useState(false);
 	const [outline, setOutline] = useState(true);
 	const [tool, setTool] = useState<string>();
@@ -331,7 +378,9 @@ export function DesignCanvas({ text, theme, source, onScript, onInclude }: {
 	const [over, setOver] = useState<string>();
 	const [pages, setPages] = useState<Record<string, string>>({});
 	const [error, setError] = useState('');
-	const [zoom, setZoom] = useState(100);
+	const [measure, setMeasure] = useState<string>();
+	const scroller = useRef<HTMLDivElement>(null);
+	const { zoom, setZoom } = useCanvasView(scroller, !!form);
 
 	const host = useCallback((target: HTMLDivElement | null) => {
 		if (!target) {
@@ -483,6 +532,13 @@ export function DesignCanvas({ text, theme, source, onScript, onInclude }: {
 			setError('');
 			return;
 		}
+		if (key === 'f12' && form) {
+			event.preventDefault();
+			event.stopPropagation();
+			const target = active?.element ?? form.element;
+			onSource(xml, elementRange(xml, indices(target), target.tagName)?.start ?? 0);
+			return;
+		}
 		if (key !== 'delete' && !((event.ctrlKey || event.metaKey) && /^[zyacv]$/.test(key))) {
 			return;
 		}
@@ -502,9 +558,24 @@ export function DesignCanvas({ text, theme, source, onScript, onInclude }: {
 
 	useEffect(() => {
 		const listener = (event: KeyboardEvent) => onKey(event);
+		const released = (event: KeyboardEvent) => event.key === 'Alt' && setMeasure(undefined);
 		window.addEventListener('keydown', listener, true);
-		return () => window.removeEventListener('keydown', listener, true);
+		window.addEventListener('keyup', released);
+		return () => {
+			window.removeEventListener('keydown', listener, true);
+			window.removeEventListener('keyup', released);
+		};
 	}, []);
+
+	const revealSelected = useEffectEvent(() => {
+		if (selected.length) {
+			root?.querySelector('[data-path="' + CSS.escape(selected[0]) + '"]')?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+		}
+	});
+	useEffect(() => {
+		const frame = requestAnimationFrame(() => revealSelected());
+		return () => cancelAnimationFrame(frame);
+	}, [root]);
 
 	if (!form) {
 		return <div className="fnx-loading">Source에서 Form의 XML과 크기를 확인해 주세요.</div>;
@@ -708,7 +779,7 @@ export function DesignCanvas({ text, theme, source, onScript, onInclude }: {
 				<span className="fnx-design-mode">{theme ? 'Desktop 테마' : '기본 스타일'}</span>
 				<button className="fnx-tool-btn" aria-pressed={outline} onClick={() => setOutline(!outline)}>Outline</button>
 				<select aria-label="배율" value={zoom} onChange={event => setZoom(Number(event.target.value))}>
-					{[25, 50, 75, 100, 125, 150, 200].map(value => <option key={value} value={value}>{value}%</option>)}
+					{zoomLevels.map(value => <option key={value} value={value}>{value}%</option>)}
 				</select>
 			</div>
 			{form.warnings.size > 0 && <div className="fnx-banner fnx-banner-warn">{[...form.warnings].join(' ')}</div>}
@@ -737,7 +808,7 @@ export function DesignCanvas({ text, theme, source, onScript, onInclude }: {
 						))}
 					</aside>
 				)}
-				<div className="fnx-design-scroll" onPointerDown={() => setSelected([])}>
+				<div className="fnx-design-scroll" ref={scroller} onPointerDown={() => setSelected([])}>
 					<div style={{
 						width: form.bounds.right - form.bounds.left,
 						height: form.bounds.bottom - form.bounds.top,
@@ -755,11 +826,20 @@ export function DesignCanvas({ text, theme, source, onScript, onInclude }: {
 							onPointerDownCapture={place}
 							onPointerEnter={followPointer}
 							onPointerLeave={() => {
+								setMeasure(undefined);
 								if (placementHint.current) {
 									placementHint.current.hidden = true;
 								}
 							}}
-							onPointerMove={tool ? followPointer : event => update(event, false)}
+							onPointerMove={event => {
+								if (tool) {
+									followPointer(event);
+									return;
+								}
+								const over = (event.target as HTMLElement).closest('[data-component]')?.getAttribute('data-path');
+								setMeasure(event.altKey && !drag && active ? over ?? '' : undefined);
+								update(event, false);
+							}}
 							onPointerUp={event => update(event, true)}
 							onPointerCancel={() => setDrag(undefined)}
 							onLostPointerCapture={() => setDrag(undefined)}
@@ -780,6 +860,7 @@ export function DesignCanvas({ text, theme, source, onScript, onInclude }: {
 						>
 							<CanvasItems items={form.items} selected={selected} select={item => setSelected([item.key])} drag={drag} begin={begin} over={over}
 								pages={pages} openPage={openPage} />
+							{measure !== undefined && <Distances form={form} from={selection} to={measure} zoom={zoom} />}
 						</div>, root,
 					)}
 				</div>
@@ -794,7 +875,7 @@ export function DesignCanvas({ text, theme, source, onScript, onInclude }: {
 								</div>
 								{panel === 'Property' && (
 									<PropertyPanel key={active.key} item={active} object={objectFor(active.element)} enums={meta?.enums}
-										change={values => commit(active, values)} rename={renameActive} addPage={() => addPage(active)} />
+										change={values => commit(active, values)} rename={renameActive} addPage={() => addPage(active)} open={onInclude} />
 								)}
 								{panel === 'Bind' && (
 									<BindPanel key={active.key} xml={xml} form={form.element} item={active}

@@ -66,5 +66,5 @@ export function ComponentBody({ element, style }: { element: Element; style: CSS
 	}
 	const text = type === 'CheckBox' || type === 'GroupBox' ? get('text') : get('text') || get('value') || get('labeltext');
 	const named = ['Radio', 'ListBox', 'CheckBoxSet', 'Menu', 'ImageViewer', 'WebBrowser', 'FileUpload', 'PopupDiv'].includes(type);
-	return <span style={style}>{text || (named ? get('image') || get('url') || element.id : '')}</span>;
+	return <span style={style}>{text || get('url') || (named ? get('image') || element.id : '')}</span>;
 }

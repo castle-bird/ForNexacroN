@@ -1,6 +1,9 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
+import { analyzeFormCalls } from '../core/calls';
+import { locate, scriptDefinition, sourceDefinition, type Definition } from '../core/definition';
 import type { BuildStatus, ToExtension, ToWebview } from '../core/protocol';
+import { extractScriptBlock } from '../core/xfdl';
 import { CodeEditor, type CodeEditorHandle } from './editor/codeEditor';
 import { useEditorStore } from './store';
 import './style.css';
@@ -35,6 +38,7 @@ function App() {
 	const setIncludes = useEditorStore(s => s.setIncludes);
 	const setStyles = useEditorStore(s => s.setStyles);
 	const setActiveTab = useEditorStore(s => s.setActiveTab);
+	const setSelected = useEditorStore(s => s.setSelected);
 	const toggleApiPanel = useEditorStore(s => s.toggleApiPanel);
 	const setErrorBanner = useEditorStore(s => s.setErrorBanner);
 
@@ -100,6 +104,47 @@ function App() {
 	const handleOpenInclude = useCallback((specifier: string, line?: number) => {
 		vscodeApi.postMessage({ type: 'openInclude', specifier, line });
 	}, []);
+
+	const showSource = useCallback((xml: string, offset: number) => {
+		setActiveTab('source');
+		// The editor can only scroll once its panel is visible.
+		requestAnimationFrame(() => sourceEditorRef.current?.reveal(xml, offset));
+	}, [setActiveTab]);
+
+	function openDefinition(xml: string, script: string, target?: Definition) {
+		if (!target) {
+			return false;
+		}
+		if ('uri' in target) {
+			handleOpenInclude(target.uri);
+			return true;
+		}
+		const own = analyzeFormCalls(script).symbols.find(symbol => symbol.name === target.path);
+		if (own) {
+			setJump({ script, cursor: own.start });
+			return true;
+		}
+		for (const file of includes) {
+			const symbol = file.symbols.find(entry => entry.name === target.path);
+			if (symbol) {
+				handleOpenInclude(file.specifier, symbol.line);
+				return true;
+			}
+		}
+		const found = locate(xml, target.path);
+		if (found?.key) {
+			setSelected([found.key]);
+			setActiveTab('design');
+		} else if (found) {
+			showSource(xml, found.start);
+		}
+		return Boolean(found);
+	}
+
+	const openFromSource = (xml: string, position: number) =>
+		openDefinition(xml, extractScriptBlock(xml)?.text ?? '', sourceDefinition(xml, position));
+	const openFromScript = (script: string, position: number) =>
+		openDefinition((designText ?? '').replace(/\r\n/g, '\n'), script, scriptDefinition(script, position));
 
 	const sdkLabel = meta
 		? `SDK ${meta.sdkVersion} (${metaSource === 'cache' ? '캐시' : '로드됨'})`
@@ -208,7 +253,7 @@ function App() {
 					<>
 						{activeTab === 'design' && (
 							<DesignCanvas text={designText ?? doc.text} theme={theme} source={sourceEditorRef}
-								onScript={setJump} onInclude={handleOpenInclude} />
+								onScript={setJump} onInclude={handleOpenInclude} onSource={showSource} />
 						)}
 						{/* 두 탭을 모두 마운트 상태로 유지해 탭 전환 시 Undo 기록과 대기 중인 편집 큐를 보존한다 */}
 						<div className="fnx-tab-panel" hidden={activeTab !== 'source'}>
@@ -223,7 +268,7 @@ function App() {
 									meta={meta}
 									includes={includes}
 									post={postMessage}
-									onOpenInclude={handleOpenInclude}
+									onDefinition={openFromSource}
 								/>
 							</div>
 						</div>
@@ -240,7 +285,7 @@ function App() {
 										meta={meta}
 										includes={includes}
 										post={postMessage}
-										onOpenInclude={handleOpenInclude}
+										onDefinition={openFromScript}
 									/>
 								</div>
 								{apiPanelOpen && (

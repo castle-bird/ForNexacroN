@@ -1,0 +1,99 @@
+import { useEffect, useEffectEvent, useLayoutEffect, useRef, useState, type RefObject } from 'react';
+
+export const zoomLevels = [25, 50, 75, 100, 125, 150, 200, 300, 400];
+
+/** Ctrl+wheel zooms around the pointer. The middle button or Space+drag moves the canvas. */
+export function useCanvasView(scroller: RefObject<HTMLDivElement | null>, ready: boolean) {
+	const [zoom, setZoom] = useState(100);
+	const anchor = useRef<{ x: number; y: number; from: number }>(undefined);
+
+	useLayoutEffect(() => {
+		const { current: view } = scroller;
+		const point = anchor.current;
+		anchor.current = undefined;
+		if (view && point) {
+			// Only the form scales. The padding around it does not.
+			const { paddingLeft, paddingTop } = getComputedStyle(view);
+			const move = (scroll: number, cursor: number, padding: number) =>
+				(scroll + cursor - padding) * zoom / point.from + padding - cursor;
+			view.scrollLeft = move(view.scrollLeft, point.x, parseFloat(paddingLeft));
+			view.scrollTop = move(view.scrollTop, point.y, parseFloat(paddingTop));
+		}
+	}, [zoom, scroller]);
+
+	const onWheel = useEffectEvent((event: WheelEvent, view: HTMLElement) => {
+		if (!event.ctrlKey || !event.deltaY) {
+			return;
+		}
+		event.preventDefault();
+		const next = event.deltaY < 0 ? zoomLevels.find(level => level > zoom) : zoomLevels.filter(level => level < zoom).at(-1);
+		if (next) {
+			const box = view.getBoundingClientRect();
+			anchor.current = { x: event.clientX - box.left, y: event.clientY - box.top, from: zoom };
+			setZoom(next);
+		}
+	});
+
+	useEffect(() => {
+		const { current: view } = scroller;
+		if (!view) {
+			return;
+		}
+		const abort = new AbortController();
+		const { signal } = abort;
+		let space = false;
+		let hovered = false;
+		let last: { x: number; y: number } | undefined;
+		const show = () => view.setAttribute('data-pan', last ? 'active' : space ? 'ready' : '');
+		view.addEventListener('wheel', event => onWheel(event, view), { passive: false, signal });
+		view.addEventListener('pointerenter', () => {
+			hovered = true;
+		}, { signal });
+		view.addEventListener('pointerleave', () => {
+			hovered = false;
+		}, { signal });
+		// Capture before a component starts its own drag.
+		view.addEventListener('pointerdown', event => {
+			if (event.button !== 1 && !(event.button === 0 && space)) {
+				return;
+			}
+			event.preventDefault();
+			event.stopPropagation();
+			last = { x: event.clientX, y: event.clientY };
+			view.setPointerCapture(event.pointerId);
+			show();
+		}, { capture: true, signal });
+		view.addEventListener('pointermove', event => {
+			if (last) {
+				view.scrollLeft -= event.clientX - last.x;
+				view.scrollTop -= event.clientY - last.y;
+				last = { x: event.clientX, y: event.clientY };
+			}
+		}, { signal });
+		view.addEventListener('lostpointercapture', event => {
+			if (event.target === view) {
+				last = undefined;
+				show();
+			}
+		}, { signal });
+		window.addEventListener('keydown', event => {
+			const target = event.composedPath()[0];
+			if (event.code === 'Space' && hovered && !(target instanceof Element && target.closest('input, select, textarea, dialog'))) {
+				// A focused component would treat Space as a click.
+				event.preventDefault();
+				event.stopPropagation();
+				space = true;
+				show();
+			}
+		}, { capture: true, signal });
+		const release = () => {
+			space = false;
+			show();
+		};
+		window.addEventListener('keyup', event => event.code === 'Space' && release(), { signal });
+		window.addEventListener('blur', release, { signal });
+		return () => abort.abort();
+	}, [scroller, ready]);
+
+	return { zoom, setZoom };
+}
