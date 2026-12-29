@@ -25,7 +25,7 @@ body,
 }
 
 .fnx-tab-bar {
-	overflow-x: auto;
+	overflow: hidden;
 	display: flex;
 	align-items: center;
 	justify-content: space-between;
@@ -38,13 +38,16 @@ body,
 }
 
 .fnx-tabs {
-	flex-shrink: 0;
 	display: flex;
+	min-width: 160px;
+	overflow-x: auto;
+	scrollbar-width: none;
 	align-items: center;
 	gap: 4px;
 }
 
 .fnx-tab {
+	flex-shrink: 0;
 	height: var(--ctl-height);
 	padding: 0 12px;
 	border: 1px solid transparent;
@@ -68,9 +71,16 @@ body,
 
 .fnx-meta-bar {
 	display: flex;
+	flex-shrink: 0;
 	align-items: center;
 	gap: 6px;
-	min-width: 0;
+}
+
+@media (max-width: 1200px) {
+	.fnx-meta-bar .fnx-title,
+	.fnx-meta-bar .fnx-pill {
+		display: none;
+	}
 }
 
 .fnx-title {

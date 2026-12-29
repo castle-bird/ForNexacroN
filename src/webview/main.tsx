@@ -45,6 +45,10 @@ function App() {
 
 	const scriptEditorRef = useRef<CodeEditorHandle | null>(null);
 	const sourceEditorRef = useRef<CodeEditorHandle | null>(null);
+	const tabsRef = useRef<HTMLDivElement>(null);
+	useEffect(() => {
+		tabsRef.current?.querySelector('.active')?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+	}, [activeTab]);
 	const [jump, setJump] = useState<{ script: string; cursor: number }>();
 	useEffect(() => {
 		if (!jump || doc?.scriptText.replace(/\r\n/g, '\n') !== jump.script) {
@@ -156,7 +160,9 @@ function App() {
 	return (
 		<div className="fnx-shell">
 			<header className="fnx-tab-bar">
-				<div className="fnx-tabs">
+				<div className="fnx-tabs" ref={tabsRef} onWheel={event => {
+					event.currentTarget.scrollLeft += event.deltaY;
+				}}>
 					{(doc?.isFdl || activeTab === 'design') && (
 						<button
 							type="button"

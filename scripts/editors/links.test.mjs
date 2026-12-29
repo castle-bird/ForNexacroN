@@ -221,4 +221,14 @@ export default async function (page) {
 	await page.waitForFunction(v => window.getMockState().docVersion > v, {}, version);
 	await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => setTimeout(resolve))));
 	assert.ok(await page.$('[data-testid="link-notice"]'), '화면 편집이 반영돼도 안내는 남는다');
+
+	// In a narrow editor the tabs scroll and the buttons on the right stay visible.
+	await page.setViewport({ width: 760, height: 600 });
+	const visible = selector => page.waitForFunction(value => {
+		const box = [...document.querySelectorAll(value)].at(-1).getBoundingClientRect();
+		return box.width > 0 && box.left >= 0 && box.right <= document.querySelector('.fnx-tab-bar').getBoundingClientRect().right;
+	}, {}, selector);
+	await page.evaluate(() => [...document.querySelectorAll('.fnx-tabs .fnx-tab')].at(-1).click());
+	await visible('.fnx-tabs .active');
+	await visible('.fnx-meta-bar button');
 }
