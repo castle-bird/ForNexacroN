@@ -514,6 +514,24 @@ body,
 	padding: 3px 4px;
 }
 
+.fnx-dataset-node li[draggable="true"] {
+	cursor: grab;
+}
+
+.fnx-dataset-node li[draggable="true"]:hover {
+	background: var(--vscode-list-hoverBackground, #333);
+}
+
+.fnx-drag-ghost {
+	position: fixed;
+	top: -100px;
+	padding: 4px 8px;
+	border-radius: var(--ctl-radius, 3px);
+	background: var(--vscode-button-background, #0078d4);
+	color: var(--vscode-button-foreground, #fff);
+	white-space: nowrap;
+}
+
 .fnx-objects span {
 	overflow: hidden;
 	text-overflow: ellipsis;

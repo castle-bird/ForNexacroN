@@ -3,7 +3,7 @@ import { planAttributes } from '../../core/designEdit';
 import type { DatasetSummary } from '../../core/protocol';
 import type { TextEditPlan } from '../../core/xfdl';
 import { bindPath, indices, type Component } from './componentTools';
-import { newBind, remove } from './datasetTools';
+import { newBind, remove, valueProperty } from './datasetTools';
 import { Choice } from './fields';
 
 const listFields: Record<string, { dataset: string; columns: string[] }> = {
@@ -11,14 +11,14 @@ const listFields: Record<string, { dataset: string; columns: string[] }> = {
 	Combo: { dataset: 'innerdataset', columns: ['codecolumn', 'datacolumn'] },
 	Radio: { dataset: 'innerdataset', columns: ['codecolumn', 'datacolumn'] },
 };
-const valueTypes = ['Edit', 'MaskEdit', 'TextArea', 'CheckBox', 'Radio', 'Combo'];
 
 function bindableProperties(type: string) {
 	const shared = ['enable', 'visible', 'cssclass', 'tooltiptext'];
-	if (valueTypes.includes(type)) {
+	const main = valueProperty(type);
+	if (main === 'value') {
 		return ['value', ...type === 'CheckBox' ? ['text'] : [], 'readonly', ...shared];
 	}
-	return ['Button', 'Static'].includes(type) ? ['text', ...shared] : shared;
+	return main ? [main, ...shared] : shared;
 }
 
 type BindValues = Record<'propid' | 'datasetid' | 'columnid', string>;
@@ -104,7 +104,7 @@ export function BindPanel({ xml, form, item, datasets, apply }: {
 				);
 			})}
 			{!binds.length && !draft && ids.length > 0 && (
-				<p className="fnx-api-empty">Dataset 컬럼의 값을 {element.id}의 속성에 표시하려면 바인딩을 추가해 주세요.</p>
+				<p className="fnx-api-empty">Dataset 컬럼의 값을 {element.id}의 속성에 표시하려면 바인딩을 추가하거나 Objects의 컬럼을 캔버스로 끌어 놓아 주세요.</p>
 			)}
 			{draft && (
 				<fieldset data-bind="">

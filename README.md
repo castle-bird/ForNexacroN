@@ -32,6 +32,8 @@ Property의 **id**를 바꾸면 상대좌표, BindItem, 보조 레이아웃 등 
 
 **Bind** 탭에서 선택한 컴포넌트의 속성을 Dataset 컬럼에 연결합니다. **+ 바인딩 추가**를 누르고 컴포넌트 속성, Dataset, 컬럼을 고른 뒤 **연결**을 누릅니다. Grid는 `binddataset`, Combo와 Radio는 목록용 `innerdataset`·`codecolumn`·`datacolumn`도 지정할 수 있습니다. Grid를 연결해도 셀과 컬럼은 자동으로 만들지 않습니다.
 
+**Objects**에서 펼친 컬럼을 캔버스의 컴포넌트로 끌어 놓아도 바인딩됩니다. Edit, MaskEdit, TextArea, CheckBox, Radio, Combo는 `value`에, Button과 Static은 `text`에 연결합니다. 이미 연결된 속성이면 새 컬럼으로 바꾸고 알려 드립니다. Div와 Grid에는 놓을 수 없습니다.
+
 탐색기에서 폴더를 우클릭하고 **새 Nexacro N 화면...**을 선택하면 빈 `.xfdl`을 만듭니다. 명령 팔레트에서도 실행할 수 있습니다. `typedefinition.xml`에 form 서비스로 등록되지 않은 폴더에서는 QuickView를 사용할 수 없으므로 안내를 표시합니다.
 
 신뢰할 수 있는 로컬 Windows 작업 영역에서 `.xfdl`을 열고 상단의 **QuickView**를 누르면 현재 화면이 브라우저에 열립니다. 미리보기 중인 화면의 미저장 변경은 빌드용 복사본에만 반영합니다. 이후 파일을 저장하면 프로젝트를 다시 빌드합니다. 컴파일 오류는 VS Code의 문제 탭에서 확인할 수 있습니다.

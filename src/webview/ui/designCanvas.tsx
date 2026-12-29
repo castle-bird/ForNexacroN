@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useEffectEvent, useLayoutEffect, useMemo, useRef, useState, type PointerEvent, type RefObject } from 'react';
+import { useCallback, useEffect, useEffectEvent, useLayoutEffect, useMemo, useRef, useState, type DragEvent, type PointerEvent, type RefObject } from 'react';
 import { createPortal } from 'react-dom';
 import { layoutRects, type Rect } from '../../core/layout';
 import { coordinates, elementRange, insertChildren, planAttributes, positionChanges, removeElement, validPosition } from '../../core/designEdit';
@@ -8,8 +8,8 @@ import type { MetaObject } from '../../core/metainfoTypes';
 import { useEditorStore } from '../store';
 import { Outline } from './outline';
 import { BindPanel } from './bindPanel';
-import { DatasetEditor, ObjectList } from './datasets';
-import { datasetsOf, memberIdProblem, newDataset } from './datasetTools';
+import { columnMime, DatasetEditor, ObjectList } from './datasets';
+import { datasetsOf, dropColumn, memberIdProblem, newDataset, valueProperty } from './datasetTools';
 import { renameComponent } from './renameComponent';
 import { TextField } from './fields';
 import type { CodeEditorHandle } from '../editor/codeEditor';
@@ -97,6 +97,7 @@ const canvasStyles = [
 	'.Grid table { width:100%; border-collapse:collapse; table-layout:fixed; font:inherit }',
 	'.Grid td { border:1px solid #c8d0da; padding:0 5px; overflow:hidden; white-space:nowrap }',
 	'.Grid tr:first-child { background:#edf1f6 }',
+	'#nexacontainer [data-drop=true] { outline:2px dashed #16825d; outline-offset:-2px }',
 	'#nexacontainer [data-movable=true] { cursor:move; user-select:none; touch-action:none }',
 	'#nexacontainer [data-handle] { position:absolute; width:8px; height:8px; background:#0078d4; border:1px solid white; z-index:2; box-sizing:border-box }',
 	'#nexacontainer[data-placing], #nexacontainer[data-placing] * { cursor:crosshair !important }',
@@ -174,12 +175,13 @@ function resize(drag: Drag, dx: number, dy: number): Rect {
 	};
 }
 
-function CanvasItems({ items, selected, select, drag, begin }: {
+function CanvasItems({ items, selected, select, drag, begin, over }: {
 	items: Component[];
 	selected: string[];
 	select: (item: Component) => void;
 	drag?: Drag;
 	begin: (event: PointerEvent<HTMLDivElement>, item: Component) => void;
+	over?: string;
 }) {
 	return items.map(item => {
 		const { element, children } = item;
@@ -211,6 +213,7 @@ function CanvasItems({ items, selected, select, drag, begin }: {
 				role="button"
 				aria-label={element.id}
 				aria-pressed={chosen}
+				data-drop={over === item.key}
 				tabIndex={0}
 				style={{ left: rect.x, top: rect.y, width: rect.width, height: rect.height }}
 				onClick={event => {
@@ -228,7 +231,7 @@ function CanvasItems({ items, selected, select, drag, begin }: {
 				}}
 			>
 				{type === 'Grid' ? <GridBody element={element} /> : <span>{text || (type === 'Radio' ? element.id : '')}</span>}
-				{children.length > 0 && <CanvasItems items={children} selected={selected} select={select} drag={drag} begin={begin} />}
+				{children.length > 0 && <CanvasItems items={children} selected={selected} select={select} drag={drag} begin={begin} over={over} />}
 				{chosen && selected.length === 1 && movable(item) && ['nw', 'n', 'ne', 'e', 'se', 's', 'sw', 'w'].map(handle => (
 					<i key={handle} data-handle={handle} style={{
 						left: handle.includes('w') ? 0 : handle.includes('e') ? 'calc(100% - 8px)' : 'calc(50% - 4px)',
@@ -267,6 +270,7 @@ export function DesignCanvas({ text, theme, source, onScript, onInclude }: {
 	const active = selection[0];
 	const dataset = editing === undefined ? undefined : form?.element.querySelectorAll(':scope > Objects > Dataset')[editing];
 	const [drag, setDrag] = useState<Drag>();
+	const [over, setOver] = useState<string>();
 	const [error, setError] = useState('');
 	const [zoom, setZoom] = useState(100);
 
@@ -524,6 +528,38 @@ export function DesignCanvas({ text, theme, source, onScript, onInclude }: {
 		});
 	}
 
+	function dropTarget(event: DragEvent<HTMLDivElement>) {
+		if (!form || !event.dataTransfer.types.includes(columnMime)) {
+			return;
+		}
+		const node = (event.target as HTMLElement).closest<HTMLElement>('[data-path]');
+		const item = node ? findItem(form.items, node.dataset.path) : undefined;
+		return item && valueProperty(item.element.tagName) ? item : undefined;
+	}
+
+	function drop(event: DragEvent<HTMLDivElement>) {
+		setOver(undefined);
+		const item = dropTarget(event);
+		if (!item || !form) {
+			return;
+		}
+		event.preventDefault();
+		const [id, column] = JSON.parse(event.dataTransfer.getData(columnMime)) as [string, string];
+		// The document can change while the column is being dragged.
+		if (!datasetsOf(form.element, globals).some(entry => entry.id === id && entry.columns.includes(column))) {
+			setError(id + '.' + column + ' 컬럼을 찾을 수 없습니다.');
+			return;
+		}
+		const plan = dropColumn(xml, form.element, item, id, column);
+		if (!plan || (plan.edits.length > 0 && !apply(plan.edits))) {
+			return;
+		}
+		setNotice(plan.notice);
+		setTool(undefined);
+		setSelected([item.key]);
+		setPanel('Bind');
+	}
+
 	function begin(event: PointerEvent<HTMLDivElement>, item: Component) {
 		event.stopPropagation();
 		if (!event.isPrimary || event.button !== 0) {
@@ -646,8 +682,22 @@ export function DesignCanvas({ text, theme, source, onScript, onInclude }: {
 							onPointerUp={event => update(event, true)}
 							onPointerCancel={() => setDrag(undefined)}
 							onLostPointerCapture={() => setDrag(undefined)}
+							onDragOver={event => {
+								const item = dropTarget(event);
+								setOver(item?.key);
+								if (item) {
+									event.preventDefault();
+									event.dataTransfer.dropEffect = 'link';
+								}
+							}}
+							onDragLeave={event => {
+								if (!(event.relatedTarget instanceof Node) || !event.currentTarget.contains(event.relatedTarget)) {
+									setOver(undefined);
+								}
+							}}
+							onDrop={drop}
 						>
-							<CanvasItems items={form.items} selected={selected} select={item => setSelected([item.key])} drag={drag} begin={begin} />
+							<CanvasItems items={form.items} selected={selected} select={item => setSelected([item.key])} drag={drag} begin={begin} over={over} />
 						</div>, root,
 					)}
 				</div>

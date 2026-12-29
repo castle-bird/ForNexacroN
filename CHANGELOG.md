@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Objects의 Dataset 컬럼을 캔버스의 컴포넌트로 끌어 놓아 바인딩할 수 있습니다.
+
 - 탐색기 폴더 메뉴와 명령 팔레트에서 빈 Nexacro N 화면(`.xfdl`)을 만들 수 있습니다.
 
 - Property에서 컴포넌트 ID를 바꾸면 같은 폼의 XML 참조, Script 참조와 이벤트 함수 이름이 함께 바뀝니다. Dataset ID를 바꿀 때도 Script 참조를 갱신합니다.

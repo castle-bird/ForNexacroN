@@ -10,6 +10,18 @@ import { Choice, TextField } from './fields';
 
 const columnTypes = ['STRING', 'INT', 'FLOAT', 'BIGDECIMAL', 'DATE', 'TIME', 'DATETIME', 'BLOB'];
 const pageSize = 100;
+export const columnMime = 'application/x-fnx-column';
+
+function dragColumn(transfer: DataTransfer, dataset: string, column: string) {
+	transfer.effectAllowed = 'link';
+	transfer.setData(columnMime, JSON.stringify([dataset, column]));
+	const ghost = document.createElement('div');
+	ghost.className = 'fnx-drag-ghost';
+	ghost.textContent = dataset + '.' + column;
+	document.body.append(ghost);
+	transfer.setDragImage(ghost, -8, -8);
+	setTimeout(() => ghost.remove());
+}
 
 export function ObjectList({ form, globals, open, add }: {
 	form: Element;
@@ -24,6 +36,8 @@ export function ObjectList({ form, globals, open, add }: {
 	function branch(id: string, detail: string, columns: string[][], edit?: () => void) {
 		const key = (edit ? '' : '::') + id;
 		const shown = expanded.has(key);
+		// A form Dataset with the same ID hides the application one, so its columns cannot be bound.
+		const draggable = !!edit || !datasets.some(node => node.id === id);
 		return (
 			<div key={key} className="fnx-dataset-node">
 				<button type="button" data-dataset={id} aria-expanded={shown} title={edit && '더블클릭하면 편집 창이 열립니다'}
@@ -40,7 +54,13 @@ export function ObjectList({ form, globals, open, add }: {
 				</button>
 				{shown && (
 					<ul>
-						{columns.map(([column, type], index) => <li key={index}><span>{column}</span><small>{type}</small></li>)}
+						{columns.map(([column, type], index) => (
+							<li key={index} data-column={column} draggable={draggable}
+								title={draggable ? '컴포넌트로 끌어 놓으면 바인딩됩니다' : '같은 ID의 폼 Dataset이 있어 바인딩할 수 없습니다'}
+								onDragStart={event => dragColumn(event.dataTransfer, id, column)}>
+								<span>{column}</span><small>{type}</small>
+							</li>
+						))}
 						{!columns.length && <li className="fnx-api-empty">컬럼이 없습니다.</li>}
 					</ul>
 				)}

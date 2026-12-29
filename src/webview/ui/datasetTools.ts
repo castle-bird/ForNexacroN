@@ -2,7 +2,7 @@ import { insertChildren, planAttributes, planText, removeElement } from '../../c
 import type { DatasetSummary } from '../../core/protocol';
 import { renameInScript } from '../../core/idRename';
 import { extractScriptBlock, type TextEditPlan } from '../../core/xfdl';
-import { indices } from './componentTools';
+import { bindPath, indices, type Component } from './componentTools';
 
 const identifier = /^[\p{L}_][\p{L}\p{N}_]*$/u;
 
@@ -68,6 +68,37 @@ export function newBind(xml: string, form: Element, values: { compid: string; pr
 	const attrs = Object.entries({ id: nextId('item', memberIds(form)), ...values })
 		.map(([name, value]) => ' ' + name + '="' + value.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('"', '&quot;') + '"');
 	return insertInto(xml, form, 'Bind', ['<BindItem' + attrs.join('') + '/>']);
+}
+
+// The property that shows a column's value. Div and Grid have none.
+export function valueProperty(type: string) {
+	if (['Edit', 'MaskEdit', 'TextArea', 'CheckBox', 'Radio', 'Combo'].includes(type)) {
+		return 'value';
+	}
+	return ['Button', 'Static'].includes(type) ? 'text' : undefined;
+}
+
+// Connect a dropped column. A property holds one binding, so an existing one is redirected.
+export function dropColumn(xml: string, form: Element, item: Component, datasetid: string, columnid: string) {
+	const propid = valueProperty(item.element.tagName);
+	if (!propid) {
+		return;
+	}
+	const compid = bindPath(item);
+	const bound = [...form.querySelectorAll(':scope > Bind > BindItem')]
+		.find(node => node.getAttribute('compid') === compid && node.getAttribute('propid') === propid);
+	if (!bound) {
+		return { edits: newBind(xml, form, { compid, propid, datasetid, columnid }), notice: '' };
+	}
+	const before = (bound.getAttribute('datasetid') ?? '') + '.' + (bound.getAttribute('columnid') ?? '');
+	const after = datasetid + '.' + columnid;
+	if (before === after) {
+		return { edits: [], notice: '' };
+	}
+	return {
+		edits: planAttributes(xml, indices(bound), 'BindItem', { datasetid, columnid }),
+		notice: item.element.id + '의 ' + propid + ' 바인딩을 ' + before + '에서 ' + after + '(으)로 바꿨습니다. Ctrl+Z로 되돌릴 수 있습니다.',
+	};
 }
 
 export function cellOf(row: Element, column: string) {
