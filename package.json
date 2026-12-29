@@ -203,14 +203,18 @@
         },
         "for-nexacro-n.quickViewProxyOrigins": {
           "type": "array",
-          "items": { "type": "string" },
+          "items": {
+            "type": "string"
+          },
           "default": [],
           "scope": "application",
           "description": "QuickView가 동일 출처 프록시로 연결할 백엔드 출처 목록입니다. 사용자 설정에서 HTTP(S) 출처(예: https://api.example.com)를 지정해 주세요."
         },
         "for-nexacro-n.backendRoots": {
           "type": "array",
-          "items": { "type": "string" },
+          "items": {
+            "type": "string"
+          },
           "default": [],
           "description": "작업 영역 밖에 있는 Spring·MyBatis 소스 폴더 목록입니다. 연결 파일 검색, Controller 이동, Mapper 이동에서 작업 영역과 함께 찾습니다. 상대 경로는 첫 번째 작업 영역 폴더를 기준으로 합니다."
         },
@@ -283,6 +287,7 @@
   },
   "scripts": {
     "vscode:prepublish": "npm run package",
+    "prepare": "git config core.hooksPath .githooks || exit 0",
     "compile": "npm run check-types && npm run lint && node esbuild.js",
     "watch": "npm-run-all -p watch:*",
     "watch:esbuild": "node esbuild.js --watch",

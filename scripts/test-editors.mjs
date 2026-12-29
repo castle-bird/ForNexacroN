@@ -1,6 +1,8 @@
 // 실제 웹뷰·CSP 검증. 묶음 이름을 지정하면 해당 파일만 새 페이지에서 실행한다.
 import assert from 'node:assert/strict';
+import { spawn } from 'node:child_process';
 import { readdir } from 'node:fs/promises';
+import { fileURLToPath } from 'node:url';
 import { selectTests } from './test-selection.mjs';
 import { createHarness } from './editors/harness.mjs';
 
@@ -11,6 +13,13 @@ const available = (await readdir(new URL('./editors/', import.meta.url)))
 const { names, list } = selectTests(process.argv.slice(2), available);
 if (list) {
 	console.log(names.join('\n'));
+} else if (process.argv.length === 2) {
+	// 이름 없이 실행하면 전체를 브라우저 세 개로 나눠 동시에 실행한다
+	const shares = [0, 1, 2].map(share => names.filter((_, index) => index % 3 === share));
+	const codes = await Promise.all(shares.map(share => new Promise(resolve => {
+		spawn(process.execPath, [fileURLToPath(import.meta.url), ...share], { stdio: 'inherit' }).on('exit', resolve);
+	})));
+	process.exitCode = codes.some(code => code !== 0) ? 1 : 0;
 } else {
 	const started = performance.now();
 	const harness = await createHarness();
