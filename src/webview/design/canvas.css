@@ -18,7 +18,8 @@
 	font-size: 12px;
 	font-variant-numeric: tabular-nums;
 	white-space: nowrap;
-	overflow-x: auto;
+	overflow: auto hidden;
+	scrollbar-width: none;
 }
 
 .design-hint {
