@@ -356,6 +356,11 @@ body,
 	padding: 8px;
 }
 
+.fnx-inspector-tabs .fnx-tab {
+	flex: 0 1 auto;
+	padding: 0 8px;
+}
+
 .fnx-inspector-tabs button[aria-pressed=true] {
 	color: var(--vscode-foreground, white);
 	background: var(--vscode-list-activeSelectionBackground, #074c80);
@@ -435,6 +440,79 @@ body,
 .fnx-dataset input:invalid,
 .fnx-properties input:invalid {
 	outline: 1px solid var(--vscode-inputValidation-errorBorder, #f48771);
+}
+
+.fnx-styles h3,
+.fnx-styles summary {
+	margin: 0;
+	padding: 10px;
+	border-top: 1px solid var(--vscode-panel-border, #383838);
+	font-size: 12px;
+}
+
+.fnx-styles [data-set="true"] {
+	font-weight: 600;
+}
+
+.fnx-style-field {
+	display: flex;
+	gap: 4px;
+	min-width: 0;
+}
+
+.fnx-style-field input:not([type="color"]) {
+	flex: 1;
+}
+
+.fnx-properties .fnx-style-field input[type="color"] {
+	flex: 0 0 28px;
+	padding: 2px;
+}
+
+.fnx-styles > button,
+.fnx-styles details > button {
+	display: grid;
+	gap: 4px;
+	width: 100%;
+	padding: 6px 10px;
+	border: 0;
+	border-top: 1px solid var(--vscode-panel-border, #383838);
+	background: transparent;
+	color: inherit;
+	font: inherit;
+	text-align: left;
+	cursor: pointer;
+}
+
+.fnx-styles button:hover {
+	background: var(--vscode-list-hoverBackground, #333);
+}
+
+.fnx-styles button > span {
+	display: flex;
+	gap: 6px;
+	align-items: center;
+}
+
+.fnx-styles button b {
+	padding: 0 5px;
+	border-radius: 8px;
+	background: var(--vscode-badge-background, #444);
+	color: var(--vscode-badge-foreground, #fff);
+	font-size: 11px;
+}
+
+.fnx-styles button small {
+	margin-left: auto;
+	color: var(--vscode-textLink-foreground, #4daafc);
+}
+
+.fnx-styles code {
+	overflow: hidden;
+	white-space: pre;
+	text-overflow: ellipsis;
+	font-size: 11px;
+	opacity: .85;
 }
 
 .fnx-binds fieldset {

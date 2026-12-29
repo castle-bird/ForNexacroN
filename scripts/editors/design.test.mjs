@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 
 export default async function (page) {
-	await page.waitForSelector('.fnx-tab');
+	await page.waitForSelector('[data-testid="editor-script"]');
 	await page.evaluate(() => {
 		window.loadForm('<FDL><Form id="Sample" width="600" height="300"><Layouts><Layout>' +
 				'<Button id="btn" left="10%" top="4" width="100" height="32" text="Run"/>' +

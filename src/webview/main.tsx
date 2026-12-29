@@ -33,6 +33,7 @@ function App() {
 	const setMeta = useEditorStore(s => s.setMeta);
 	const setProject = useEditorStore(s => s.setProject);
 	const setIncludes = useEditorStore(s => s.setIncludes);
+	const setStyles = useEditorStore(s => s.setStyles);
 	const setActiveTab = useEditorStore(s => s.setActiveTab);
 	const toggleApiPanel = useEditorStore(s => s.toggleApiPanel);
 	const setErrorBanner = useEditorStore(s => s.setErrorBanner);
@@ -79,6 +80,8 @@ function App() {
 				setBuild(msg);
 			} else if (msg.type === 'designTheme') {
 				setTheme(msg.css);
+			} else if (msg.type === 'styles') {
+				setStyles(msg.files);
 			} else if (msg.type === 'fileLock') {
 				setLocked(msg.locked);
 			}
@@ -88,7 +91,7 @@ function App() {
 		return () => {
 			window.removeEventListener('message', onMessage);
 		};
-	}, [setDocument, setErrorBanner, setIncludes, setMeta, setProject]);
+	}, [setDocument, setErrorBanner, setIncludes, setMeta, setProject, setStyles]);
 
 	const postMessage = useCallback((msg: ToExtension) => {
 		vscodeApi.postMessage(msg);

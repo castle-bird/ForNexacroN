@@ -30,6 +30,8 @@ interface AdlInfo {
 	id: string;
 	screenId: string;
 	formUrls: string[];
+	/** `<Style url="xcssrc::app.xcss"/>` files that the runtime adds to the theme. */
+	styles: string[];
 }
 
 export interface NexacroProject {
@@ -182,6 +184,7 @@ export async function loadNexacroProject(xprjPath: string): Promise<NexacroProje
 			id: appEl?.attribs.id ?? path.basename(url, path.extname(url)),
 			screenId: appEl?.attribs.screenid ?? '',
 			formUrls,
+			styles: findAllTags(adlDom, 'Style').map(el => el.attribs.url).filter(Boolean),
 		});
 	}
 
@@ -201,6 +204,17 @@ export async function loadNexacroProject(xprjPath: string): Promise<NexacroProje
 		appVariables,
 		adls,
 	};
+}
+
+/** The application QuickView runs, which also decides the extra style files. */
+export function mainAdl(project: NexacroProject): AdlInfo | undefined {
+	return project.adls.find(adl => adl.screenId) ?? project.adls[0];
+}
+
+/** Style sources in the order the runtime applies them. */
+export function styleUris(project: NexacroProject): string[] {
+	const theme = /^theme::[\w-]+$/.test(project.themeId) ? [project.themeId + '/theme.xcss'] : [];
+	return [...theme, ...mainAdl(project)?.styles ?? []];
 }
 
 /**

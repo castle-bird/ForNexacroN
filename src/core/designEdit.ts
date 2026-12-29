@@ -70,7 +70,8 @@ function elementAt(text: string, indices: number[]) {
 	return node;
 }
 
-export function planAttributes(text: string, indices: number[], tag: string, changes: Record<string, string>): TextEditPlan[] {
+// An undefined value removes the attribute.
+export function planAttributes(text: string, indices: number[], tag: string, changes: Record<string, string | undefined>): TextEditPlan[] {
 	const node = elementAt(text, indices);
 	if (!node || node.name !== tag || typeof node.startIndex !== 'number') {
 		return [];
@@ -88,16 +89,19 @@ export function planAttributes(text: string, indices: number[], tag: string, cha
 				return [];
 			}
 			const added = [...pending].map(([name, value]) =>
-				' ' + name + '=' + quote + encodeAttribute(value, quote) + quote).join('');
-			edits.push({ start: offset, end: offset, text: added });
+				value === undefined ? '' : ' ' + name + '=' + quote + encodeAttribute(value, quote) + quote).join('');
+			if (added) {
+				edits.push({ start: offset, end: offset, text: added });
+			}
 			break;
 		}
 		offset = attribute.lastIndex;
 		quote = match[2];
-		const value = pending.get(match[1]);
-		if (value !== undefined) {
+		if (pending.has(match[1])) {
+			const value = pending.get(match[1]);
 			const end = offset - 1;
-			edits.push({ start: end - match[3].length, end, text: encodeAttribute(value, quote) });
+			edits.push(value === undefined ? { start: match.index, end: offset, text: '' }
+				: { start: end - match[3].length, end, text: encodeAttribute(value, quote) });
 			pending.delete(match[1]);
 		}
 	}

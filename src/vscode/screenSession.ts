@@ -4,6 +4,7 @@ import * as vscode from 'vscode';
 import { analyzeFormCalls } from '../core/calls';
 import type { IncludedScriptInfo, ToExtension, ToWebview } from '../core/protocol';
 import { extractScriptBlock, isXfdl, planScriptEdit, planSourceEdit } from '../core/xfdl';
+import { parseXcss, type XcssFile } from '../core/xcss';
 import { preprocessXscript } from '../core/xscript';
 import { inspectXmlEncoding } from '../project/encoding';
 import { loadSdkMetaIndex } from '../project/metainfo';
@@ -11,6 +12,7 @@ import {
 	loadNexacroProject,
 	resolveServiceUriSafe,
 	reverseServiceUri,
+	styleUris,
 	type NexacroProject,
 } from '../project/xprj';
 import { applyTextEdit } from './documentEdit';
@@ -62,6 +64,8 @@ export class ScreenSession {
 					void this.refreshEncodingWarning();
 				} else if (saved.uri.fsPath.toLowerCase().endsWith('.xjs')) {
 					void this.refreshIncludes(true);
+				} else if (saved.uri.fsPath.toLowerCase().endsWith('.xcss')) {
+					void this.sendStyles();
 				}
 			}),
 			vscode.window.onDidChangeWindowState(state => {
@@ -284,6 +288,7 @@ export class ScreenSession {
 			this.post({ type: 'projectInfo', project: undefined });
 		}
 
+		void this.sendStyles();
 		await this.refreshIncludes(true);
 		if (this.disposed || gen !== this.resourceGen) {
 			return;
@@ -309,6 +314,18 @@ export class ScreenSession {
 			if (!this.disposed && gen === this.resourceGen) {
 				this.post({ type: 'metainfo', meta: undefined, source: 'missing' });
 			}
+		}
+	}
+
+	private async sendStyles(): Promise<void> {
+		const { project } = this;
+		const files = await Promise.all((project ? styleUris(project) : []).map(async (uri): Promise<XcssFile[]> => {
+			const file = await resolveServiceUriSafe(project!, uri);
+			const text = file && await readFile(file, 'utf8').catch(() => undefined);
+			return text ? [{ uri, rules: parseXcss(text) }] : [];
+		}));
+		if (project === this.project) {
+			this.post({ type: 'styles', files: files.flat() });
 		}
 	}
 

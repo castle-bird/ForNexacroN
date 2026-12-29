@@ -1,5 +1,6 @@
 import { create } from 'zustand';
 import type { SdkMetaIndex } from '../core/metainfoTypes';
+import type { XcssFile } from '../core/xcss';
 import type { DocumentPayload, IncludedScriptInfo, ProjectSummary } from '../core/protocol';
 
 type EditorTab = 'script' | 'source' | 'design';
@@ -10,6 +11,7 @@ interface EditorState {
 	metaSource: 'loading' | 'cache' | 'parsed' | 'missing';
 	project?: ProjectSummary;
 	includes: IncludedScriptInfo[];
+	styles: XcssFile[];
 	activeTab: EditorTab;
 	apiPanelOpen: boolean;
 	errorBanner?: string;
@@ -17,6 +19,7 @@ interface EditorState {
 	setMeta: (meta: SdkMetaIndex | undefined, source: 'cache' | 'parsed' | 'missing') => void;
 	setProject: (project: ProjectSummary | undefined) => void;
 	setIncludes: (files: IncludedScriptInfo[]) => void;
+	setStyles: (files: XcssFile[]) => void;
 	setActiveTab: (tab: EditorTab) => void;
 	toggleApiPanel: () => void;
 	setErrorBanner: (message?: string) => void;
@@ -28,6 +31,7 @@ export const useEditorStore = create<EditorState>(set => ({
 	metaSource: 'loading',
 	project: undefined,
 	includes: [],
+	styles: [],
 	activeTab: 'source',
 	apiPanelOpen: true,
 	errorBanner: undefined,
@@ -39,6 +43,7 @@ export const useEditorStore = create<EditorState>(set => ({
 	setMeta: (meta, source) => set({ meta, metaSource: source }),
 	setProject: project => set({ project }),
 	setIncludes: files => set({ includes: files }),
+	setStyles: files => set({ styles: files }),
 	setActiveTab: activeTab => set({ activeTab }),
 	toggleApiPanel: () => set(state => ({ apiPanelOpen: !state.apiPanelOpen })),
 	setErrorBanner: errorBanner => set({ errorBanner }),

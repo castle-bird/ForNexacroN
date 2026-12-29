@@ -1,4 +1,5 @@
 import type { SdkMetaIndex } from './metainfoTypes';
+import type { XcssFile } from './xcss';
 
 export type JsVersion = 'es5' | 'es2015';
 export type BuildStatus = 'idle' | 'building' | 'ready' | 'failed' | 'blocked';
@@ -75,6 +76,7 @@ interface IncludesPayload {
 export type ToWebview =
 	| { type: 'fileLock'; locked: boolean }
 	| { type: 'designTheme'; css?: string }
+	| { type: 'styles'; files: XcssFile[] }
 	| DocumentPayload
 	| CodeAckPayload
 	| MetaInfoPayload

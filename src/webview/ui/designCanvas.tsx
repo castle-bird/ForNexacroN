@@ -7,7 +7,10 @@ import { planEventHandler } from '../../core/eventHandler';
 import type { MetaObject } from '../../core/metainfoTypes';
 import { useEditorStore } from '../store';
 import { Outline } from './outline';
+import { classNames } from '../../core/xcss';
 import { BindPanel } from './bindPanel';
+import { inlineStyle } from './componentStyle';
+import { StylePanel } from './stylePanel';
 import { columnMime, DatasetEditor, ObjectList } from './datasets';
 import { datasetsOf, dropColumn, memberIdProblem, newDataset, valueProperty } from './datasetTools';
 import { renameComponent } from './renameComponent';
@@ -199,6 +202,7 @@ function CanvasItems({ items, selected, select, drag, begin, over }: {
 		const supported = defaults.has(type);
 		const label = element.getAttribute('text') ?? (type === 'CheckBox' ? '' : element.getAttribute('value'));
 		const text = supported ? label : type + ' · ' + element.id;
+		const style = inlineStyle(item.attrs);
 		return (
 			<div
 				key={item.key}
@@ -208,14 +212,14 @@ function CanvasItems({ items, selected, select, drag, begin, over }: {
 				data-movable={movable(item)}
 				onPointerDown={event => begin(event, item)}
 				data-status={element.getAttribute('enable') === 'false' ? 'disabled' : 'enabled'}
-				className={(supported ? type : 'placeholder') + ' ' + (element.getAttribute('cssclass') ?? '')}
+				className={[supported ? type : 'placeholder', ...classNames(item.attrs.cssclass)].join(' ')}
 				title={element.id}
 				role="button"
 				aria-label={element.id}
 				aria-pressed={chosen}
 				data-drop={over === item.key}
 				tabIndex={0}
-				style={{ left: rect.x, top: rect.y, width: rect.width, height: rect.height }}
+				style={{ ...style.box, left: rect.x, top: rect.y, width: rect.width, height: rect.height }}
 				onClick={event => {
 					event.stopPropagation();
 					if (!event.detail) {
@@ -230,7 +234,7 @@ function CanvasItems({ items, selected, select, drag, begin, over }: {
 					}
 				}}
 			>
-				{type === 'Grid' ? <GridBody element={element} /> : <span>{text || (type === 'Radio' ? element.id : '')}</span>}
+				{type === 'Grid' ? <GridBody element={element} /> : <span style={style.text}>{text || (type === 'Radio' ? element.id : '')}</span>}
 				{children.length > 0 && <CanvasItems items={children} selected={selected} select={select} drag={drag} begin={begin} over={over} />}
 				{chosen && selected.length === 1 && movable(item) && ['nw', 'n', 'ne', 'e', 'se', 's', 'sw', 'w'].map(handle => (
 					<i key={handle} data-handle={handle} style={{
@@ -253,7 +257,8 @@ export function DesignCanvas({ text, theme, source, onScript, onInclude }: {
 }) {
 	const meta = useEditorStore(state => state.meta);
 	const includes = useEditorStore(state => state.includes);
-	const [panel, setPanel] = useState<'Property' | 'Event' | 'Bind'>('Property');
+	const styles = useEditorStore(state => state.styles);
+	const [panel, setPanel] = useState<'Property' | 'Event' | 'Bind' | 'Style'>('Property');
 	const [lower, setLower] = useState<'Outline' | 'Objects'>('Outline');
 	const [editing, setEditing] = useState<number>();
 	const [notice, setNotice] = useState('');
@@ -453,7 +458,7 @@ export function DesignCanvas({ text, theme, source, onScript, onInclude }: {
 
 	const rect = drag && drag.item === active ? drag.rect : active?.rect;
 
-	function commit(item: Component, values: Record<string, string>) {
+	function commit(item: Component, values: Record<string, string | undefined>) {
 		apply(planAttributes(xml, indices(item.element), item.element.tagName, values));
 	}
 
@@ -706,7 +711,7 @@ export function DesignCanvas({ text, theme, source, onScript, onInclude }: {
 						{selection.length === 1 && active && defaults.has(active.element.tagName) && (
 							<div className="fnx-inspector-top">
 								<div className="fnx-inspector-tabs">
-									{(['Property', 'Event', 'Bind'] as const).map(tab => (
+									{(['Property', 'Event', 'Bind', 'Style'] as const).map(tab => (
 										<button key={tab} className="fnx-tab" aria-pressed={panel === tab} onClick={() => setPanel(tab)}>{tab}</button>
 									))}
 								</div>
@@ -714,6 +719,10 @@ export function DesignCanvas({ text, theme, source, onScript, onInclude }: {
 								{panel === 'Bind' && (
 									<BindPanel key={active.key} xml={xml} form={form.element} item={active}
 										datasets={datasetsOf(form.element, globals)} apply={apply} />
+								)}
+								{panel === 'Style' && (
+									<StylePanel key={active.key} item={active} object={objectFor(active.element)} enums={meta?.enums}
+										files={styles} change={values => commit(active, values)} open={onInclude} />
 								)}
 								{panel === 'Event' && (
 									<Events key={active.key} element={active.element} object={objectFor(active.element)}

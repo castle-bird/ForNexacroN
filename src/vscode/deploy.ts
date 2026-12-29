@@ -2,10 +2,10 @@
 import path from 'node:path';
 import * as vscode from 'vscode';
 import type { BuildStatus } from '../core/protocol';
-import { extractScriptBlock } from '../core/xfdl';
+import { extractScriptBlock, stripBom } from '../core/xfdl';
 import { DeployError, ProjectBuild, relativeInside } from '../project/deploy';
 import { QuickViewServer } from '../project/quickviewServer';
-import { loadNexacroProject, resolveServiceUriSafe, reverseServiceUri } from '../project/xprj';
+import { loadNexacroProject, mainAdl, resolveServiceUriSafe, reverseServiceUri } from '../project/xprj';
 import { resolveInstall } from './setup';
 
 interface Preview {
@@ -64,7 +64,7 @@ export class DeployController implements vscode.Disposable {
 			if (!form || !await resolveServiceUriSafe(project, form)) {
 				throw new Error('현재 화면에 연결된 로컬 폼 서비스를 찾을 수 없습니다.');
 			}
-			const screen = project.adls.find(adl => adl.screenId)?.screenId ?? project.screenIds[0];
+			const screen = mainAdl(project)?.screenId || project.screenIds[0];
 			let preview = this.previews.get(projectPath);
 			if (!preview) {
 				preview = {
@@ -160,9 +160,14 @@ export class DeployController implements vscode.Disposable {
 				return false;
 			}
 			const themeId = project.themeId.match(/^theme::([\w-]+)$/)?.[1];
-			preview.theme = themeId ? await readFile(
-				path.join(output, '_resource_', '_theme_', themeId, 'theme_desktop_chrome.css'), 'utf8',
-			).catch(() => undefined) : undefined;
+			// Application styles compile next to the theme, e.g. xcssrc::app.xcss to xcssrc_app_desktop_chrome.css.
+			const sheets = ['theme', ...(mainAdl(project)?.styles ?? []).flatMap(uri => {
+				const [, prefix, name] = /^([\w-]+)::([\w-]+)\.xcss$/.exec(uri) ?? [];
+				return prefix ? [prefix + '_' + name] : [];
+			})];
+			preview.theme = themeId ? (await Promise.all(sheets.map(name => readFile(
+				path.join(output, '_resource_', '_theme_', themeId, name + '_desktop_chrome.css'), 'utf8',
+			).then(stripBom, () => '')))).join('\n') || undefined : undefined;
 			if (this.disposed) {
 				return false;
 			}

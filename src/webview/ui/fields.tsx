@@ -3,10 +3,12 @@ interface TextFieldProps {
 	commit: (value: string) => void;
 	validate?: (value: string) => string | undefined;
 	label?: string;
+	placeholder?: string;
+	list?: string;
 }
 
 // Enter or blur commits once and Esc restores the current value.
-export function TextField({ value, commit, validate, label }: TextFieldProps) {
+export function TextField({ value, commit, validate, label, placeholder, list }: TextFieldProps) {
 	// A single-line input drops line breaks, so committing it would damage the source.
 	const multiline = /[\r\n]/.test(value);
 	return (
@@ -14,6 +16,8 @@ export function TextField({ value, commit, validate, label }: TextFieldProps) {
 			key={value}
 			aria-label={label}
 			defaultValue={value}
+			placeholder={placeholder}
+			list={list}
 			readOnly={multiline}
 			title={multiline ? '줄바꿈이 있는 값은 Source에서 수정해 주세요.' : undefined}
 			spellCheck={false}
