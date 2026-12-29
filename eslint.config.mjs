@@ -75,9 +75,5 @@ export default [{
 	rules: maxLines(350),
 }, ...Object.entries({
 	// 기준을 만들기 전부터 큰 파일. 지금보다 커질 수 없고, 나누면 여기서 지운다
-	'src/vscode/links.ts': 505,
-	'src/vscode/screenSession.ts': 450,
-	'src/project/metainfo.ts': 405,
-	'src/webview/editor/changes.ts': 610,
 	'src/test/vscode/links.test.ts': 475,
 }).map(([file, max]) => ({ files: [file], rules: maxLines(max) }))];

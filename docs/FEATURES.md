@@ -42,7 +42,7 @@
 
 ### Palette
 
-탭 줄 왼쪽 버튼으로 엽니다. 컴포넌트 29종을 이름이나 묶음으로 검색하고, 캔버스로 끌어다 놓거나 클릭한 뒤 원하는 위치를 클릭해 추가합니다. Form, 내부 Div, Tabpage에 놓을 수 있습니다. 프로젝트의 `typedefinition.xml`에 등록된 컴포넌트만 표시합니다. 별 아이콘으로 즐겨찾기에 추가하고 끌어서 순서를 바꿉니다.
+탭 줄 왼쪽 버튼으로 엽니다. 컴포넌트 29종을 이름이나 묶음으로 검색하고, 캔버스로 끌어다 놓거나 클릭한 뒤 원하는 위치를 클릭해 추가합니다. Form, 내부 Div, PopupDiv, Tabpage에 놓을 수 있습니다. 프로젝트의 `typedefinition.xml`에서 컴포넌트 목록을 읽으면 등록된 종류만 표시합니다. 목록이 비어 있거나 프로젝트를 찾지 못하면 29종을 모두 표시합니다. 별 아이콘으로 즐겨찾기에 추가하고 끌어서 순서를 바꿉니다.
 
 Tab은 위쪽 탭 버튼을 클릭해 페이지를 바꿉니다. Tab이나 탭 버튼의 우클릭 메뉴에서 페이지를 추가하고 삭제합니다.
 
@@ -127,6 +127,11 @@ Nexacro Studio에서 같은 화면을 열어 두면 파일 잠금(`EBUSY`)으로
 
 | 설정 | 설명 |
 | --- | --- |
+| `for-nexacro-n.sdkPath` | `nexacrolib`과 `generate`가 있는 SDK 폴더. 비워 두면 자동으로 찾습니다. |
+| `for-nexacro-n.toolsPath` | `nexacrodeploy.exe`가 있는 Tools 폴더. 비워 두면 자동으로 찾습니다. |
+| `for-nexacro-n.metaLanguage` | SDK 설명 언어(`KOR`, `ENG`, `JPN`) |
+| `for-nexacro-n.jsVersion` | Script 호환성 검사 기준(`es5`, `es2015`) |
+| `for-nexacro-n.transactionWrappers` | 공통 호출 함수의 이름과 서비스 ID, URL, 입력·출력 Dataset의 인자 위치(0부터 시작) |
 | `for-nexacro-n.backendRoots` | 작업 영역 밖에 있는 서버 소스 폴더 목록 |
 | `for-nexacro-n.sqlDialect` | 연결 탭의 SQL 색상과 키워드 자동완성 방언(`standard`, `oracle`, `mysql`, `mariadb`, `postgresql`, `mssql`, `sqlite`) |
 | `for-nexacro-n.codeThemeCustomizations` | 코드 테마 위에 덮어쓸 색. `[테마 이름]` 안에 넣으면 해당 테마에만 적용 |

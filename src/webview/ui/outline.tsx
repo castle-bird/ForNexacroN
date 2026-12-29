@@ -11,7 +11,7 @@ import { layoutOf, outlineTree, type OutlineNode } from '../design/outlineTree';
 import { EmptyState } from './emptyState';
 import { useOutlineDrag } from './outlineDrag';
 import { useFoldRename, type Fold } from './treeFold';
-import { navigateTree, useRenameKey } from './treeKeys';
+import { closeTreeRename, navigateTree, useRenameKey } from './treeKeys';
 import { RowBadge, rowInset, RowText, TreeRowView } from './treeRow';
 import { TreeSearch } from './treeSearch';
 
@@ -99,12 +99,7 @@ export function Outline({ form, fold }: { form: FormModel; fold: Fold }) {
 								}}
 								rename={renaming === key && item ? {
 									commit: id => rename(item, id),
-									close: () => {
-										if (document.activeElement?.matches('.tree-rename')) {
-											tree.current?.focus({ preventScroll: true });
-										}
-										setRenaming(undefined);
-									},
+									close: () => closeTreeRename(tree, setRenaming),
 								} : undefined}
 								onClick={event => pick(row, event)}
 								onDoubleClick={() => item && !node.locked && openDefaultEvent(item)}

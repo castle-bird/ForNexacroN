@@ -2,6 +2,7 @@ import { readdir, realpath } from 'node:fs/promises';
 import path from 'node:path';
 import { LINK_EXTS } from '../core/links';
 import { isWithinDir } from './xprj';
+import { mapLimit } from './mapLimit';
 
 const SKIP_DIRS = new Set(['node_modules', 'nexacrolib']);
 /** 복사된 매퍼 XML이 원본과 함께 잡히지 않게 한다 */
@@ -12,18 +13,6 @@ const SOURCE_ROOT = /(?:^|[\\/])src[\\/][^\\/]+[\\/](?:java|resources)(?:[\\/]|$
 const GENERATED = /(?:\.(?:xfdl|xadl|xjs)|^environment\.xml|^typedefinition\.xml)\.js$/i;
 const MAX_FILES = 60_000;
 const CONCURRENCY = 32;
-
-export async function mapLimit<T, R>(items: readonly T[], limit: number, run: (item: T) => Promise<R>): Promise<R[]> {
-	const out = new Array<R>(items.length);
-	let next = 0;
-	await Promise.all(Array.from({ length: Math.min(limit, items.length) }, async () => {
-		while (next < items.length) {
-			const index = next++;
-			out[index] = await run(items[index]);
-		}
-	}));
-	return out;
-}
 
 /** roots 아래의 연결 가능한 파일. 심볼릭 링크·정션은 따라가지 않아 루트 밖으로 나가지 않는다 */
 export async function listBackendFiles(roots: readonly string[]): Promise<string[]> {

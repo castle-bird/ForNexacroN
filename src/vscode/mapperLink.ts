@@ -5,7 +5,8 @@ import {
 	isLikelyJavaMapper, javaHitAt, javaPlace, lineColAt, parseJavaMapper, parseXmlMapper, xmlHitAt, xmlPlace,
 	type MapperHit, type MapperLinkMark, type Named,
 } from '../core/mapperLink';
-import { FileIndex, mapLimit, pathKey } from '../project/backendFiles';
+import { mapLimit } from '../project/mapLimit';
+import { FileIndex, pathKey } from '../project/backendFiles';
 import { backendFiles, onDidChangeBackendFile, readBackendText } from './backendFiles';
 
 const OPEN_COMMAND = 'for-nexacro-n.openMapperTarget';

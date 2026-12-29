@@ -2,7 +2,7 @@ import path from 'node:path';
 import * as vscode from 'vscode';
 import { datasetScore, matchAction, parseMappings, serverDatasets, transactionPath, type ActionMapping } from '../core/actionMapping';
 import type { LinkToExtension } from '../core/links';
-import { mapLimit } from '../project/backendFiles';
+import { mapLimit } from '../project/mapLimit';
 import { backendFiles, cachedReader, clearBackendFiles } from './backendFiles';
 
 export type OpenTransaction = Extract<LinkToExtension, { type: 'openTransaction' }>;

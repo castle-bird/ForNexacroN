@@ -9,7 +9,7 @@ import { setDragGhost } from './dragGhost';
 import { EmptyState } from './emptyState';
 import { ObjectMenu } from './objectMenu';
 import { useFoldRename, type Fold } from './treeFold';
-import { navigateTree, useRenameKey } from './treeKeys';
+import { closeTreeRename, navigateTree, useRenameKey } from './treeKeys';
 import { RowBadge, RowText, TreeRowView } from './treeRow';
 import { TreeSearch } from './treeSearch';
 
@@ -82,12 +82,7 @@ export function ObjectList({ form, fold }: { form: FormModel; fold: Fold }) {
 										setSelected(key.slice(0, key.lastIndexOf('/') + 1) + id);
 									}
 								},
-								close: () => {
-									if (document.activeElement?.matches('.tree-rename')) {
-										tree.current?.focus({ preventScroll: true });
-									}
-									setRenaming(undefined);
-								},
+								close: () => closeTreeRename(tree, setRenaming),
 							} : undefined}
 							draggable={Boolean(bindable)} onDragStart={bindable ? event => {
 								event.dataTransfer.effectAllowed = 'link';

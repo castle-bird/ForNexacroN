@@ -16,10 +16,12 @@ Nexacro N(v24 기준) 화면(`.xfdl`)과 프로젝트 리소스를 VS Code에서
 
 ## 필요한 환경
 
-- Windows, VS Code, 사용 권한이 있는 Nexacro N 24 설치본
+- Windows, VS Code 1.125 이상, 사용 권한이 있는 Nexacro N 24 설치본
 - `.xprj`가 있는 Nexacro N 프로젝트
 
 설치 경로는 자동으로 찾습니다. 찾지 못하면 탭 줄의 톱니바퀴 메뉴에서 **Nexacro N 환경 설정…**을 선택해 주세요. SDK가 없어도 화면과 코드를 편집할 수 있지만 QuickView, 속성 설명, API 자동완성은 사용할 수 없습니다.
+
+프로젝트를 Git으로 관리한다면 Nexacro Studio가 만드는 `$Geninfo$.geninfo`를 프로젝트의 `.gitignore`에 추가하는 것을 권장합니다.
 
 ## 라이선스
 

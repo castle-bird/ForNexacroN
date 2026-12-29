@@ -66,3 +66,10 @@ export function useRenameKey(tree: RefObject<HTMLElement | null>, start: () => b
 		return () => window.removeEventListener('keydown', listener);
 	}, []);
 }
+
+export function closeTreeRename(tree: RefObject<HTMLElement | null>, setRenaming: (key: string | undefined) => void) {
+	if (document.activeElement?.matches('.tree-rename')) {
+		tree.current?.focus({ preventScroll: true });
+	}
+	setRenaming(undefined);
+}
