@@ -23,7 +23,8 @@ const collections = new Set(['components', 'objects', 'all', 'binds']);
 function memberName(node: AstNode) {
 	const property = node.property as AstNode;
 	const name = node.computed ? (property.type === 'Literal' ? property.value : undefined) : property.name;
-	return typeof name === 'string' ? name : undefined;
+	// `this["Div00.form.Edit00"]` is one key, not a path.
+	return typeof name === 'string' && !name.includes('.') ? name : undefined;
 }
 
 // Resolve only chains that start at `this`; a local variable may share the ID.
@@ -57,6 +58,10 @@ export function renameInScript(source: string, path: string, to: string, handler
 	const assigned = new Set<string>();
 
 	const visit = (node: AstNode) => {
+		// Methods of a class or an object literal have their own `this`.
+		if (node.type === 'ClassBody' || (node.type === 'Property' && (node.value as AstNode).type === 'FunctionExpression')) {
+			return;
+		}
 		if (node.type === 'MemberExpression') {
 			const names = memberPath(node);
 			if (names) {

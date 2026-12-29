@@ -72,6 +72,19 @@ export default async function (page) {
 	await page.keyboard.press('Delete');
 	await page.waitForFunction(value => window.getMockState().docText === value, {}, before);
 
+	// Removing an earlier page keeps the same page open.
+	await page.evaluate(() => {
+		const text = window.getMockState().docText;
+		window.loadForm(text.slice(0, text.indexOf('<Bind>')) + text.slice(text.indexOf('</Bind>') + 7));
+	});
+	await page.waitForFunction(() => !window.getMockState().docText.includes('<Bind>'));
+	await page.click(tab('Main/Tabs/Main1'));
+	await page.keyboard.press('Delete');
+	await has('<Tab id="Tabs" tabindex="0"');
+	assert.doesNotMatch(await text(), /Main1"/);
+	await page.evaluate(value => window.loadForm(value), before);
+	await page.waitForSelector(tab('Main/Tabs/Main1'));
+
 	// Properties of any type come from the SDK, and clearing one removes the attribute.
 	await page.evaluate(() => window.send({ type: 'metainfo', source: 'parsed', meta: {
 		sdkVersion: '24', language: 'KOR', byShortName: { ListBox: 'nexacro.ListBox' }, enums: {}, units: {},

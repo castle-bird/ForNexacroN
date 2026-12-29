@@ -470,6 +470,20 @@ export function DesignCanvas({ text, theme, source, onScript, onInclude, onSourc
 		insert(parent, container?.key ?? form.id, [{ id, xml: newComponent(tool, id, taborder, { x, y, width, height }) }]);
 	}
 
+	// Deleting a page moves the later ones, so tabindex has to keep pointing at the same page.
+	function keepOpenPage(): TextEditPlan[] {
+		const page = active?.element.tagName === 'Tabpage' ? active.element : undefined;
+		const tab = page?.parentElement?.parentElement;
+		const open = Number(tab?.getAttribute('tabindex'));
+		if (!page || !tab || !open) {
+			return [];
+		}
+		const pages = [...page.parentElement!.children];
+		const index = pages.indexOf(page);
+		return index < open || open >= pages.length - 1
+			? planAttributes(xml, indices(tab), 'Tab', { tabindex: String(Math.max(0, open - 1)) }) : [];
+	}
+
 	function action(key: string) {
 		if (!form) {
 			return;
@@ -515,7 +529,7 @@ export function DesignCanvas({ text, theme, source, onScript, onInclude, onSourc
 				return;
 			}
 			const edits = selection.map(item => removeElement(xml, indices(item.element), item.element.tagName));
-			if (edits.every(edit => edit !== undefined) && apply(edits)) {
+			if (edits.every(edit => edit !== undefined) && apply([...edits, ...keepOpenPage()])) {
 				setSelected([]);
 			}
 		}

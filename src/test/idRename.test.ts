@@ -9,6 +9,12 @@ suite('ID rename in Script', () => {
 		assert.equal(renameInScript(source, 'Div.form.Btn', 'btnSave').text, source.replace('form.Btn', 'form.btnSave'));
 	});
 
+	test('leaves methods with their own this and dotted keys alone', () => {
+		const own = 'class A { f() { this.Btn.x(); } }\nvar o = { f: function() { this.Btn.x(); } };\nthis["Div.form.Btn"] = 1;\n';
+		assert.equal(renameInScript(own + 'var p = { g: () => this.Btn };', 'Btn', 'Go').text, own + 'var p = { g: () => this.Go };');
+		assert.equal(renameInScript(own, 'Div.form.Btn', 'Go').edits.length, 0);
+	});
+
 	test('keeps shared or external handlers and rejects broken or conflicting Script', () => {
 		const handlers = new Map([['Btn_onclick', 'Go_onclick']]);
 		const defined = 'this.Btn_onclick = function() {};';

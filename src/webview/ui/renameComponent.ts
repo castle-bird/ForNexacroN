@@ -1,4 +1,4 @@
-import { coordinates, planAttributes } from '../../core/designEdit';
+import { coordinates, planAttributes, referenceOf } from '../../core/designEdit';
 import type { TextEditPlan } from '../../core/xfdl';
 import { indices, type Component } from './componentTools';
 import { renameScript } from './datasetTools';
@@ -30,7 +30,7 @@ export function renameComponent(xml: string, form: Element, item: Component, to:
 	if (element.tagName === 'Tabpage') {
 		change(element, 'id', to);
 	}
-	for (const node of form.querySelectorAll('*')) {
+	for (const node of [form, ...form.querySelectorAll('*')]) {
 		const parent = node.closest('Layout')?.parentElement?.parentElement;
 		if (parent === owner && node.parentElement?.tagName === 'Layout') {
 			// Alternative layouts repeat the ID of the base layout component.
@@ -39,8 +39,8 @@ export function renameComponent(xml: string, form: Element, item: Component, to:
 			}
 			for (const key of coordinates) {
 				const value = node.getAttribute(key);
-				if (value?.startsWith(from + ':')) {
-					change(node, key, to + value.slice(from.length));
+				if (value && referenceOf(value) === from) {
+					change(node, key, value.replace(from, () => to));
 				}
 			}
 		}

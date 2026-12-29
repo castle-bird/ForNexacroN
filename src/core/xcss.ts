@@ -63,21 +63,28 @@ export function parseXcss(text: string): XcssRule[] {
 	const rules: XcssRule[] = [];
 	let line = text.slice(0, start).split('\n').length;
 	let offset = 0;
-	for (const match of css.matchAll(/([^{}]+)\{([^{}]*)\}/g)) {
-		const at = match.index + match[1].search(/\S|$/);
+	let next = 0;
+	while (true) {
+		const brace = css.indexOf('{', next);
+		const close = css.indexOf('}', brace);
+		if (brace < 0 || close < 0) {
+			return rules;
+		}
+		const selector = css.slice(next, brace);
+		const at = next + selector.search(/\S|$/);
+		next = close + 1;
 		line += css.slice(offset, at).split('\n').length - 1;
 		offset = at;
 		rules.push({
-			selectors: splitTop(match[1].replace(/\s+/g, ' '), ','),
+			selectors: splitTop(selector.replace(/\[[^\]]*\]/g, state => state.replace(/\s+/g, '')).replace(/\s+/g, ' '), ','),
 			line,
-			values: splitTop(match[2], ';').flatMap(item => {
+			values: splitTop(css.slice(brace + 1, close), ';').flatMap(item => {
 				const colon = item.indexOf(':');
 				const value = item.slice(colon + 1).trim().replace(/-nexa-define\(\s*--([^)\s]+)\s*\)/g, (raw, id: string) => defines.get(id) ?? raw);
 				return colon > 0 ? [[item.slice(0, colon).trim(), value] as [string, string]] : [];
 			}),
 		});
 	}
-	return rules;
 }
 
 export function classNames(cssclass: string | null | undefined): string[] {

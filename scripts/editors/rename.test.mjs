@@ -6,7 +6,7 @@ const script = 'include "lib::common.xjs";\n' +
 	'\tthis.Box.form.Go.set_text("Go" + Go);\n' +
 	'\tthis.Go.set_text(this.components["Box"].form.Go.text);\n' +
 	'\tthis.Box.form["Go"].addEventHandler("onclick", this.Box_Go_onclick, this);\n};';
-const form = '<FDL><Form id="Main" width="600" height="300"><Layouts><Layout>\n' +
+const form = '<FDL><Form id="Main" width="600" height="300" onload="Box_Go_onclick"><Layouts><Layout>\n' +
 	'<Div id="Box" left="0" top="0" width="300" height="100"><Layouts>' +
 	'<Layout><Button id="Go" left="10" top="10" width="80" height="24" onclick="Box_Go_onclick" ondrag="shared"/>' +
 	'<Static id="After" left="Go:5" top="10" width="80" height="24" onclick="Box_Go_onclick"/></Layout>' +

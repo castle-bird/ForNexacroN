@@ -5,6 +5,11 @@ import type { Rect } from './layout';
 export const coordinates = ['left', 'top', 'width', 'height', 'right', 'bottom'] as const;
 const position = /^(?:([^:]+):)?([+-]?(?:\d+(?:\.\d*)?|\.\d+))(px|%)?$/;
 
+/** The sibling ID in a relative position such as `Button00:10`. */
+export function referenceOf(value: string | null | undefined): string | undefined {
+	return /^\s*([^:\s]+)\s*:/.exec(value ?? '')?.[1];
+}
+
 export function validPosition(value: string): boolean {
 	const match = position.exec(value);
 	return Boolean(match && Number.isFinite(Number(match[2])));

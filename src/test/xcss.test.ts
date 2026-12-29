@@ -18,6 +18,14 @@ suite('XCSS', () => {
 		assert.deepEqual(rules[0].values, [['font', '12px "Sample Font"'], ['background', 'URL("a;b.png"), rgb(1,2,3)']]);
 	});
 
+	test('reads spaced states and long trailing comments', () => {
+		const text = "<XCSS><CSSData><![CDATA[.Button[status = 'mouseover'] .icon { color : red; }/*" + 'x'.repeat(200_000) + '*/]]></CSSData></XCSS>';
+		const started = performance.now();
+		const files = [{ uri: 'theme::sample/theme.xcss', rules: parseXcss(text) }];
+		assert.ok(performance.now() - started < 500);
+		assert.deepEqual(matchStyles(files, 'Button', []).map(match => [match.state, match.part]), [['mouseover', '.icon']]);
+	});
+
 	test('matches only selectors that the compiler emits, strongest first', () => {
 		const files = [{ uri: 'theme::sample/theme.xcss', rules: parseXcss(source) }];
 		assert.deepEqual(matchStyles(files, 'Button', ['btn_main', 'other']).map(match => [match.state, match.values[0][0]]),

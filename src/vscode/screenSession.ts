@@ -29,6 +29,7 @@ export class ScreenSession {
 	private resourcesLoaded = false;
 	private resourceGen = 0;
 	private includeGen = 0;
+	private styleGen = 0;
 	private encodingWarning?: string;
 	private lockCheck = 0;
 	private lastIncludeKey = '';
@@ -320,12 +321,13 @@ export class ScreenSession {
 
 	private async sendStyles(): Promise<void> {
 		const { project } = this;
+		const gen = ++this.styleGen;
 		const files = await Promise.all((project ? styleUris(project) : []).map(async (uri): Promise<XcssFile[]> => {
 			const file = await resolveServiceUriSafe(project!, uri);
 			const text = file && await readFile(file, 'utf8').catch(() => undefined);
 			return text ? [{ uri, rules: parseXcss(text) }] : [];
 		}));
-		if (project === this.project) {
+		if (gen === this.styleGen && project === this.project) {
 			this.post({ type: 'styles', files: files.flat() });
 		}
 	}

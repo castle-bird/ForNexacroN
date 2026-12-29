@@ -1,4 +1,4 @@
-import { coordinates, elementRange, planAttributes, positionChanges } from '../../core/designEdit';
+import { coordinates, elementRange, planAttributes, positionChanges, referenceOf } from '../../core/designEdit';
 import type { Rect } from '../../core/layout';
 
 export const defaults = new Map<string, [number, number]>([
@@ -131,10 +131,10 @@ export function pasteItems(layout: Element, clipboard: ReturnType<typeof copyIte
 			if (!raw) {
 				continue;
 			}
-			const prefix = raw.split(':')[0];
-			const target = names.get(prefix);
-			if (raw.includes(':') && target) {
-				values[key] = target.id + raw.slice(prefix.length);
+			const reference = referenceOf(raw);
+			const target = reference && names.get(reference);
+			if (target) {
+				values[key] = raw.replace(reference, () => target.id);
 			}
 		}
 		let xml = item.xml;
@@ -155,7 +155,7 @@ export function deletionBlock(items: Component[]) {
 		return 'Bind 탭에서 이 컴포넌트와 내부 요소의 바인딩을 먼저 삭제해 주세요.';
 	}
 	const user = [...form.querySelectorAll('AnimationItem')].find(node => uses(node.getAttribute('componentid')))
-		?? [...layout.querySelectorAll('PanelItem')].find(node => node.closest('Layout') === layout
+		?? [...scope.querySelectorAll('PanelItem')].find(node => node.closest('Layout')?.parentElement?.parentElement === scope
 			&& ids.has(node.getAttribute('componentid') ?? '') && !items.some(item => item.element.contains(node)));
 	if (user) {
 		return (user.parentElement?.parentElement?.id || user.tagName) + '에서 이 컴포넌트를 사용 중입니다. Source에서 ' + user.tagName + '을 먼저 정리해 주세요.';
@@ -165,8 +165,8 @@ export function deletionBlock(items: Component[]) {
 			continue;
 		}
 		const linked = coordinates.some(key => {
-			const value = node.getAttribute(key);
-			return value?.includes(':') && ids.has(value.split(':')[0]);
+			const reference = referenceOf(node.getAttribute(key));
+			return reference !== undefined && ids.has(reference);
 		});
 		if (linked || ids.has(node.id)) {
 			return (node.id || node.tagName) + '의 좌표 또는 보조 레이아웃 참조를 먼저 정리해 주세요.';
