@@ -190,7 +190,7 @@ function boundsOf(items: Component[], key: string, x = 0, y = 0): Bounds | undef
 function Distances({ form, from, to, zoom }: { form: NonNullable<ReturnType<typeof parseForm>>; from: Component[]; to: string; zoom: number }) {
 	const boxes = from.map(item => boundsOf(form.items, item.key)!);
 	const target = to ? boundsOf(form.items, to) : { left: 0, top: 0, right: form.width, bottom: form.height };
-	if (!target || from.some(item => item.key === to)) {
+	if (!from.length || !target || from.some(item => item.key === to)) {
 		return null;
 	}
 	const group = {
@@ -290,7 +290,7 @@ function CanvasItems({ items, ...shared }: {
 					}
 				}}
 				onKeyDown={event => {
-					if (event.key === 'Enter' || event.key === ' ') {
+					if (event.target === event.currentTarget && (event.key === 'Enter' || event.key === ' ')) {
 						event.preventDefault();
 						event.stopPropagation();
 						select(item);
@@ -365,13 +365,15 @@ export function DesignCanvas({ text, theme, source, onScript, onInclude, onSourc
 	const xml = useMemo(() => text.replace(/\r\n/g, '\n'), [text]);
 	const form = useMemo(() => parseForm(xml), [xml]);
 	const [root, setRoot] = useState<ShadowRoot>();
-	const selected = useEditorStore(state => state.selected);
+	const stored = useEditorStore(state => state.selected);
 	const setSelected = useEditorStore(state => state.setSelected);
 	const [palette, setPalette] = useState(false);
 	const [outline, setOutline] = useState(true);
 	const [tool, setTool] = useState<string>();
 	const placementHint = useRef<HTMLSpanElement>(null);
-	const selection = form ? selected.map(key => findItem(form.items, key)).filter((item): item is Component => !!item) : [];
+	const selection = form ? stored.map(key => findItem(form.items, key)).filter((item): item is Component => !!item) : [];
+	// Undo or an outside change can remove a selected component.
+	const selected = selection.map(item => item.key);
 	const active = selection[0];
 	const dataset = editing === undefined ? undefined : form?.element.querySelectorAll(':scope > Objects > Dataset')[editing];
 	const [drag, setDrag] = useState<Drag>();
@@ -437,7 +439,7 @@ export function DesignCanvas({ text, theme, source, onScript, onInclude, onSourc
 	}
 
 	function place(event: PointerEvent<HTMLDivElement>) {
-		if (!tool || !form || event.button !== 0) {
+		if (!tool || !form || event.button !== 0 || (event.target as HTMLElement).closest('[role="tab"]')) {
 			return;
 		}
 		event.stopPropagation();
@@ -546,7 +548,7 @@ export function DesignCanvas({ text, theme, source, onScript, onInclude, onSourc
 			setError('');
 			return;
 		}
-		if (key === 'f12' && form) {
+		if (key === 'f12' && form && !dataset) {
 			event.preventDefault();
 			event.stopPropagation();
 			const target = active?.element ?? form.element;
@@ -572,12 +574,18 @@ export function DesignCanvas({ text, theme, source, onScript, onInclude, onSourc
 
 	useEffect(() => {
 		const listener = (event: KeyboardEvent) => onKey(event);
-		const released = (event: KeyboardEvent) => event.key === 'Alt' && setMeasure(undefined);
+		const released = (event: Event) => {
+			if (!(event instanceof KeyboardEvent) || event.key === 'Alt') {
+				setMeasure(undefined);
+			}
+		};
 		window.addEventListener('keydown', listener, true);
 		window.addEventListener('keyup', released);
+		window.addEventListener('blur', released);
 		return () => {
 			window.removeEventListener('keydown', listener, true);
 			window.removeEventListener('keyup', released);
+			window.removeEventListener('blur', released);
 		};
 	}, []);
 
@@ -608,7 +616,10 @@ export function DesignCanvas({ text, theme, source, onScript, onInclude, onSourc
 		try {
 			const { edits, notice } = renameComponent(xml, form.element, active, to);
 			if (apply(edits)) {
-				setSelected([active.key.slice(0, active.key.lastIndexOf('/') + 1) + to]);
+				const next = active.key.slice(0, active.key.lastIndexOf('/') + 1) + to;
+				const move = (key: string) => key === active.key || key.startsWith(active.key + '/') ? next + key.slice(active.key.length) : key;
+				setPages(Object.fromEntries(Object.entries(pages).map(([tab, page]) => [move(tab), move(page)])));
+				setSelected([next]);
 				setNotice(notice);
 			}
 		} catch (error) {
@@ -668,7 +679,7 @@ export function DesignCanvas({ text, theme, source, onScript, onInclude, onSourc
 	function defaultEvent(target: HTMLElement) {
 		const node = target.closest<HTMLElement>('[data-component]');
 		const item = node && form && findItem(form.items, node.dataset.path);
-		if (!item || !defaults.has(item.element.tagName) || target.closest('[data-handle]')) {
+		if (!item || !defaults.has(item.element.tagName) || target.closest('[data-handle], [role="tab"]')) {
 			return;
 		}
 		const obj = objectFor(item.element);
@@ -726,8 +737,16 @@ export function DesignCanvas({ text, theme, source, onScript, onInclude, onSourc
 		setPanel('Bind');
 	}
 
+	// The panel closes on pointerdown, before the browser would blur its input and save the value.
+	function saveInput() {
+		if (document.activeElement instanceof HTMLInputElement) {
+			document.activeElement.blur();
+		}
+	}
+
 	function begin(event: PointerEvent<HTMLDivElement>, item: Component) {
 		event.stopPropagation();
+		saveInput();
 		if (!event.isPrimary || event.button !== 0) {
 			return;
 		}
@@ -822,7 +841,10 @@ export function DesignCanvas({ text, theme, source, onScript, onInclude, onSourc
 						))}
 					</aside>
 				)}
-				<div className="fnx-design-scroll" ref={scroller} onPointerDown={() => setSelected([])}>
+				<div className="fnx-design-scroll" ref={scroller} onPointerDown={() => {
+					saveInput();
+					setSelected([]);
+				}}>
 					<div style={{
 						width: form.bounds.right - form.bounds.left,
 						height: form.bounds.bottom - form.bounds.top,

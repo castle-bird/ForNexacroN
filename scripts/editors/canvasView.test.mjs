@@ -26,6 +26,20 @@ export default async function (page) {
 	await page.keyboard.up('Alt');
 	await page.waitForFunction(() => !document.querySelector('.fnx-form-host').shadowRoot.firstChild.shadowRoot.querySelector('.distances'));
 
+	// Clearing the selection or leaving the window ends the measurement.
+	const gone = () => page.waitForFunction(() => !document.querySelector('.fnx-form-host').shadowRoot.firstChild.shadowRoot.querySelector('.distances'));
+	await page.keyboard.down('Alt');
+	await page.mouse.move(...await center('B'));
+	await page.waitForSelector('pierce/.distances');
+	await page.evaluate(() => window.dispatchEvent(new Event('blur')));
+	await gone();
+	const form = await (await page.$('.fnx-form-host')).boundingBox();
+	await page.mouse.move(form.x + 20, form.y + 20);
+	await page.waitForSelector('pierce/.distances');
+	await page.mouse.click(form.x + 20, form.y + 20);
+	await gone();
+	await page.keyboard.up('Alt');
+
 	// Dragging with Space or the middle button scrolls instead of moving a component.
 	const [x, y] = await center('A');
 	await page.mouse.move(x, y);

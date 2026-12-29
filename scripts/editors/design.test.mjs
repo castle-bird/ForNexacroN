@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 
 export default async function (page) {
+	page.setDefaultTimeout(4000);
 	await page.waitForSelector('[data-testid="editor-script"]');
 	await page.evaluate(() => {
 		window.loadForm('<FDL><Form id="Sample" width="600" height="300"><Layouts><Layout>' +
@@ -93,4 +94,27 @@ export default async function (page) {
 	await page.waitForFunction(() => window.getMockState().docText.includes('top="0"'));
 	await page.evaluate(() => window.send({ type: 'fileLock', locked: false }));
 	await page.waitForSelector('.fnx-banner-warn', { hidden: true });
+
+	// Clicking the canvas saves the value that is still being typed.
+	const pair = '<FDL><Form id="Pair" width="600" height="300"><Layouts><Layout>\n<Button id="A" left="10" top="10" width="80" height="30" text="Alpha"/>\n' +
+		'<Button id="B" left="110" top="10" width="80" height="30" text="Beta"/>\n</Layout></Layouts></Form></FDL>';
+	await page.evaluate(text => window.loadForm(text), pair);
+	for (const [value, next] of [['One', 'pierce/[data-component="B"]'], ['Two', '.fnx-design-scroll']]) {
+		await page.click('pierce/[data-component="A"]');
+		const field = await page.waitForSelector('.fnx-properties input[value="' + (value === 'One' ? 'Alpha' : 'One') + '"]');
+		await field.evaluate(node => node.select());
+		await page.keyboard.type(value);
+		await page.click(next, { offset: { x: 5, y: 5 } });
+		await page.waitForFunction(text => window.getMockState().docText.includes('text="' + text + '"'), {}, value);
+	}
+
+	// A component removed by an outside change leaves the selection.
+	await page.click('pierce/[data-component="A"]');
+	await page.keyboard.down('Control');
+	await page.click('pierce/[data-component="B"]');
+	await page.keyboard.up('Control');
+	await page.waitForFunction(() => document.querySelector('.fnx-design-bar strong').textContent === '2개 선택');
+	await page.evaluate(text => window.loadForm(text), pair.replace(/<Button id="A".*\n/, ''));
+	await page.waitForFunction(() => document.querySelector('.fnx-design-bar strong').textContent === 'B');
+	assert.equal((await page.$$('pierce/[data-component="B"] [data-handle]')).length, 8);
 }

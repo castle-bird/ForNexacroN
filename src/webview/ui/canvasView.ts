@@ -78,7 +78,9 @@ export function useCanvasView(scroller: RefObject<HTMLDivElement | null>, ready:
 		}, { signal });
 		window.addEventListener('keydown', event => {
 			const target = event.composedPath()[0];
-			if (event.code === 'Space' && hovered && !(target instanceof Element && target.closest('input, select, textarea, dialog'))) {
+			const control = target instanceof Element && (target.closest('input, select, textarea, dialog, summary, [role="tab"]')
+				|| target.matches('button:focus-visible'));
+			if (event.code === 'Space' && hovered && !control && !event.ctrlKey && !event.metaKey && !event.altKey) {
 				// A focused component would treat Space as a click.
 				event.preventDefault();
 				event.stopPropagation();

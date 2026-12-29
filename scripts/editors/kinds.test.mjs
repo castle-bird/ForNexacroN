@@ -85,6 +85,31 @@ export default async function (page) {
 	await page.evaluate(value => window.loadForm(value), before);
 	await page.waitForSelector(tab('Main/Tabs/Main1'));
 
+	// Tab buttons work from the keyboard, ignore a pending tool, and never open the Tab's own event.
+	await page.focus(tab('Main/Tabs/Second'));
+	await page.keyboard.press('Enter');
+	await page.waitForSelector(tab('Main/Tabs/Second') + '[aria-selected=true]');
+	await page.click('.fnx-design-bar button');
+	await page.click('.fnx-palette button');
+	await page.click(tab('Main/Tabs/Main1'), { count: 2 });
+	await page.waitForSelector(tab('Main/Tabs/Main1') + '[aria-selected=true]');
+	assert.equal(await page.$eval('.fnx-tabs .active', node => node.textContent), 'Design');
+	assert.equal(await text(), before);
+
+	// A renamed page stays open after the selection moves away.
+	const renamePage = async (from, to) => {
+		await page.click(tab('Main/Tabs/' + from));
+		await page.click(id, { count: 3 });
+		await page.keyboard.type(to);
+		await page.keyboard.press('Enter');
+		await page.waitForSelector(tab('Main/Tabs/' + to));
+	};
+	await renamePage('Main1', 'Main2');
+	await page.click('.fnx-design-scroll', { offset: { x: 5, y: 5 } });
+	await page.waitForSelector(tab('Main/Tabs/Main2') + '[aria-selected=true]');
+	await renamePage('Main2', 'Main1');
+	assert.equal(await text(), before);
+
 	// Properties of any type come from the SDK, and clearing one removes the attribute.
 	await page.evaluate(() => window.send({ type: 'metainfo', source: 'parsed', meta: {
 		sdkVersion: '24', language: 'KOR', byShortName: { ListBox: 'nexacro.ListBox' }, enums: {}, units: {},
