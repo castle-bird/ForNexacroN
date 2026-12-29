@@ -129,6 +129,8 @@ export class ScreenResources {
 		}
 		const scriptBlock = extractScriptBlock(this.document.getText());
 		if (!scriptBlock) {
+			// 읽는 중이던 include 결과가 뒤늦게 목록을 되살리지 않게 한다
+			this.includeGen++;
 			this.lastIncludeKey = '';
 			this.post({ type: 'includes', files: [] });
 			return;
