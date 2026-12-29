@@ -2,7 +2,7 @@ import { insertChildren, planAttributes, planText, removeElement } from '../../c
 import type { DatasetSummary } from '../../core/protocol';
 import { renameInScript } from '../../core/idRename';
 import { extractScriptBlock, type TextEditPlan } from '../../core/xfdl';
-import { bindPath, indices, type Component } from './componentTools';
+import { indices, valueProperty, type Component } from './componentTools';
 
 const identifier = /^[\p{L}_][\p{L}\p{N}_]*$/u;
 
@@ -42,7 +42,7 @@ function nextId(prefix: string, used: Set<string>, pad = 1) {
 	return prefix + String(n).padStart(pad, '0');
 }
 
-function insertInto(xml: string, parent: Element, section: string, lines: string[]): TextEditPlan[] {
+export function insertInto(xml: string, parent: Element, section: string, lines: string[]): TextEditPlan[] {
 	const target = parent.querySelector(':scope > ' + section);
 	return target
 		? insertChildren(xml, indices(target), section, lines)
@@ -70,21 +70,13 @@ export function newBind(xml: string, form: Element, values: { compid: string; pr
 	return insertInto(xml, form, 'Bind', ['<BindItem' + attrs.join('') + '/>']);
 }
 
-// The property that shows a column's value. Div and Grid have none.
-export function valueProperty(type: string) {
-	if (['Edit', 'MaskEdit', 'TextArea', 'CheckBox', 'Radio', 'Combo'].includes(type)) {
-		return 'value';
-	}
-	return ['Button', 'Static'].includes(type) ? 'text' : undefined;
-}
-
 // Connect a dropped column. A property holds one binding, so an existing one is redirected.
 export function dropColumn(xml: string, form: Element, item: Component, datasetid: string, columnid: string) {
 	const propid = valueProperty(item.element.tagName);
 	if (!propid) {
 		return;
 	}
-	const compid = bindPath(item);
+	const compid = item.path;
 	const bound = [...form.querySelectorAll(':scope > Bind > BindItem')]
 		.find(node => node.getAttribute('compid') === compid && node.getAttribute('propid') === propid);
 	if (!bound) {

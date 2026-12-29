@@ -278,6 +278,7 @@ export class ScreenSession {
 					screenIds: project.screenIds,
 					servicePrefixes: [...project.services.keys()],
 					globalDatasets: project.appVariables.datasets,
+					components: project.registeredComponents.map(component => component.id),
 					formServiceUri: fsPath ? reverseServiceUri(project, fsPath) : undefined,
 					sdkVersion: install.sdk?.version,
 					toolsFound: Boolean(install.deployExePath),

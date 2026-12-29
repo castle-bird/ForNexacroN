@@ -1,18 +1,23 @@
 import { coordinates, planAttributes } from '../../core/designEdit';
 import type { TextEditPlan } from '../../core/xfdl';
-import { bindPath, indices, type Component } from './componentTools';
+import { indices, type Component } from './componentTools';
 import { renameScript } from './datasetTools';
+
+// `Tab00.Tabpage1.form.Button00` names its event functions `Tab00_Tabpage1_Button00_onclick`.
+export function handlerPrefix(path: string) {
+	return path.replace(/\.(?:form\.)?/g, '_') + '_';
+}
 
 export function renameComponent(xml: string, form: Element, item: Component, to: string) {
 	const { element } = item;
 	const from = element.id;
-	const path = bindPath(item);
+	const { path } = item;
 	const parentPath = path.slice(0, path.length - from.length);
 	const layout = element.parentElement!;
 	const owner = layout.parentElement!.parentElement!;
 
-	const prefix = (parentPath + from).replaceAll('.form.', '_') + '_';
-	const nextPrefix = (parentPath + to).replaceAll('.form.', '_') + '_';
+	const prefix = handlerPrefix(parentPath + from);
+	const nextPrefix = handlerPrefix(parentPath + to);
 	const candidates = new Map([...element.attributes]
 		.filter(attr => /^(?:on|can)\w+$/.test(attr.name) && attr.value.startsWith(prefix))
 		.map(attr => [attr.value, nextPrefix + attr.value.slice(prefix.length)]));
@@ -22,6 +27,9 @@ export function renameComponent(xml: string, form: Element, item: Component, to:
 	const change = (node: Element, name: string, value: string) =>
 		edits.push(...planAttributes(xml, indices(node), node.tagName, { [name]: value }));
 
+	if (element.tagName === 'Tabpage') {
+		change(element, 'id', to);
+	}
 	for (const node of form.querySelectorAll('*')) {
 		const parent = node.closest('Layout')?.parentElement?.parentElement;
 		if (parent === owner && node.parentElement?.tagName === 'Layout') {

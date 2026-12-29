@@ -4,11 +4,42 @@ import type { Rect } from '../../core/layout';
 export const defaults = new Map<string, [number, number]>([
 	['Button', [100, 32]], ['Static', [100, 28]], ['Edit', [140, 28]], ['MaskEdit', [140, 28]],
 	['TextArea', [180, 80]], ['CheckBox', [120, 24]], ['Radio', [160, 32]], ['Combo', [140, 28]],
-	['Div', [220, 140]], ['Grid', [320, 160]],
+	['Div', [220, 140]], ['Grid', [320, 160]], ['Tab', [300, 200]], ['PopupDiv', [220, 100]], ['GroupBox', [300, 200]],
+	['Calendar', [150, 28]], ['Spin', [120, 28]], ['MultiCombo', [200, 28]], ['ListBox', [170, 100]], ['CheckBoxSet', [170, 100]],
+	['ImageViewer', [100, 100]], ['ProgressBar', [200, 16]], ['Menu', [400, 28]], ['FileUpload', [280, 28]], ['FileDownload', [120, 32]],
+	['WebBrowser', [300, 200]], ['TextField', [250, 60]], ['MultiLineTextField', [250, 90]], ['DateField', [250, 60]],
+	['SpinField', [250, 60]], ['SelectField', [250, 60]],
 ]);
+
+// Attributes that connect a component to a list Dataset.
+const items = { dataset: 'innerdataset', columns: ['codecolumn', 'datacolumn'] };
+export const listFields: Record<string, { dataset: string; columns: string[] }> = {
+	Grid: { dataset: 'binddataset', columns: [] },
+	Combo: items, Radio: items, MultiCombo: items, ListBox: items, CheckBoxSet: items, SelectField: items,
+	Menu: { dataset: 'innerdataset', columns: ['idcolumn', 'captioncolumn', 'levelcolumn'] },
+};
+
+const inputs = new Set(['Edit', 'MaskEdit', 'TextArea', 'CheckBox', 'Radio', 'Combo', 'Calendar', 'Spin', 'MultiCombo', 'ListBox',
+	'CheckBoxSet', 'TextField', 'MultiLineTextField', 'DateField', 'SpinField', 'SelectField']);
+
+// The property that shows a column's value. Containers and lists such as Grid have none.
+export function valueProperty(type: string) {
+	if (inputs.has(type)) {
+		return 'value';
+	}
+	return ['Button', 'Static', 'GroupBox', 'FileDownload'].includes(type) ? 'text'
+		: type === 'ProgressBar' ? 'pos' : type === 'ImageViewer' ? 'image' : undefined;
+}
+
+// A Tabpage has properties and events, but its Tab decides the position.
+export function inspectable(type: string) {
+	return defaults.has(type) || type === 'Tabpage';
+}
 
 export interface Component {
 	key: string;
+	/** Runtime path from the Form. Components inside a Div or Tabpage belong to its own form. */
+	path: string;
 	element: Element;
 	rect: Rect;
 	children: Component[];
@@ -24,11 +55,6 @@ export function indices(node: Element): number[] {
 		node = node.parentElement;
 	}
 	return path;
-}
-
-// Components inside a Div belong to its own form at runtime.
-export function bindPath(item: Component) {
-	return item.key.split('/').slice(1).join('.form.');
 }
 
 export function baseLayout(parent: Element) {
@@ -53,12 +79,19 @@ export function allocator(layout: Element) {
 	};
 }
 
+export function newPage(id: string) {
+	return '<Tabpage id="' + id + '" text="' + id + '"><Layouts><Layout/></Layouts></Tabpage>';
+}
+
 export function newComponent(type: string, id: string, tab: string, rect: Rect) {
-	const label = ['Button', 'Static', 'CheckBox'].includes(type) ? ' text="' + id + '"' : '';
+	const label = ['Button', 'Static', 'CheckBox', 'GroupBox', 'FileDownload'].includes(type) ? ' text="' + id + '"' : '';
 	const start = '<' + type + ' id="' + id + '" taborder="' + tab + '"' + label +
 		' left="' + rect.x + '" top="' + rect.y + '" width="' + rect.width + '" height="' + rect.height + '"';
-	if (type === 'Div') {
-		return start + '><Layouts><Layout/></Layouts></Div>';
+	if (type === 'Div' || type === 'PopupDiv') {
+		return start + '><Layouts><Layout/></Layouts></' + type + '>';
+	}
+	if (type === 'Tab') {
+		return start + ' tabindex="0"><Tabpages>' + newPage('Tabpage1') + newPage('Tabpage2') + '</Tabpages></Tab>';
 	}
 	if (type === 'Grid') {
 		return start + '><Formats><Format id="default"><Columns><Column size="120"/></Columns>' +
@@ -116,13 +149,16 @@ export function deletionBlock(items: Component[]) {
 	const layout = items[0].element.parentElement!;
 	const ids = new Set(items.map(item => item.element.id));
 	const scope = layout.parentElement!.parentElement!;
-	const paths = items.map(bindPath);
-	const bound = [...scope.closest('Form')!.querySelectorAll(':scope > Bind > BindItem')].some(node => {
-		const compid = node.getAttribute('compid') ?? '';
-		return paths.some(path => compid === path || compid.startsWith(path + '.'));
-	});
-	if (bound) {
+	const form = scope.closest('Form')!;
+	const uses = (value: string | null) => items.some(({ path }) => value === path || value?.startsWith(path + '.'));
+	if ([...form.querySelectorAll(':scope > Bind > BindItem')].some(node => uses(node.getAttribute('compid')))) {
 		return 'Bind 탭에서 이 컴포넌트와 내부 요소의 바인딩을 먼저 삭제해 주세요.';
+	}
+	const user = [...form.querySelectorAll('AnimationItem')].find(node => uses(node.getAttribute('componentid')))
+		?? [...layout.querySelectorAll('PanelItem')].find(node => node.closest('Layout') === layout
+			&& ids.has(node.getAttribute('componentid') ?? '') && !items.some(item => item.element.contains(node)));
+	if (user) {
+		return (user.parentElement?.parentElement?.id || user.tagName) + '에서 이 컴포넌트를 사용 중입니다. Source에서 ' + user.tagName + '을 먼저 정리해 주세요.';
 	}
 	for (const node of scope.querySelectorAll(':scope > Layouts > Layout > *')) {
 		if (node.parentElement === layout && ids.has(node.id)) {

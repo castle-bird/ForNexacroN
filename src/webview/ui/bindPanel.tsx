@@ -2,15 +2,9 @@ import { useState } from 'react';
 import { planAttributes } from '../../core/designEdit';
 import type { DatasetSummary } from '../../core/protocol';
 import type { TextEditPlan } from '../../core/xfdl';
-import { bindPath, indices, type Component } from './componentTools';
-import { newBind, remove, valueProperty } from './datasetTools';
+import { indices, listFields, valueProperty, type Component } from './componentTools';
+import { newBind, remove } from './datasetTools';
 import { Choice } from './fields';
-
-const listFields: Record<string, { dataset: string; columns: string[] }> = {
-	Grid: { dataset: 'binddataset', columns: [] },
-	Combo: { dataset: 'innerdataset', columns: ['codecolumn', 'datacolumn'] },
-	Radio: { dataset: 'innerdataset', columns: ['codecolumn', 'datacolumn'] },
-};
 
 function bindableProperties(type: string) {
 	const shared = ['enable', 'visible', 'cssclass', 'tooltiptext'];
@@ -63,7 +57,7 @@ export function BindPanel({ xml, form, item, datasets, apply }: {
 }) {
 	const { element } = item;
 	const type = element.tagName;
-	const compid = bindPath(item);
+	const compid = item.path;
 	const binds = [...form.querySelectorAll(':scope > Bind > BindItem')].filter(node => node.getAttribute('compid') === compid);
 	const used = binds.map(node => node.getAttribute('propid') ?? '');
 	const free = bindableProperties(type).filter(name => !used.includes(name));

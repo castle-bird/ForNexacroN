@@ -26,6 +26,8 @@ export interface ProjectSummary {
 	screenIds: string[];
 	servicePrefixes: string[];
 	globalDatasets: DatasetSummary[];
+	/** Component types registered in typedefinition.xml. */
+	components: string[];
 	formServiceUri?: string;
 	sdkVersion?: string;
 	toolsFound: boolean;

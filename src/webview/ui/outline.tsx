@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { defaults, type Component } from './componentTools';
+import { inspectable, type Component } from './componentTools';
 
 interface OutlineProps {
 	form: Element;
@@ -29,7 +29,7 @@ export function Outline({ form, items, selected, select }: OutlineProps) {
 		}
 		const expanded = !!filter || !collapsed.has(key) || primary?.startsWith(key + '/') === true;
 		const hidden = element.getAttribute('visible') === 'false';
-		const readonly = !defaults.has(type);
+		const readonly = !inspectable(type);
 		return (
 			<li key={key}>
 				<div className="fnx-tree-row" data-selected={selected.includes(key)}>

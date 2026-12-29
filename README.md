@@ -10,14 +10,16 @@ XFDL Source·Script 편집, XJS 진단과 정의 이동, 로컬 Nexacro N 24 SDK
 
 **Design** 탭에서 기본 레이아웃의 컴포넌트를 드래그해 이동하거나 선택 테두리의 핸들로 크기를 조절할 수 있습니다. 오른쪽 Property에서 위치와 표시 속성을 수정하면 Source에 반영됩니다. Enter로 입력을 적용하고 Esc로 취소합니다. Design과 Source는 실행 취소 기록을 공유합니다. QuickView 빌드에 성공하면 생성된 Desktop 테마 CSS를 적용합니다.
 
-**Palette**에서 Button, Static, Edit, MaskEdit, TextArea, CheckBox, Radio, Combo, Div, Grid 중 하나를 고릅니다. Form이나 내부 Div에서 십자 커서 옆에 선택한 이름이 표시되면 원하는 위치를 클릭해 추가합니다. Esc로 배치를 취소합니다.
+**Palette**에서 Button, Edit, Combo, Calendar, Tab, Grid 등 29종 중 하나를 고릅니다. 프로젝트의 `typedefinition.xml`에 등록된 컴포넌트만 표시합니다. Form, 내부 Div, Tabpage에서 십자 커서 옆에 선택한 이름이 표시되면 원하는 위치를 클릭해 추가합니다. Esc로 배치를 취소합니다.
+
+Tab은 위쪽 탭 버튼을 클릭해 페이지를 바꾸고, Property의 **+ Tabpage**로 페이지를 추가합니다. 선택한 Tabpage는 Delete로 삭제합니다. Property 아래쪽에서 SDK가 제공하는 나머지 속성을 이름이나 설명으로 검색해 바꿀 수 있습니다.
 
 | Design 단축키 | 동작 |
 | --- | --- |
 | Ctrl 또는 Shift + 클릭 | 같은 Layout의 선택 항목 추가·해제 |
 | Ctrl+A | Form 최상위의 편집 가능한 표시 요소 전체 선택 |
 | Ctrl+C / Ctrl+V | 현재 편집기에서 원래 Layout에 복제. 새 ID를 발급하고 함께 복사한 요소 간 상대좌표를 연결합니다. |
-| Delete | 선택 항목 삭제. 남은 요소의 상대좌표, BindItem 또는 보조 Layout에서 참조하면 삭제를 보류합니다. |
+| Delete | 선택 항목 삭제. 남은 요소의 상대좌표, BindItem, Panel 또는 보조 Layout에서 참조하면 삭제를 보류합니다. |
 | Ctrl+Z / Ctrl+Y | 실행 취소·다시 실행 |
 
 복제한 요소는 원래 이벤트 핸들러를 공유합니다. 삭제 시 Script 코드는 유지되므로 코드에서 삭제한 ID를 참조하는지 확인해 주세요.
@@ -30,11 +32,11 @@ Property의 **id**를 바꾸면 상대좌표, BindItem, 보조 레이아웃 등 
 
 **Objects** 탭(오른쪽 아래)에서 폼의 Dataset을 추가합니다. Dataset을 클릭하면 컬럼 목록이 펼쳐지고, 더블클릭하면 ID·컬럼·행을 편집하는 창이 열립니다. Dataset이나 컬럼의 ID를 바꾸면 BindItem과 Grid 셀 등 같은 폼의 XML 참조도 함께 바뀝니다. Dataset ID는 Script의 `this.Dataset00` 참조도 함께 바뀝니다. 문자열과 수식은 바꾸지 않으며, 이전 ID가 남아 있으면 알려 드립니다. 바인딩에서 사용 중인 Dataset과 컬럼은 삭제하지 않습니다. 전역 Dataset은 목록에서 확인만 할 수 있습니다.
 
-**Bind** 탭에서 선택한 컴포넌트의 속성을 Dataset 컬럼에 연결합니다. **+ 바인딩 추가**를 누르고 컴포넌트 속성, Dataset, 컬럼을 고른 뒤 **연결**을 누릅니다. Grid는 `binddataset`, Combo와 Radio는 목록용 `innerdataset`·`codecolumn`·`datacolumn`도 지정할 수 있습니다. Grid를 연결해도 셀과 컬럼은 자동으로 만들지 않습니다.
+**Bind** 탭에서 선택한 컴포넌트의 속성을 Dataset 컬럼에 연결합니다. **+ 바인딩 추가**를 누르고 컴포넌트 속성, Dataset, 컬럼을 고른 뒤 **연결**을 누릅니다. Grid는 `binddataset`, Combo, Radio, ListBox 등은 목록용 `innerdataset`·`codecolumn`·`datacolumn`도 지정할 수 있습니다. Grid를 연결해도 셀과 컬럼은 자동으로 만들지 않습니다.
 
 **Style** 탭에서 선택한 컴포넌트의 `cssclass`와 배경, 글꼴, 테두리 같은 스타일 속성을 바꿉니다. 비워 둔 속성에는 테마 값이 흐리게 표시되고, 값을 지우면 테마 값으로 돌아갑니다. 아래 목록에는 테마와 `.xadl`에 등록한 `.xcss`에서 이 컴포넌트에 적용되는 규칙이 우선순위 순으로 나오며, 클릭하면 해당 줄로 이동합니다. `.xcss`를 저장하면 목록이 갱신됩니다. 캔버스에는 QuickView를 빌드한 뒤 테마가 반영됩니다.
 
-**Objects**에서 펼친 컬럼을 캔버스의 컴포넌트로 끌어 놓아도 바인딩됩니다. Edit, MaskEdit, TextArea, CheckBox, Radio, Combo는 `value`에, Button과 Static은 `text`에 연결합니다. 이미 연결된 속성이면 새 컬럼으로 바꾸고 알려 드립니다. Div와 Grid에는 놓을 수 없습니다.
+**Objects**에서 펼친 컬럼을 캔버스의 컴포넌트로 끌어 놓아도 바인딩됩니다. Edit, Combo, Calendar 같은 입력 컴포넌트는 `value`에, Button과 Static은 `text`에, ProgressBar는 `pos`에, ImageViewer는 `image`에 연결합니다. 이미 연결된 속성이면 새 컬럼으로 바꾸고 알려 드립니다. Div, Tab, Grid에는 놓을 수 없습니다.
 
 탐색기에서 폴더를 우클릭하고 **새 Nexacro N 화면...**을 선택하면 빈 `.xfdl`을 만듭니다. 명령 팔레트에서도 실행할 수 있습니다. `typedefinition.xml`에 form 서비스로 등록되지 않은 폴더에서는 QuickView를 사용할 수 없으므로 안내를 표시합니다.
 
