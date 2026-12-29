@@ -1,5 +1,5 @@
 // Adapted from ForWebsquare5 2d25d28 (src/webview/ui/dataEditor.tsx).
-import { columnsOf, datasetNodes, memberIdProblem } from '../design/datasetTools';
+import { columnsOf, datasetNodes, memberIdProblem, rowsOf } from '../design/datasetTools';
 import { useDesign } from '../design/designContext';
 import { CellInput } from './datasetCell';
 import { DatasetColumns } from './datasetColumns';
@@ -22,7 +22,7 @@ function DatasetWindow({ dataset, form }: { dataset: Element; form: Element }) {
 			<PopupTitle titleProps={titleProps} badge="Dataset" onClose={close}>
 				<CellInput className="data-editor-id" label="Dataset ID" value={dataset.id} validate={id => memberIdProblem(form, id)}
 					commit={id => renameDataset(dataset, undefined, id)} onPointerDown={event => event.stopPropagation()} />
-				<span className="popup-meta">컬럼 {columnsOf(dataset).length} · 행 {dataset.querySelectorAll(':scope > Rows > Row').length}</span>
+				<span className="popup-meta">컬럼 {columnsOf(dataset).length} · 행 {rowsOf(dataset).length}</span>
 			</PopupTitle>
 			<div className="dataset-sections">
 				<DatasetColumns dataset={dataset} />

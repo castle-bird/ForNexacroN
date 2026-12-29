@@ -1,5 +1,5 @@
 import * as vscode from 'vscode';
-import { defaultViewSettings, type ViewSettings } from '../core/viewSettings';
+import { readViewSettings, type ViewSettings } from '../core/viewSettings';
 
 const key = 'for-nexacro-n.viewSettings';
 
@@ -11,11 +11,11 @@ export class ViewSettingsStore implements vscode.Disposable {
 	constructor(private readonly state: vscode.Memento) {}
 
 	get(): ViewSettings {
-		return { ...defaultViewSettings, ...this.state.get<Partial<ViewSettings>>(key) };
+		return readViewSettings(this.state.get(key));
 	}
 
 	async update(values: Partial<ViewSettings>): Promise<void> {
-		await this.state.update(key, { ...this.get(), ...values });
+		await this.state.update(key, readViewSettings(values, this.get()));
 		this.changed.fire(this.get());
 	}
 

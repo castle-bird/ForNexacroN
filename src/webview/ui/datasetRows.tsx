@@ -2,8 +2,9 @@
 import { useEffect, useRef, useState, type ClipboardEvent } from 'react';
 import { clsx } from 'clsx';
 import { parseTsv } from '../../core/tsv';
-import { cellOf, columnsOf, newRow, pasteCells, remove, setCell } from '../design/datasetTools';
+import { cellOf, columnsOf, mixedCell, newRow, pasteCells, remove, rowsOf, setCell } from '../design/datasetTools';
 import { useDesign } from '../design/designContext';
+import { notifyError } from '../store';
 import { CellInput } from './datasetCell';
 
 /** Rows drawn at a time. A Dataset with thousands of rows would make every edit slow. */
@@ -19,7 +20,7 @@ export function DatasetRows({ dataset }: { dataset: Element }) {
 	const table = useRef<HTMLDivElement>(null);
 	// A ConstColumn has one value for all rows.
 	const fields = columnsOf(dataset).filter(column => column.tagName === 'Column');
-	const rows = [...dataset.querySelectorAll(':scope > Rows > Row')];
+	const rows = rowsOf(dataset);
 
 	function focusCell(cell: string) {
 		const input = table.current?.querySelector<HTMLInputElement>(`[data-cell="${cell}"]`);
@@ -60,29 +61,37 @@ export function DatasetRows({ dataset }: { dataset: Element }) {
 		}
 	}
 
-	/** Pastes cells copied from a spreadsheet, starting at the focused cell. A single value is pasted by the browser. */
+	/**
+	 * Pastes cells copied from a spreadsheet, starting at the focused cell, else at the selected row, else below the rows.
+	 * The browser pastes a plain value, which can be a part of the cell.
+	 */
 	function paste(event: ClipboardEvent) {
 		const cell = (event.target as Element).closest<HTMLElement>('[data-cell]')?.dataset.cell;
 		const text = event.clipboardData.getData('text/plain');
 		const values = parseTsv(text);
-		if (!fields.length || !values.length || (cell && values.length === 1 && values[0].length === 1)) {
+		if (!fields.length || !values.length || (cell && values[0][0] === text.replace(/\r?\n$/, ''))) {
 			return;
 		}
 		event.preventDefault();
-		const [row, column] = cell?.split(':').map(Number) ?? [0, 0];
-		const edits = pasteCells(xml, dataset, fields, row, column, values);
-		if (edits.length && apply(edits)) {
-			setLimit(Math.max(limit, row + values.length));
-			setSelected(row);
+		const [row, column] = cell?.split(':').map(Number) ?? [rows[selected] ? selected : rows.length, 0];
+		try {
+			const edits = pasteCells(xml, dataset, row, column, values);
+			if (edits.length && apply(edits)) {
+				setLimit(Math.max(limit, row + values.length));
+				setSelected(row);
+			}
+		} catch (error) {
+			notifyError(error, '붙여 넣을 수 없습니다.');
 		}
 	}
 
 	function cell(row: Element, rowIndex: number, column: Element, index: number) {
-		const value = cellOf(row, column.id)?.textContent ?? '';
+		const node = cellOf(row, column.id);
+		const value = node?.textContent ?? '';
 		const last = rowIndex === rows.length - 1 && index === fields.length - 1;
 		return (
 			<td key={index}>
-				<CellInput label={rowIndex + '행 ' + column.id} data-cell={rowIndex + ':' + index} value={value}
+				<CellInput label={rowIndex + '행 ' + column.id} data-cell={rowIndex + ':' + index} value={value} locked={mixedCell(node)}
 					commit={next => apply(setCell(xml, row, column.id, next))}
 					move={(down, right) => goTo(rowIndex + down, index + right)}
 					append={last ? next => addRow([...next === value ? [] : setCell(xml, row, column.id, next), ...newRow(xml, dataset)]) : undefined} />

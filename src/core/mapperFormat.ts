@@ -57,12 +57,21 @@ function breakStatements(xml: string): string {
 	return out;
 }
 
+/** 여러 줄에 걸친 SQL 문자열이 있는지. 들여쓰기를 바꾸면 문자열 값이 달라진다 */
+function hasMultilineString(tokens: Token[], source: string): boolean {
+	const sql = tokens.map(token => token.kind === 'text' ? source.slice(token.start, token.end) : ' ').join('');
+	return [...sql.matchAll(/--[^\n]*|\/\*[\s\S]*?\*\/|'(?:[^']|'')*'/g)].some(([part]) => part.startsWith("'") && part.includes('\n'));
+}
+
 const widthOf = (indent: string) => [...indent].reduce((sum, ch) => sum + (ch === '\t' ? TAB : 1), 0);
 
 export function formatMapper(text: string, unit = '    '): string {
 	const eol = text.includes('\r\n') ? '\r\n' : '\n';
 	const source = breakStatements(text.replace(/\r\n/g, '\n'));
 	const tokens = tokenize(source);
+	if (hasMultilineString(tokens, source)) {
+		throw new Error('여러 줄에 걸친 SQL 문자열이 있어 포맷하지 않았습니다.');
+	}
 	const lines = source.split('\n');
 	const starts: number[] = [];
 	let at = 0;

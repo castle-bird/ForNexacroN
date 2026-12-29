@@ -22,7 +22,9 @@ export async function openSetting(item: SettingItem, uri: vscode.Uri) {
 				{ revealSetting: { key: 'for-nexacro-n.codeThemeCustomizations', edit: true } });
 		case 'all':
 			return vscode.commands.executeCommand('workbench.action.openSettings', '@ext:castle-bird.for-nexacro-n');
-		default:
+		case 'setup':
+		case 'codeTheme':
+		case 'importCodeTheme':
 			return vscode.commands.executeCommand('for-nexacro-n.' + item);
 	}
 }

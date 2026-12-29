@@ -131,6 +131,11 @@ export function planText(text: string, indices: number[], tag: string, value: st
 		return [];
 	}
 	const content = value.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;');
+	const cdata = /^\s*<!\[CDATA\[([^]*?)\]\]>\s*<\/[^<]*$/.exec(raw.slice(open.length));
+	if (cdata && !value.includes(']]>')) {
+		const start = range.start + open.length + raw.slice(open.length).indexOf('<![CDATA[') + 9;
+		return [{ start, end: start + cdata[1].length, text: value }];
+	}
 	if (open.endsWith('/>')) {
 		return [{ start: range.start + open.length - 2, end: range.end, text: '>' + content + '</' + tag + '>' }];
 	}
@@ -189,21 +194,9 @@ function lineSpan(text: string, start: number, end: number) {
 	};
 }
 
-function reindentBlock(block: string, fromIndent: string, toIndent: string): string {
-	if (fromIndent === toIndent) {
-		return block;
-	}
-	return block.split('\n').map((line, index, parts) => {
-		if (index === parts.length - 1 && line === '') {
-			return '';
-		}
-		return line.startsWith(fromIndent) ? toIndent + line.slice(fromIndent.length) : line;
-	}).join('\n');
-}
-
 /**
  * Plans source-preserving edits to reorder a sibling element before or after another sibling
- * under the same parent. Preserves comments, indentation, CRLF and self-closing tags.
+ * under the same parent. The element itself is copied as it is, because its lines can belong to CDATA.
  */
 export function moveElement(
 	text: string,
@@ -234,6 +227,7 @@ export function moveElement(
 	const toSpan = lineSpan(text, toRange.start, toRange.end);
 	const eol = text.includes('\r\n') ? '\r\n' : '\n';
 	const raw = text.slice(fromRange.start, fromRange.end);
+	const line = fromSpan.wholeLine ? text.slice(fromRange.start, fromSpan.lineEnd) : raw + eol;
 
 	const removal: TextEditPlan = fromSpan.wholeLine
 		? { start: fromSpan.lineStart, end: fromSpan.lineEnd, text: '' }
@@ -242,19 +236,12 @@ export function moveElement(
 	let insertion: TextEditPlan;
 	if (position === 'before') {
 		if (toSpan.leadingOnly) {
-			const snippet = fromSpan.wholeLine
-				? reindentBlock(text.slice(fromSpan.lineStart, fromSpan.lineEnd), fromSpan.indent, toSpan.indent)
-				: toSpan.indent + raw + eol;
-			insertion = { start: toSpan.lineStart, end: toSpan.lineStart, text: snippet };
+			insertion = { start: toSpan.lineStart, end: toSpan.lineStart, text: toSpan.indent + line };
 		} else {
 			insertion = { start: toRange.start, end: toRange.start, text: raw };
 		}
 	} else if (toSpan.trailingOnly) {
-		const targetIndent = toSpan.leadingOnly ? toSpan.indent : fromSpan.indent;
-		const snippet = fromSpan.wholeLine
-			? reindentBlock(text.slice(fromSpan.lineStart, fromSpan.lineEnd), fromSpan.indent, targetIndent)
-			: targetIndent + raw + eol;
-		insertion = { start: toSpan.lineEnd, end: toSpan.lineEnd, text: snippet };
+		insertion = { start: toSpan.lineEnd, end: toSpan.lineEnd, text: (toSpan.leadingOnly ? toSpan.indent : fromSpan.indent) + line };
 	} else {
 		insertion = { start: toRange.end, end: toRange.end, text: raw };
 	}

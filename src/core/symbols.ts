@@ -176,29 +176,26 @@ function extractJavaSymbols(text: string): CodeSymbol[] {
 	return out;
 }
 
-const MYBATIS_STMT = /<(select|insert|update|delete|sql|resultMap|parameterMap)\b[^>]*?\bid\s*=\s*(["'])([^"']+)\2/g;
-const XML_ID_TAG = /<([A-Za-z_][\w:.-]*)\b[^>]*?\bid\s*=\s*(["'])([^"']+)\2/g;
+const SQL_TAGS = new Set(['select', 'insert', 'update', 'delete', 'sql', 'resultMap', 'parameterMap']);
 
 /** XML 기호: MyBatis 매퍼는 namespace·SQL/resultMap id, 일반(Nexacro 화면) XML은 id 있는 요소 */
 function extractXmlSymbols(text: string): CodeSymbol[] {
 	const cleaned = text.replace(/<!--[\s\S]*?-->|<!\[CDATA\[[\s\S]*?\]\]>/g, blank);
 	const lineOf = lineFinder(text);
-	const out: CodeSymbol[] = [];
-	const ns = /<mapper\b[^>]*?\bnamespace\s*=\s*(["'])([^"']+)\1/.exec(cleaned);
-	if (ns) {
-		const from = ns.index + ns[0].length - 1 - ns[2].length;
-		out.push({ name: ns[2], kind: 'interface', from, to: from + ns[2].length, line: lineOf(from), detail: 'mapper' });
-		for (const m of cleaned.matchAll(MYBATIS_STMT)) {
-			const fromId = m.index + m[0].length - 1 - m[3].length;
-			out.push({ name: m[3], kind: 'sql', from: fromId, to: fromId + m[3].length, line: lineOf(fromId), detail: m[1] });
+	const found: { tag: string; name: string; value: string; from: number }[] = [];
+	for (const tag of cleaned.matchAll(/<([A-Za-z_][\w:.-]*)((?:[^>"']|"[^"]*"|'[^']*')*)>/g)) {
+		for (const attr of tag[2].matchAll(/([\w:.-]+)\s*=\s*("[^"]*"|'[^']*')/g)) {
+			const from = tag.index + 1 + tag[1].length + attr.index + attr[0].length - attr[2].length + 1;
+			found.push({ tag: tag[1], name: attr[1], value: attr[2].slice(1, -1), from });
 		}
-		return out;
 	}
-	for (const m of cleaned.matchAll(XML_ID_TAG)) {
-		const fromId = m.index + m[0].length - 1 - m[3].length;
-		out.push({ name: m[3], kind: 'tag', from: fromId, to: fromId + m[3].length, line: lineOf(fromId), detail: m[1] });
-	}
-	return out;
+	const symbol = ({ value, from }: typeof found[0], kind: SymbolKind, detail: string): CodeSymbol =>
+		({ name: value, kind, from, to: from + value.length, line: lineOf(from), detail });
+	const ids = found.filter(({ name, value }) => name === 'id' && value);
+	const mapper = found.find(({ tag, name, value }) => tag === 'mapper' && name === 'namespace' && value);
+	return mapper
+		? [symbol(mapper, 'interface', 'mapper'), ...ids.filter(({ tag }) => SQL_TAGS.has(tag)).map(id => symbol(id, 'sql', id.tag))]
+		: ids.map(id => symbol(id, 'tag', id.tag));
 }
 
 /** 언어별 기호 목록(문서 순서대로) */

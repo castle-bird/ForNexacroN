@@ -13,6 +13,8 @@ function step({ key, shiftKey, ctrlKey, metaKey, altKey }: KeyboardEvent): [numb
 interface CellInputProps extends Omit<ComponentProps<'input'>, 'value'> {
 	label: string;
 	value: string;
+	/** Only Source can change the value. */
+	locked?: boolean;
 	validate?: (value: string) => string | undefined;
 	/** Writes the value to the source and tells whether it was accepted. */
 	commit: (value: string) => boolean;
@@ -23,11 +25,11 @@ interface CellInputProps extends Omit<ComponentProps<'input'>, 'value'> {
 }
 
 /** A cell that is written when it loses the focus. Esc restores the value and returns to the window. */
-export function CellInput({ label, value, validate, commit, move, append, ...rest }: CellInputProps) {
+export function CellInput({ label, value, locked, validate, commit, move, append, ...rest }: CellInputProps) {
 	const input = useRef<HTMLInputElement>(null);
 	const written = useRef(value);
 	// A single-line input drops line breaks, so writing it would damage the source.
-	const multiline = /[\r\n]/.test(value);
+	const readOnly = locked || /[\r\n]/.test(value);
 
 	useEffect(() => {
 		written.current = value;
@@ -35,12 +37,12 @@ export function CellInput({ label, value, validate, commit, move, append, ...res
 	}, [value]);
 
 	function write(draft: string) {
-		const problem = draft === written.current || multiline ? undefined : validate?.(draft);
+		const problem = draft === written.current || readOnly ? undefined : validate?.(draft);
 		if (problem) {
 			notify(problem, true);
 			return false;
 		}
-		if (draft === written.current || multiline) {
+		if (draft === written.current || readOnly) {
 			return true;
 		}
 		const before = written.current;
@@ -53,7 +55,9 @@ export function CellInput({ label, value, validate, commit, move, append, ...res
 	}
 
 	function onKeyDown(event: KeyboardEvent<HTMLInputElement>) {
-		const { currentTarget: { value: draft }, key, shiftKey, nativeEvent } = event;
+		const { key, shiftKey, nativeEvent } = event;
+		// The browser removed the line breaks from what the input shows.
+		const draft = readOnly ? value : event.currentTarget.value;
 		if (key === 'Escape') {
 			event.preventDefault();
 			event.stopPropagation();
@@ -77,8 +81,8 @@ export function CellInput({ label, value, validate, commit, move, append, ...res
 	}
 
 	return (
-		<input {...rest} ref={input} aria-label={label} defaultValue={value} readOnly={multiline} spellCheck={false}
-			title={multiline ? '줄바꿈이 있는 값은 Source에서 수정해 주세요.' : undefined}
+		<input {...rest} ref={input} aria-label={label} defaultValue={value} readOnly={readOnly} spellCheck={false}
+			title={readOnly ? '줄바꿈이나 주석이 있는 값은 Source에서 수정해 주세요.' : undefined}
 			onKeyDown={onKeyDown} onBlur={event => {
 				if (!write(event.currentTarget.value)) {
 					event.currentTarget.value = written.current;

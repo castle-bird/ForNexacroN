@@ -18,7 +18,7 @@ export function positionCommands({ xml, form, selection, apply }: DesignModel) {
 		const plan = planRects(siblings.map(item => item.attrs), first.parent,
 			new Map([...targets].map(([item, rect]) => [item.element.id, rect])));
 		if (!plan) {
-			notify('참조한 컴포넌트의 위치와 크기를 확인해 주세요.', true);
+			notify('이 위치나 크기로 바꿀 수 없습니다. 최소·최대 크기와 참조한 컴포넌트를 확인해 주세요.', true);
 			return;
 		}
 		const edits: TextEditPlan[] = [];

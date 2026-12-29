@@ -32,6 +32,14 @@ suite('Arranging components', () => {
 		assert.equal(plan.has('c'), false);
 	});
 
+	test('refuses a size that the component cannot have', () => {
+		const items: Record<string, string>[] = [
+			{ id: 'a', left: '0', top: '0', width: '50', height: '20' },
+			{ id: 'b', right: '10', top: '0', width: '100', height: '20', minwidth: '80' },
+		];
+		assert.equal(planRects(items, { width: 500, height: 200 }, new Map([['b', box(440, 0, 50, 20)]])), undefined);
+	});
+
 	test('snaps edges and centers within reach, and only the edge being resized', () => {
 		const other = { left: 100, top: 0, right: 200, bottom: 40 };
 		const moved = snapBox({ left: 103, top: 100, right: 153, bottom: 120 }, [other], '', 5);

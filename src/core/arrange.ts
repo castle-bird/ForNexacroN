@@ -64,6 +64,7 @@ export interface Guide {
 /**
  * Position attributes that put components of one Layout at the given rectangles.
  * A component can refer to another one that moves too, so this repeats until nothing is off.
+ * Returns undefined when they cannot get there, e.g. because of a minimum size.
  */
 export function planRects(
 	items: Record<string, string>[], parent: { width: number; height: number }, targets: ReadonlyMap<string, Rect>,
@@ -95,6 +96,14 @@ export function planRects(
 		if (settled) {
 			break;
 		}
+	}
+	const reached = layoutRects(attributes, parent.width, parent.height, new Set());
+	if (attributes.some(({ id }, index) => {
+		const target = targets.get(id);
+		// Percentages are rounded, so a pixel off is close enough.
+		return target && (Object.keys(target) as (keyof Rect)[]).some(key => Math.abs(target[key] - reached[index][key]) > 1);
+	})) {
+		return undefined;
 	}
 	for (const item of items) {
 		const changes = Object.entries(result.get(item.id) ?? {}).filter(([key, value]) => item[key] !== value);

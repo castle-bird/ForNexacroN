@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { moveElement, planAttributes, positionChanges } from '../core/designEdit';
+import { moveElement, planAttributes, planText, positionChanges } from '../core/designEdit';
 import { planEventHandler } from '../core/eventHandler';
 import { parseTsv } from '../core/tsv';
 import type { TextEditPlan } from '../core/xfdl';
@@ -111,6 +111,21 @@ suite('Design edits', () => {
 		// Different parent or DOCTYPE.
 		assert.deepEqual(moveElement(inline, [0, 0, 0, 0], [0, 0, 1, 0], 'before'), []);
 		assert.deepEqual(moveElement('<!DOCTYPE FDL>' + inline, [0, 0, 0, 0], [0, 0, 0, 2], 'after'), []);
+	});
+
+	test('moveElement keeps the lines inside the element, which can belong to CDATA', () => {
+		const source = '<A>\n  <B><![CDATA[x\n  y]]></B>\n    <C/>\n</A>';
+		assert.equal(applyEdits(source, moveElement(source, [0], [1], 'after')), '<A>\n    <C/>\n    <B><![CDATA[x\n  y]]></B>\n</A>');
+	});
+
+	test('planText writes into CDATA and escapes other text', () => {
+		const text = (body: string, value: string) => {
+			const source = '<A><Col>' + body + '</Col></A>';
+			return applyEdits(source, planText(source, [0], 'Col', value));
+		};
+		assert.equal(text('<![CDATA[old]]>', 'a < b'), '<A><Col><![CDATA[a < b]]></Col></A>');
+		assert.equal(text('<![CDATA[old]]>', ']]>'), '<A><Col>]]&gt;</Col></A>');
+		assert.equal(text('old', 'a < b'), '<A><Col>a &lt; b</Col></A>');
 	});
 
 	test('parseTsv parses Excel tab-separated rows with CRLF and quotes', () => {

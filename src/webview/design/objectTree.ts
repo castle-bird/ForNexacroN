@@ -1,6 +1,6 @@
 import type { DatasetSummary } from '../../core/protocol';
 import type { TreeNode } from '../../core/treeFilter';
-import { columnsOf, datasetNodes } from './datasetTools';
+import { columnsOf, datasetNodes, rowsOf } from './datasetTools';
 
 /** Drag data type of a column. The value is the Dataset ID and the column ID. */
 export const COLUMN_MIME = 'application/x-fnx-column';
@@ -27,7 +27,7 @@ function formDataset(element: Element, index: number): ObjectNode {
 	const columns = columnsOf(element);
 	return {
 		key, type: 'Dataset', id: element.id, element, dataset, hint: '더블클릭하거나 Enter를 누르면 편집 창이 열립니다',
-		detail: `${columns.length}열 · ${element.querySelectorAll(':scope > Rows > Row').length}행`,
+		detail: `${columns.length}열 · ${rowsOf(element).length}행`,
 		children: columns.map(column => ({
 			key: key + '/' + column.id, type: column.tagName, id: column.id, detail: column.getAttribute('type') ?? '',
 			element: column, dataset, bindable: element.id, hint: dragHint, children: [],

@@ -118,6 +118,29 @@ export default async function (page) {
 	await press(page, 'z', 'Control');
 	await page.waitForFunction(expected => window.getMockState().docText === expected, {}, beforePaste);
 
+	// Without a focused cell a table goes below the rows, and it must fit into the columns.
+	const paste = (selector, value) => page.evaluate((target, data) => {
+		const dt = new DataTransfer();
+		dt.setData('text/plain', data);
+		document.querySelector(target).dispatchEvent(new ClipboardEvent('paste', { clipboardData: dt, bubbles: true, cancelable: true }));
+	}, selector, value);
+	await paste(label('0행 AGE'), '1\t2');
+	await page.waitForFunction(() => document.querySelector('.toast')?.textContent.includes('컬럼보다 넓습니다'));
+	assert.equal(await text(), beforePaste);
+	await paste('.dataset-rows .data-editor-tools', 'Yoon\t60');
+	await has('<Row>\n        <Col id="FULL_NAME">Yoon</Col>\n        <Col id="AGE">60</Col>\n      </Row>\n    </Rows>');
+	await page.evaluate(() => document.querySelector('.data-editor').focus());
+	await press(page, 'z', 'Control');
+	await page.waitForFunction(expected => window.getMockState().docText === expected, {}, beforePaste);
+
+	// Leaving a cell with line breaks, also by adding a row after it, keeps them.
+	await paste(label('2행 AGE'), '"a\nb"');
+	await has('<Col id="AGE">a\nb</Col>');
+	await page.focus(label('2행 AGE'));
+	await page.keyboard.press('Tab');
+	await page.waitForSelector(label('3행 FULL_NAME'));
+	await has('<Col id="AGE">a\nb</Col>');
+
 	// Esc in a field restores value without closing; 2nd Esc closes the popup.
 	await type('0행 AGE', ' ');
 	await type('0행 FULL_NAME', '!');

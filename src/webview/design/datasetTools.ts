@@ -10,6 +10,10 @@ export function datasetNodes(form: Element) {
 	return [...form.querySelectorAll(':scope > Objects > Dataset')];
 }
 
+export function rowsOf(dataset: Element) {
+	return [...dataset.querySelectorAll(':scope > Rows > Row')];
+}
+
 export function columnsOf(dataset: Element) {
 	return [...dataset.querySelectorAll(':scope > ColumnInfo > Column, :scope > ColumnInfo > ConstColumn')];
 }
@@ -112,62 +116,35 @@ export function setCell(xml: string, row: Element, column: string, value: string
 	return value ? planText(xml, indices(cell), 'Col', value) : remove(xml, cell);
 }
 
-/** Plans non-overlapping edits to paste a 2D matrix into Dataset rows as one undo step. */
-export function pasteCells(
-	xml: string,
-	dataset: Element,
-	fields: readonly Element[],
-	startRow: number,
-	startCol: number,
-	matrix: readonly (readonly string[])[],
-): TextEditPlan[] {
-	if (!fields.length || !matrix.length) {
-		return [];
-	}
-	const rows = [...dataset.querySelectorAll(':scope > Rows > Row')];
-	const edits: TextEditPlan[] = [];
-	const newRowLines: string[] = [];
+/** A cell with a comment or several parts. Writing its value would drop the rest, so only Source can change it. */
+export function mixedCell(cell?: Element) {
+	return Boolean(cell && (cell.childNodes.length > 1 || [...cell.childNodes].some(node => !(node instanceof Text))));
+}
 
-	for (let r = 0; r < matrix.length; r++) {
-		const targetRow = startRow + r;
-		const values = matrix[r];
-		if (targetRow < rows.length) {
-			const row = rows[targetRow];
-			const addedCols: string[] = [];
-			for (let c = 0; c < values.length && startCol + c < fields.length; c++) {
-				const column = fields[startCol + c].id;
-				const next = values[c];
-				const existing = cellOf(row, column);
-				if (existing) {
-					if ((existing.textContent ?? '') !== next) {
-						edits.push(...(next ? planText(xml, indices(existing), 'Col', next) : remove(xml, existing)));
-					}
-				} else if (next) {
-					addedCols.push('<Col id="' + column + '">' + encodeCellText(next) + '</Col>');
-				}
-			}
-			if (addedCols.length) {
-				edits.push(...insertChildren(xml, indices(row), 'Row', addedCols));
-			}
-		} else {
-			const cols: string[] = [];
-			for (let c = 0; c < values.length && startCol + c < fields.length; c++) {
-				if (values[c]) {
-					cols.push('  <Col id="' + fields[startCol + c].id + '">' + encodeCellText(values[c]) + '</Col>');
-				}
-			}
-			if (cols.length) {
-				newRowLines.push('<Row>', ...cols, '</Row>');
-			} else {
-				newRowLines.push('<Row/>');
-			}
+/** Edits that write a table into the rows of a Dataset, adding the rows it does not have. Throws when it does not fit. */
+export function pasteCells(xml: string, dataset: Element, startRow: number, startColumn: number, table: readonly (readonly string[])[]): TextEditPlan[] {
+	const rows = rowsOf(dataset);
+	const fields = columnsOf(dataset).filter(column => column.tagName === 'Column').slice(startColumn).map(column => column.id);
+	if (table.some(values => values.length > fields.length)) {
+		throw new Error('붙여 넣을 표가 남은 컬럼보다 넓습니다. 컬럼을 먼저 추가해 주세요.');
+	}
+	const col = (value: string, index: number) => value ? ['<Col id="' + fields[index] + '">' + encodeCellText(value) + '</Col>'] : [];
+	const edits = table.slice(0, rows.length - startRow).flatMap((values, at) => {
+		const row = rows[startRow + at];
+		const cells = values.map((_, index) => cellOf(row, fields[index]));
+		if (cells.some(mixedCell)) {
+			throw new Error('주석이 들어 있는 칸은 Source에서 수정해 주세요.');
 		}
-	}
-
-	if (newRowLines.length) {
-		edits.push(...insertInto(xml, dataset, 'Rows', newRowLines));
-	}
-	return edits;
+		return [
+			...values.flatMap((value, index) => cells[index] && cells[index].textContent !== value ? setCell(xml, row, fields[index], value) : []),
+			...insertChildren(xml, indices(row), 'Row', values.flatMap((value, index) => cells[index] ? [] : col(value, index))),
+		];
+	});
+	const added = table.slice(rows.length - startRow).flatMap(values => {
+		const cells = values.flatMap(col);
+		return cells.length ? ['<Row>', ...cells.map(cell => '  ' + cell), '</Row>'] : ['<Row/>'];
+	});
+	return added.length ? [...edits, ...insertInto(xml, dataset, 'Rows', added)] : edits;
 }
 
 export function remove(xml: string, node: Element): TextEditPlan[] {
