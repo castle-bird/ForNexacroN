@@ -23,6 +23,7 @@ import { RightPanel } from './shell/rightPanel';
 import { SettingsButton } from './shell/settingsMenu';
 import { JsApiButton, PaletteButton, QuickViewButton } from './shell/tabBarButtons';
 import { useEditorStore } from './store';
+import { ComponentMenu } from './ui/componentMenu';
 import { DatasetPopup } from './ui/datasets';
 import { useLinkKeys } from './ui/linkedFile';
 import { Toast } from './ui/toast';
@@ -57,6 +58,7 @@ function App() {
 				<RightPanel panel={rightPanel} open={rightOpen} onOpen={setRightOpen} />
 			</Group>
 			<DatasetPopup />
+			<ComponentMenu />
 			<Toast />
 		</DesignProvider>
 	);

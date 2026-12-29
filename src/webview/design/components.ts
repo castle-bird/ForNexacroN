@@ -1,4 +1,4 @@
-import { coordinates, elementRange, planAttributes, positionChanges, referenceOf } from '../../core/designEdit';
+import { coordinates, elementRange, planAttributes, positionChanges, referenceOf, validPosition } from '../../core/designEdit';
 import type { Rect } from '../../core/layout';
 
 export const defaults = new Map<string, [number, number]>([
@@ -46,6 +46,34 @@ export interface Component {
 	parent: { width: number; height: number };
 	siblings: Map<string, Rect>;
 	attrs: Record<string, string>;
+}
+
+/** The attribute that holds the caption of a component, if it has one. */
+export function captionProperty(type: string) {
+	return ['Button', 'Static', 'CheckBox', 'GroupBox', 'FileDownload', 'Tabpage'].includes(type) ? 'text' : undefined;
+}
+
+export function movable(item: Component) {
+	const { attrs } = item;
+	return defaults.has(item.element.tagName)
+		&& [attrs.left, attrs.width, attrs.right].filter(Boolean).length === 2
+		&& [attrs.top, attrs.height, attrs.bottom].filter(Boolean).length === 2
+		&& coordinates.every(key => !attrs[key] || validPosition(attrs[key]));
+}
+
+/** The rectangle after dragging a handle such as `se`, or the whole component without one. */
+export function resize({ x, y, width, height }: Rect, handle: string, dx: number, dy: number): Rect {
+	if (!handle) {
+		return { x: x + dx, y: y + dy, width, height };
+	}
+	const left = handle.includes('w') ? Math.min(dx, width - 1) : 0;
+	const top = handle.includes('n') ? Math.min(dy, height - 1) : 0;
+	return {
+		x: x + left,
+		y: y + top,
+		width: Math.max(1, width - left + (handle.includes('e') ? dx : 0)),
+		height: Math.max(1, height - top + (handle.includes('s') ? dy : 0)),
+	};
 }
 
 export function indices(node: Element): number[] {

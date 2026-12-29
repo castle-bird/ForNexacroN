@@ -8,8 +8,11 @@
 .fnx-design-bar {
 	display: flex;
 	align-items: center;
-	gap: 16px;
-	padding: 6px 12px;
+	gap: 14px;
+	box-sizing: border-box;
+	flex: none;
+	height: 30px;
+	padding: 0 12px;
 	background: var(--vscode-editor-background, #1e1e1e);
 	border-bottom: 1px solid var(--vscode-panel-border, #383838);
 	font-size: 12px;
@@ -18,21 +21,89 @@
 	overflow-x: auto;
 }
 
-.fnx-design-mode {
-	margin-left: auto;
-	color: var(--vscode-descriptionForeground, #aaa);
+.design-hint {
+	color: var(--vscode-descriptionForeground);
 }
 
-.fnx-design-bar select {
-	color: var(--vscode-dropdown-foreground, #ddd);
-	background: var(--vscode-dropdown-background, #333);
-	border: 1px solid var(--vscode-dropdown-border, #555);
-	border-radius: var(--ctl-radius);
-	padding: 3px 6px;
+.align-buttons {
+	display: flex;
+	gap: 6px;
+	margin-left: auto;
+}
+
+.align-buttons > span {
+	display: flex;
+}
+
+.align-buttons > span + span {
+	padding-left: 6px;
+	border-left: 1px solid var(--vscode-panel-border);
+}
+
+.align-buttons button {
+	display: flex;
+}
+
+.align-buttons button:disabled {
+	opacity: .3;
+	background: none;
+	cursor: default;
+}
+
+.design-no-theme {
+	font-size: 14px;
+	color: var(--vscode-descriptionForeground);
+}
+
+.design-view {
+	position: relative;
+	flex: 1;
+	min-height: 0;
+}
+
+.design-zoom-controls {
+	position: absolute;
+	left: 10px;
+	bottom: 16px;
+	display: flex;
+	flex-direction: column;
+	overflow: hidden;
+	border: 1px solid var(--vscode-panel-border);
+	border-radius: 6px;
+	background: var(--vscode-editorWidget-background, var(--vscode-editor-background));
+	box-shadow: 0 2px 6px var(--vscode-widget-shadow, #0003);
+}
+
+.design-zoom-controls button {
+	min-width: 30px;
+	height: 26px;
+	padding: 0 4px;
+	border: 0;
+	background: transparent;
+	cursor: pointer;
+}
+
+.design-zoom-controls button + button {
+	border-top: 1px solid var(--vscode-panel-border);
+}
+
+.design-zoom-controls button:hover {
+	background: var(--vscode-toolbar-hoverBackground);
+}
+
+.design-zoom-controls .codicon {
+	font-size: 14px;
+	vertical-align: middle;
+}
+
+.design-zoom-controls .zoom-level {
+	font-size: 10px;
+	font-variant-numeric: tabular-nums;
 }
 
 .fnx-design-scroll {
-	flex: 1;
+	box-sizing: border-box;
+	height: 100%;
 	overflow: auto;
 	padding: 24px;
 	background: radial-gradient(var(--vscode-panel-border, #464646) 1px, transparent 1px) 0 0 / 12px 12px;

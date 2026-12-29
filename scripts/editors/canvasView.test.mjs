@@ -62,7 +62,7 @@ export default async function (page) {
 	await page.keyboard.down('Control');
 	await page.mouse.wheel({ deltaY: -100 });
 	await page.keyboard.up('Control');
-	await page.waitForFunction(() => document.querySelector('[aria-label="배율"]').value === '125');
+	await page.waitForFunction(() => document.querySelector('.zoom-level').textContent === '125%');
 	const [zx, zy] = await center('B');
 	assert.ok(Math.abs(zx - cx) < 2 && Math.abs(zy - cy) < 2, [zx - cx, zy - cy].join());
 }

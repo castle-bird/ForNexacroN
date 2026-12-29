@@ -1,7 +1,7 @@
 import { elementRange, insertChildren, planAttributes, removeElement } from '../../core/designEdit';
 import type { TextEditPlan } from '../../core/xfdl';
 import { notify } from '../store';
-import { allocator, baseLayout, copyItems, defaults, deletionBlock, indices, inspectable, newComponent, newPage, pasteItems, type Component } from './components';
+import { allocator, baseLayout, captionProperty, copyItems, defaults, deletionBlock, indices, inspectable, newComponent, newPage, pasteItems, type Component } from './components';
 import { dropColumn, insertInto } from './datasetTools';
 import { findItem } from './formModel';
 import { renameComponent } from './renameComponent';
@@ -131,6 +131,35 @@ export function componentCommands(model: DesignModel) {
 		}
 	}
 
+	function cut() {
+		// Components that cannot be deleted must not replace the clipboard. `remove` explains why.
+		if (selection.length && (deletionBlock(selection) || copy())) {
+			remove();
+		}
+	}
+
+	/** Starts typing the caption on the canvas. */
+	function writeCaption() {
+		const name = active && selection.length === 1 && captionProperty(active.element.tagName);
+		if (!name) {
+			return false;
+		}
+		// A single-line input would drop the line breaks.
+		if (/[\r\n]/.test(active.attrs[name] ?? '')) {
+			notify('줄바꿈이 있는 글자는 Source에서 수정해 주세요.', true);
+		} else {
+			model.setWriting(active.key);
+		}
+		return true;
+	}
+
+	function selectParent() {
+		const parent = active && findItem(form?.items ?? [], active.key.slice(0, active.key.lastIndexOf('/')));
+		if (active) {
+			select(parent ? [parent.key] : []);
+		}
+	}
+
 	function rename(item: Component, to: string) {
 		if (!form) {
 			return;
@@ -178,5 +207,5 @@ export function componentCommands(model: DesignModel) {
 		return true;
 	}
 
-	return { place, selectAll, copy, paste, remove, rename, addPage, bindColumn };
+	return { place, writeCaption, selectAll, selectParent, canPaste: Boolean(clipboard), copy, cut, paste, remove, rename, addPage, bindColumn };
 }

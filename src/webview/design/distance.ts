@@ -1,5 +1,6 @@
 // From ForWebsquare5 2d25d28 (src/webview/design/distance.ts).
-export interface Bounds { left: number; top: number; right: number; bottom: number }
+import type { Bounds } from '../../core/arrange';
+
 interface Line { x1: number; y1: number; x2: number; y2: number }
 export interface DistanceLine extends Line { horizontal: boolean; guide?: Line }
 

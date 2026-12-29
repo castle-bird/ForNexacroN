@@ -1,6 +1,6 @@
+import type { Bounds } from '../../core/arrange';
 import { layoutRects, type Rect } from '../../core/layout';
 import { baseLayout, type Component } from './components';
-import type { Bounds } from './distance';
 
 const tabHeight = 31;
 
@@ -83,6 +83,11 @@ export function findItem(items: Component[], key?: string): Component | undefine
 			return found;
 		}
 	}
+}
+
+/** The components that share a Layout with this key, in drawing order. */
+export function siblingsOf(form: FormModel, key: string): Component[] {
+	return findItem(form.items, key.slice(0, key.lastIndexOf('/')))?.children ?? form.items;
 }
 
 // Position in the Form, including the containers around the component.

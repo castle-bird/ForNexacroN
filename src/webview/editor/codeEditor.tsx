@@ -28,7 +28,8 @@ import { transactionLinks } from './transactionLinks';
 
 export interface CodeEditorHandle {
 	reveal: (text: string, offset: number) => void;
-	editDesign: (expected: string, edits: TextEditPlan[]) => boolean;
+	/** With `join`, quick repeated edits such as arrow keys become one undo step. */
+	editDesign: (expected: string, edits: TextEditPlan[], join?: boolean) => boolean;
 	historyStep: (forward: boolean) => void;
 	insertText: (snippet: string) => void;
 }
@@ -88,7 +89,7 @@ export const CodeEditor = forwardRef<CodeEditorHandle, CodeEditorProps>(function
 				view.focus();
 			}
 		},
-		editDesign(expected, edits) {
+		editDesign(expected, edits, join) {
 			const view = viewRef.current;
 			if (!view || mode !== 'source' || view.state.readOnly) {
 				return false;
@@ -102,7 +103,7 @@ export const CodeEditor = forwardRef<CodeEditorHandle, CodeEditorProps>(function
 			}
 			view.dispatch({
 				changes: edits.sort((a, b) => a.start - b.start).map(edit => ({ from: edit.start, to: edit.end, insert: edit.text })),
-				annotations: isolateHistory.of('full'),
+				...join ? { userEvent: 'input.type.nudge' } : { annotations: isolateHistory.of('full') },
 			});
 			return true;
 		},
@@ -173,7 +174,7 @@ export const CodeEditor = forwardRef<CodeEditorHandle, CodeEditorProps>(function
 			highlightActiveLineGutter(),
 			highlightActiveLine(),
 			foldGutter(),
-			history(),
+			history({ joinToEvent: (transaction, adjacent) => adjacent || transaction.isUserEvent('input.type.nudge') }),
 			indentOnInput(),
 			bracketMatching(),
 			highlightSelectionMatches(),

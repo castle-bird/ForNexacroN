@@ -1,6 +1,90 @@
-import type { Component } from './components';
+import { useEffect, useState, type PointerEvent } from 'react';
+import { unionOf, type Bounds, type Guide } from '../../core/arrange';
+import type { Rect } from '../../core/layout';
+import { movable, type Component } from './components';
 import { distanceLines } from './distance';
-import { boundsOf, type FormModel } from './formModel';
+import { boundsOf, findItem, type FormModel } from './formModel';
+
+export function formatPixel(value: number): number {
+	return Number(value.toFixed(2));
+}
+
+const place = ({ left, top, right, bottom }: Bounds) => ({ left, top, width: right - left, height: bottom - top });
+
+/** Bounds of a component, following the pointer while it is dragged. */
+function liveBounds(form: FormModel, item: Component, preview?: ReadonlyMap<string, Rect>) {
+	const box = boundsOf(form.items, item.key);
+	const rect = preview?.get(item.key);
+	if (!box || !rect) {
+		return box;
+	}
+	const left = box.left + rect.x - item.rect.x;
+	const top = box.top + rect.y - item.rect.y;
+	return { left, top, right: left + rect.width, bottom: top + rect.height };
+}
+
+function Chip({ item, detail }: { item: Component; detail?: string }) {
+	return <div className="chip">{item.element.id}<small>{detail ?? item.element.tagName}</small></div>;
+}
+
+/** Frame and name of the component under the pointer. It listens by itself so that the canvas does not render on every move. */
+export function HoverFrame({ form, root, selected, off }: { form: FormModel; root: ShadowRoot; selected: string[]; off: boolean }) {
+	const [key, setKey] = useState<string>();
+	useEffect(() => {
+		const over = (event: Event) => setKey((event.target as Element).closest?.('[data-component]')?.getAttribute('data-path') ?? undefined);
+		const out = () => setKey(undefined);
+		root.addEventListener('pointerover', over);
+		const host = root.host;
+		host.addEventListener('pointerleave', out);
+		return () => {
+			root.removeEventListener('pointerover', over);
+			host.removeEventListener('pointerleave', out);
+		};
+	}, [root]);
+	const item = key && !off && !selected.includes(key) ? findItem(form.items, key) : undefined;
+	const box = item && boundsOf(form.items, item.key);
+	return box && item && <div className="frame hover" style={place(box)}><Chip item={item} /></div>;
+}
+
+const handles = ['nw', 'n', 'ne', 'e', 'se', 's', 'sw', 'w'];
+
+export function SelectionFrames({ form, selection, preview, handle, begin }: {
+	form: FormModel;
+	selection: Component[];
+	preview?: ReadonlyMap<string, Rect>;
+	/** Handle that is being dragged, or empty while moving. */
+	handle?: string;
+	begin: (event: PointerEvent<HTMLElement>, item: Component, handle: string) => void;
+}) {
+	return selection.map((item, index) => {
+		const box = liveBounds(form, item, preview);
+		if (!box) {
+			return null;
+		}
+		const rect = preview?.get(item.key);
+		const detail = !rect ? undefined : handle ? formatPixel(rect.width) + ' × ' + formatPixel(rect.height) : formatPixel(rect.x) + ', ' + formatPixel(rect.y);
+		return (
+			<div key={item.key} className="frame selected" data-primary={index === 0 || undefined} style={place(box)}>
+				{index === 0 && <Chip item={item} detail={detail} />}
+				{selection.length === 1 && movable(item) && handles.map(name => (
+					<i key={name} data-handle={name} onPointerDown={event => begin(event, item, name)} />
+				))}
+			</div>
+		);
+	});
+}
+
+export function Marquee({ bounds }: { bounds: Bounds }) {
+	return <div className="marquee" style={place(bounds)} />;
+}
+
+export function Guides({ form, guides, zoom }: { form: FormModel; guides: Guide[]; zoom: number }) {
+	return (
+		<svg className="distances" width={form.width} height={form.height}>
+			{guides.map((line, index) => <line key={index} {...line} strokeWidth={100 / zoom} />)}
+		</svg>
+	);
+}
 
 export function Distances({ form, from, to, zoom }: { form: FormModel; from: Component[]; to: string; zoom: number }) {
 	const boxes = from.map(item => boundsOf(form.items, item.key)!);
@@ -8,14 +92,10 @@ export function Distances({ form, from, to, zoom }: { form: FormModel; from: Com
 	if (!from.length || !target || from.some(item => item.key === to)) {
 		return null;
 	}
-	const group = {
-		left: Math.min(...boxes.map(box => box.left)), top: Math.min(...boxes.map(box => box.top)),
-		right: Math.max(...boxes.map(box => box.right)), bottom: Math.max(...boxes.map(box => box.bottom)),
-	};
 	const size = 100 / zoom;
 	return (
 		<svg className="distances" width={form.width} height={form.height}>
-			{distanceLines(group, target).map(({ x1, y1, x2, y2, horizontal, guide }, index) => {
+			{distanceLines(unionOf(boxes), target).map(({ x1, y1, x2, y2, horizontal, guide }, index) => {
 				const length = Math.abs(horizontal ? x2 - x1 : y2 - y1);
 				return length > 0 && (
 					<g key={index} strokeWidth={size} fontSize={11 * size}>
@@ -28,8 +108,4 @@ export function Distances({ form, from, to, zoom }: { form: FormModel; from: Com
 			})}
 		</svg>
 	);
-}
-
-export function formatPixel(value: number): number {
-	return Number(value.toFixed(2));
 }

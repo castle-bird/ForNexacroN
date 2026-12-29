@@ -4,6 +4,7 @@ import { showSource } from '../navigation';
 import { componentCommands } from './componentCommands';
 import { indices } from './components';
 import { eventCommands } from './eventCommands';
+import { positionCommands } from './positionCommands';
 import { useDesignModel, type DesignModel } from './useDesignModel';
 import { useDesignShortcuts } from './useDesignShortcuts';
 
@@ -12,6 +13,7 @@ function createDesign(model: DesignModel) {
 		...model,
 		...componentCommands(model),
 		...eventCommands(model),
+		...positionCommands(model),
 		/** Shows the tag of an element, or of the Form, in Source. */
 		openSource(element = model.form?.element) {
 			if (element) {

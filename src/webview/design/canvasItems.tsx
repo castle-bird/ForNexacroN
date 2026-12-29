@@ -1,69 +1,34 @@
 import type { PointerEvent } from 'react';
 import type { Rect } from '../../core/layout';
-import { coordinates, validPosition } from '../../core/designEdit';
 import { classNames } from '../../core/xcss';
-import { defaults, type Component } from './components';
+import { defaults, listFields, movable, type Component } from './components';
 import { inlineStyle } from './componentStyle';
 import { ComponentBody } from './renderers';
-
-export interface Drag {
-	item: Component;
-	handle: string;
-	x: number;
-	y: number;
-	rect: Rect;
-}
-
-export function movable(item: Component) {
-	const { attrs } = item;
-	return defaults.has(item.element.tagName)
-		&& [attrs.left, attrs.width, attrs.right].filter(Boolean).length === 2
-		&& [attrs.top, attrs.height, attrs.bottom].filter(Boolean).length === 2
-		&& coordinates.every(key => !attrs[key] || validPosition(attrs[key]));
-}
-
-export function resize(drag: Drag, dx: number, dy: number): Rect {
-	const { item, handle } = drag;
-	const { x, y, width, height } = item.rect;
-	if (!handle) {
-		return { x: x + dx, y: y + dy, width, height };
-	}
-	const left = handle.includes('w') ? Math.min(dx, width - 1) : 0;
-	const top = handle.includes('n') ? Math.min(dy, height - 1) : 0;
-	return {
-		x: x + left,
-		y: y + top,
-		width: Math.max(1, width - left + (handle.includes('e') ? dx : 0)),
-		height: Math.max(1, height - top + (handle.includes('s') ? dy : 0)),
-	};
-}
 
 export function CanvasItems({ items, ...shared }: {
 	items: Component[];
 	selected: string[];
 	select: (item: Component) => void;
-	drag?: Drag;
+	/** Rectangles of the components that follow the pointer. */
+	preview?: ReadonlyMap<string, Rect>;
+	/** Paths of components with a binding. */
+	bound: ReadonlySet<string>;
 	begin: (event: PointerEvent<HTMLDivElement>, item: Component) => void;
 	over?: string;
 	pages: Record<string, string>;
 	openPage: (tab: Component, page: Component) => void;
 }) {
-	const { selected, select, drag, begin, over, pages, openPage } = shared;
+	const { selected, select, preview, bound, begin, over, pages, openPage } = shared;
 	return items.map(item => {
 		const { element, children } = item;
-
-		const chosen = selected.includes(item.key);
-		let rect = item.rect;
-		if (drag && chosen) {
-			rect = drag.item === item ? drag.rect : resize({ ...drag, item },
-				drag.rect.x - drag.item.rect.x, drag.rect.y - drag.item.rect.y);
-		}
+		const rect = preview?.get(item.key) ?? item.rect;
 		if (element.getAttribute('visible') === 'false') {
 			return null;
 		}
 		const type = element.tagName;
 		const supported = defaults.has(type);
 		const style = inlineStyle(item.attrs);
+		const list = listFields[type];
 		return (
 			<div
 				key={item.key}
@@ -75,10 +40,9 @@ export function CanvasItems({ items, ...shared }: {
 				onPointerDown={event => begin(event, item)}
 				data-status={element.getAttribute('enable') === 'false' ? 'disabled' : 'enabled'}
 				className={[supported ? type : 'placeholder', ...classNames(item.attrs.cssclass)].join(' ')}
-				title={element.id}
 				role="button"
 				aria-label={element.id}
-				aria-pressed={chosen}
+				aria-pressed={selected.includes(item.key)}
 				data-drop={over === item.key}
 				tabIndex={0}
 				style={{ ...style.box, left: rect.x, top: rect.y, width: rect.width, height: rect.height }}
@@ -99,16 +63,16 @@ export function CanvasItems({ items, ...shared }: {
 				{supported ? <ComponentBody element={element} style={style.text} /> : <span>{type + ' · ' + element.id}</span>}
 				{type === 'Tab' ? <TabPages tab={item} page={activePage(item, selected, pages)} {...shared} />
 					: children.length > 0 && <CanvasItems items={children} {...shared} />}
-				{chosen && selected.length === 1 && movable(item) && ['nw', 'n', 'ne', 'e', 'se', 's', 'sw', 'w'].map(handle => (
-					<i key={handle} data-handle={handle} style={{
-						left: handle.includes('w') ? 0 : handle.includes('e') ? 'calc(100% - 8px)' : 'calc(50% - 4px)',
-						top: handle.includes('n') ? 0 : handle.includes('s') ? 'calc(100% - 8px)' : 'calc(50% - 4px)',
-						cursor: handle + '-resize',
-					}} />
-				))}
+				<Marks bound={bound.has(item.path) || list !== undefined && Boolean(item.attrs[list.dataset])} attrs={item.attrs} />
 			</div>
 		);
 	});
+}
+
+// Small dots in the corner: green for data, red for events.
+function Marks({ bound, attrs }: { bound: boolean; attrs: Record<string, string> }) {
+	const event = Object.keys(attrs).some(name => /^(?:on|can)\w+$/.test(name));
+	return (bound || event) && <em className="marks">{bound && <b data-mark="bind" />}{event && <b data-mark="event" />}</em>;
 }
 
 // A selected page or component is always visible.

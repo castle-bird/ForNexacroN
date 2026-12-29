@@ -29,11 +29,15 @@ export function useDesignModel() {
 	const [revealed, setRevealed] = useState<{ key?: string }>();
 	/** Index of the Dataset that is open in the editor. */
 	const [editing, setEditing] = useState<number>();
+	/** Key of the component whose caption is being typed on the canvas. */
+	const [writing, setWriting] = useState<string>();
+	/** Where the component menu is open. */
+	const [menu, setMenu] = useState<{ x: number; y: number }>();
 
 	const selection = form ? stored.map(key => findItem(form.items, key)).filter((item): item is Component => !!item) : [];
 
-	function apply(edits: TextEditPlan[]) {
-		const ok = sourceEditor.current?.editDesign(xml, edits) ?? false;
+	function apply(edits: TextEditPlan[], join = false) {
+		const ok = sourceEditor.current?.editDesign(xml, edits, join) ?? false;
 		if (!ok) {
 			notify('문서가 변경되었습니다. 최신 화면에서 다시 시도해 주세요.', true);
 		}
@@ -53,6 +57,15 @@ export function useDesignModel() {
 		setRevealed({ key: item?.key });
 	}
 
+	/** Opens the component menu, for the selection when it includes the item. */
+	function openMenu(event: { preventDefault: () => void; clientX: number; clientY: number }, item?: Component) {
+		event.preventDefault();
+		if (!item || !stored.includes(item.key)) {
+			select(item ? [item.key] : []);
+		}
+		setMenu({ x: event.clientX, y: event.clientY });
+	}
+
 	function objectFor(element: Element) {
 		return meta?.objects[meta.byShortName[element.tagName] ?? 'nexacro.' + element.tagName];
 	}
@@ -64,7 +77,7 @@ export function useDesignModel() {
 		selected: selection.map(item => item.key),
 		active: selection[0] as Component | undefined,
 		select, reveal, revealed,
-		tool, setTool, pages, setPages, editing, setEditing,
+		tool, setTool, pages, setPages, editing, setEditing, writing, setWriting, menu, setMenu, openMenu,
 		apply, change, objectFor,
 	};
 }

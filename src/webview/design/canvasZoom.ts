@@ -1,6 +1,6 @@
 import { useEffect, useEffectEvent, useLayoutEffect, useRef, useState, type RefObject } from 'react';
 
-export const zoomLevels = [25, 50, 75, 100, 125, 150, 200, 300, 400];
+const zoomLevels = [25, 50, 75, 100, 125, 150, 200, 300, 400];
 
 /** Ctrl+wheel zooms around the pointer. The middle button or Space+drag moves the canvas. */
 export function useCanvasView(scroller: RefObject<HTMLDivElement | null>, ready: boolean) {
@@ -21,16 +21,24 @@ export function useCanvasView(scroller: RefObject<HTMLDivElement | null>, ready:
 		}
 	}, [zoom, scroller]);
 
-	const onWheel = useEffectEvent((event: WheelEvent, view: HTMLElement) => {
-		if (!event.ctrlKey || !event.deltaY) {
-			return;
-		}
-		event.preventDefault();
-		const next = event.deltaY < 0 ? zoomLevels.find(level => level > zoom) : zoomLevels.filter(level => level < zoom).at(-1);
-		if (next) {
+	/** Zooms around a point of the view, or around its center. */
+	function zoomTo(next: number, at?: { x: number; y: number }) {
+		const { current: view } = scroller;
+		if (view && next !== zoom) {
 			const box = view.getBoundingClientRect();
-			anchor.current = { x: event.clientX - box.left, y: event.clientY - box.top, from: zoom };
+			anchor.current = { x: at ? at.x - box.left : box.width / 2, y: at ? at.y - box.top : box.height / 2, from: zoom };
 			setZoom(next);
+		}
+	}
+
+	function zoomStep(closer: boolean, at?: { x: number; y: number }) {
+		zoomTo((closer ? zoomLevels.find(level => level > zoom) : zoomLevels.filter(level => level < zoom).at(-1)) ?? zoom, at);
+	}
+
+	const onWheel = useEffectEvent((event: WheelEvent) => {
+		if (event.ctrlKey && event.deltaY) {
+			event.preventDefault();
+			zoomStep(event.deltaY < 0, { x: event.clientX, y: event.clientY });
 		}
 	});
 
@@ -45,7 +53,7 @@ export function useCanvasView(scroller: RefObject<HTMLDivElement | null>, ready:
 		let hovered = false;
 		let last: { x: number; y: number } | undefined;
 		const show = () => view.setAttribute('data-pan', last ? 'active' : space ? 'ready' : '');
-		view.addEventListener('wheel', event => onWheel(event, view), { passive: false, signal });
+		view.addEventListener('wheel', event => onWheel(event), { passive: false, signal });
 		view.addEventListener('pointerenter', () => {
 			hovered = true;
 		}, { signal });
@@ -97,5 +105,15 @@ export function useCanvasView(scroller: RefObject<HTMLDivElement | null>, ready:
 		return () => abort.abort();
 	}, [scroller, ready]);
 
-	return { zoom, setZoom };
+	/** Largest whole percentage up to 100 that shows the full width. */
+	function fitWidth(width: number) {
+		const { current: view } = scroller;
+		if (view) {
+			const { paddingLeft, paddingRight } = getComputedStyle(view);
+			const room = view.clientWidth - parseFloat(paddingLeft) - parseFloat(paddingRight);
+			zoomTo(Math.min(100, Math.max(zoomLevels[0], Math.floor(room * 100 / width))));
+		}
+	}
+
+	return { zoom, zoomTo, zoomStep, fitWidth };
 }

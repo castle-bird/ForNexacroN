@@ -1,17 +1,20 @@
-import { useCallback, useEffect, useEffectEvent, useLayoutEffect, useRef, useState, type DragEvent, type PointerEvent } from 'react';
+import { useCallback, useEffect, useEffectEvent, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type DragEvent, type MouseEvent, type PointerEvent } from 'react';
 import { createPortal } from 'react-dom';
-import { planAttributes, positionChanges } from '../../core/designEdit';
-import type { TextEditPlan } from '../../core/xfdl';
-import { notify, useEditorStore } from '../store';
+import { useEditorStore } from '../store';
+import { AlignButtons } from '../ui/alignButtons';
 import { columnMime } from '../ui/datasets';
 import { EmptyState } from '../ui/emptyState';
-import { CanvasItems, movable, resize, type Drag } from './canvasItems';
+import { CanvasItems } from './canvasItems';
 import { baseStyles, canvasStyles } from './canvasStyles';
-import { useCanvasView, zoomLevels } from './canvasZoom';
-import { indices, valueProperty, type Component } from './components';
+import { useCanvasView } from './canvasZoom';
+import { CaptionInput } from './captionInput';
+import { movable, valueProperty, type Component } from './components';
 import { useDesign } from './designContext';
 import { findItem } from './formModel';
-import { Distances, formatPixel } from './overlay';
+import { Distances, formatPixel, Guides, HoverFrame, Marquee, SelectionFrames } from './overlay';
+import { useCanvasDrag } from './useCanvasDrag';
+import { useMarquee } from './useMarquee';
+import { ZoomControls } from './zoomControls';
 
 // Leaving an input saves its value before the selection moves to another component.
 function saveInput() {
@@ -22,25 +25,30 @@ function saveInput() {
 
 export function DesignCanvas() {
 	const design = useDesign();
-	const { xml, form, selection, selected, active, tool, pages, revealed } = design;
+	const { form, selection, selected, active, tool, pages, revealed, writing } = design;
 	const theme = useEditorStore(state => state.theme);
 	const [root, setRoot] = useState<ShadowRoot>();
 	const placementHint = useRef<HTMLSpanElement>(null);
-	const [drag, setDrag] = useState<Drag>();
 	const [over, setOver] = useState<string>();
 	const [measure, setMeasure] = useState<string>();
 	const scroller = useRef<HTMLDivElement>(null);
-	const { zoom, setZoom } = useCanvasView(scroller, !!form);
+	const surface = useRef<HTMLDivElement>(null);
+	const { zoom, zoomTo, zoomStep, fitWidth } = useCanvasView(scroller, !!form);
+	const drag = useCanvasDrag(design, zoom);
+	const marquee = useMarquee(design, zoom, surface);
+	const bound = useMemo(() => new Set([...form?.element.querySelectorAll(':scope > Bind > BindItem') ?? []]
+		.map(node => node.getAttribute('compid') ?? '')), [form]);
 
 	const host = useCallback((target: HTMLDivElement | null) => {
+		surface.current = target;
 		if (!target) {
 			setRoot(undefined);
 			return;
 		}
 		const outer = target.shadowRoot ?? target.attachShadow({ mode: 'open' });
-		const surface = document.createElement('div');
-		outer.replaceChildren(surface);
-		setRoot(surface.attachShadow({ mode: 'open' }));
+		const inner = document.createElement('div');
+		outer.replaceChildren(inner);
+		setRoot(inner.attachShadow({ mode: 'open' }));
 	}, []);
 
 	useLayoutEffect(() => {
@@ -53,18 +61,19 @@ export function DesignCanvas() {
 		}
 	}, [root, theme]);
 
+	const cancel = useEffectEvent(() => drag.cancel());
 	useEffect(() => {
 		const released = (event: Event) => {
 			if (!(event instanceof KeyboardEvent) || event.key === 'Alt') {
 				setMeasure(undefined);
 			}
 		};
-		const cancel = (event: KeyboardEvent) => event.key === 'Escape' && setDrag(undefined);
-		window.addEventListener('keydown', cancel, true);
+		const escape = (event: KeyboardEvent) => event.key === 'Escape' && cancel();
+		window.addEventListener('keydown', escape, true);
 		window.addEventListener('keyup', released);
 		window.addEventListener('blur', released);
 		return () => {
-			window.removeEventListener('keydown', cancel, true);
+			window.removeEventListener('keydown', escape, true);
 			window.removeEventListener('keyup', released);
 			window.removeEventListener('blur', released);
 		};
@@ -95,7 +104,12 @@ export function DesignCanvas() {
 		return <EmptyState kind="warning">Source에서 Form의 XML과 크기를 확인해 주세요.</EmptyState>;
 	}
 
-	const rect = drag && drag.item === active ? drag.rect : active?.rect;
+	const itemAt = (target: EventTarget, selector = '[data-component]') => {
+		const node = (target as HTMLElement).closest<HTMLElement>(selector);
+		return node ? findItem(form.items, node.dataset.path) : undefined;
+	};
+	const rect = active && (drag.preview?.get(active.key) ?? active.rect);
+	const typing = writing === active?.key ? active : undefined;
 
 	function followPointer(event: PointerEvent<HTMLDivElement>) {
 		const hint = placementHint.current;
@@ -110,14 +124,14 @@ export function DesignCanvas() {
 	}
 
 	function place(event: PointerEvent<HTMLDivElement>) {
-		if (!tool || !form || event.button !== 0 || (event.target as HTMLElement).closest('[role="tab"]')) {
+		if (!tool || event.button !== 0 || (event.target as HTMLElement).closest('[role="tab"]')) {
 			return;
 		}
 		event.stopPropagation();
 		const target = (event.target as HTMLElement).closest('[data-container]');
 		const box = (target ?? event.currentTarget).getBoundingClientRect();
 		design.place(tool, Math.round((event.clientX - box.left) * 100 / zoom), Math.round((event.clientY - box.top) * 100 / zoom),
-			target ? findItem(form.items, target.getAttribute('data-path') ?? '') : undefined);
+			itemAt(event.target, '[data-container]'));
 	}
 
 	function openPage(tab: Component, page: Component) {
@@ -126,20 +140,15 @@ export function DesignCanvas() {
 		design.select([page.key]);
 	}
 
-	function openDefault(target: HTMLElement) {
-		const node = target.closest<HTMLElement>('[data-component]');
-		const item = node && form && findItem(form.items, node.dataset.path);
-		if (item && !target.closest('[data-handle], [role="tab"]')) {
+	function openDefault(event: MouseEvent) {
+		const item = itemAt(event.target);
+		if (item && !(event.target as HTMLElement).closest('[data-handle], [role="tab"]')) {
 			design.openDefaultEvent(item);
 		}
 	}
 
 	function dropTarget(event: DragEvent<HTMLDivElement>) {
-		if (!form || !event.dataTransfer.types.includes(columnMime)) {
-			return;
-		}
-		const node = (event.target as HTMLElement).closest<HTMLElement>('[data-path]');
-		const item = node ? findItem(form.items, node.dataset.path) : undefined;
+		const item = event.dataTransfer.types.includes(columnMime) ? itemAt(event.target, '[data-path]') : undefined;
 		return item && valueProperty(item.element.tagName) ? item : undefined;
 	}
 
@@ -156,57 +165,20 @@ export function DesignCanvas() {
 		}
 	}
 
-	function begin(event: PointerEvent<HTMLDivElement>, item: Component) {
+	function begin(event: PointerEvent<HTMLElement>, item: Component, handle?: string) {
 		event.stopPropagation();
 		saveInput();
 		if (!event.isPrimary || event.button !== 0) {
 			return;
 		}
-		if ((event.ctrlKey || event.metaKey || event.shiftKey) && active?.element.parentElement === item.element.parentElement) {
+		if (!handle && (event.ctrlKey || event.metaKey || event.shiftKey) && active?.element.parentElement === item.element.parentElement) {
 			design.select(selected.includes(item.key) ? selected.filter(key => key !== item.key) : [...selected, item.key]);
 			return;
 		}
 		const group = selected.includes(item.key) ? selection : [item];
 		design.select([item.key, ...group.filter(other => other !== item).map(other => other.key)]);
-		if (!group.every(movable)) {
-			return;
-		}
-		const handle = (event.target as HTMLElement).dataset.handle ?? '';
-		event.currentTarget.setPointerCapture(event.pointerId);
-		setDrag({ item, handle, x: event.clientX, y: event.clientY, rect: item.rect });
-	}
-
-	function update(event: PointerEvent<HTMLDivElement>, finish: boolean) {
-		if (!drag || !event.isPrimary) {
-			return;
-		}
-		if (drag.item !== active) {
-			setDrag(undefined);
-			return;
-		}
-		const dx = Math.round((event.clientX - drag.x) * 100 / zoom);
-		const dy = Math.round((event.clientY - drag.y) * 100 / zoom);
-		const next = resize(drag, dx, dy);
-		if (!finish) {
-			setDrag({ ...drag, rect: next });
-			return;
-		}
-		setDrag(undefined);
-		const moving = selection.length > 1 ? new Set(selection.map(item => item.element.id)) : undefined;
-		const edits: TextEditPlan[] = [];
-		for (const item of selection) {
-			const target = item === active ? next : resize({ ...drag, item }, dx, dy);
-			const values = positionChanges(item.attrs, item.rect, target, item.parent, item.siblings, moving);
-			if (!values) {
-				notify('참조한 컴포넌트의 위치와 크기를 확인해 주세요.', true);
-				return;
-			}
-			if (Object.keys(values).length) {
-				edits.push(...planAttributes(xml, indices(item.element), item.element.tagName, values));
-			}
-		}
-		if (edits.length) {
-			design.apply(edits);
+		if (group.every(movable)) {
+			drag.begin(event, item, handle);
 		}
 	}
 
@@ -214,13 +186,11 @@ export function DesignCanvas() {
 		<div className="fnx-design">
 			<div className="fnx-design-bar">
 				<strong>{selection.length > 1 ? selection.length + '개 선택' : active?.element.id ?? form.id}</strong>
-				{tool && <span role="status">{tool} · 원하는 위치를 클릭해 추가 · Esc 취소</span>}
 				{rect && <span>X {formatPixel(rect.x)}　Y {formatPixel(rect.y)}</span>}
 				<span>{formatPixel(rect?.width ?? form.width)} × {formatPixel(rect?.height ?? form.height)}</span>
-				<span className="fnx-design-mode">{theme ? 'Desktop 테마' : '기본 스타일'}</span>
-				<select aria-label="배율" value={zoom} onChange={event => setZoom(Number(event.target.value))}>
-					{zoomLevels.map(value => <option key={value} value={value}>{value}%</option>)}
-				</select>
+				{tool && <span className="design-hint" role="status">{tool} · 원하는 위치를 클릭해 추가 · Esc 취소</span>}
+				<AlignButtons />
+				{!theme && <span className="design-no-theme codicon codicon-info" title="QuickView를 한 번 실행하면 프로젝트 테마가 캔버스에 적용됩니다" />}
 			</div>
 			{form.warnings.size > 0 && <div className="fnx-banner fnx-banner-warn">{[...form.warnings].join(' ')}</div>}
 			{tool && (
@@ -228,64 +198,90 @@ export function DesignCanvas() {
 					<b>+</b> {tool} 추가
 				</span>
 			)}
-			<div className="fnx-design-scroll" ref={scroller} onPointerDown={() => {
-				saveInput();
-				design.select([]);
-			}}>
-				<div style={{
-					width: form.bounds.right - form.bounds.left,
-					height: form.bounds.bottom - form.bounds.top,
-					zoom: zoom / 100,
-				}}>
-					<div ref={host} className="fnx-form-host" style={{
-						position: 'relative', left: -form.bounds.left, top: -form.bounds.top,
-						width: form.width, height: form.height,
-					}} />
+			<div className="design-view">
+				<div className="fnx-design-scroll" ref={scroller}
+					onPointerDown={event => {
+						saveInput();
+						marquee.begin(event);
+					}}
+					onPointerMove={marquee.move}
+					onPointerUp={marquee.end}
+					onPointerCancel={marquee.end}
+					onContextMenu={event => design.openMenu(event)}
+				>
+					<div style={{
+						width: form.bounds.right - form.bounds.left,
+						height: form.bounds.bottom - form.bounds.top,
+						zoom: zoom / 100,
+					}}>
+						<div ref={host} className="fnx-form-host" style={{
+							position: 'relative', left: -form.bounds.left, top: -form.bounds.top,
+							width: form.width, height: form.height,
+						}} />
+					</div>
+					{root && createPortal(
+						<div id="nexacontainer" className="Form" style={{ width: form.width, height: form.height }}
+							data-placing={tool}
+							onDoubleClick={openDefault}
+							onContextMenu={event => {
+								// Outside the shadow root the event no longer knows which component was clicked.
+								event.stopPropagation();
+								design.openMenu(event, itemAt(event.target));
+							}}
+							onPointerDownCapture={place}
+							onPointerEnter={followPointer}
+							onPointerLeave={() => {
+								setMeasure(undefined);
+								if (placementHint.current) {
+									placementHint.current.hidden = true;
+								}
+							}}
+							onPointerMove={event => {
+								if (tool) {
+									followPointer(event);
+									return;
+								}
+								const target = (event.target as HTMLElement).closest('[data-component]')?.getAttribute('data-path');
+								setMeasure(event.altKey && !drag.dragging && active ? target ?? '' : undefined);
+								drag.move(event);
+							}}
+							onPointerUp={drag.end}
+							onPointerCancel={drag.cancel}
+							onLostPointerCapture={drag.cancel}
+							onDragOver={event => {
+								const item = dropTarget(event);
+								setOver(item?.key);
+								if (item) {
+									event.preventDefault();
+									event.dataTransfer.dropEffect = 'link';
+								}
+							}}
+							onDragLeave={event => {
+								if (!(event.relatedTarget instanceof Node) || !event.currentTarget.contains(event.relatedTarget)) {
+									setOver(undefined);
+								}
+							}}
+							onDrop={drop}
+						>
+							<CanvasItems items={form.items} selected={selected} select={item => design.select([item.key])} preview={drag.preview} bound={bound}
+								begin={begin} over={over} pages={pages} openPage={openPage} />
+							<div className="overlay" style={{ '--px': 100 / zoom } as CSSProperties}>
+								<HoverFrame form={form} root={root} selected={selected} off={drag.dragging || Boolean(tool || marquee.bounds)} />
+								<SelectionFrames form={form} selection={selection} preview={drag.preview} handle={drag.handle} begin={begin} />
+								{typing && <CaptionInput key={typing.key} form={form} item={typing} done={value => {
+									design.setWriting(undefined);
+									if (value !== undefined) {
+										design.change(typing, { text: value });
+									}
+								}} />}
+								{marquee.bounds && <Marquee bounds={marquee.bounds} />}
+							</div>
+							{drag.guides.length > 0 && <Guides form={form} guides={drag.guides} zoom={zoom} />}
+							{measure !== undefined && <Distances form={form} from={selection} to={measure} zoom={zoom} />}
+						</div>, root,
+					)}
 				</div>
-				{root && createPortal(
-					<div id="nexacontainer" className="Form" style={{ width: form.width, height: form.height }}
-						data-placing={tool}
-						onDoubleClick={event => openDefault(event.target as HTMLElement)}
-						onPointerDownCapture={place}
-						onPointerEnter={followPointer}
-						onPointerLeave={() => {
-							setMeasure(undefined);
-							if (placementHint.current) {
-								placementHint.current.hidden = true;
-							}
-						}}
-						onPointerMove={event => {
-							if (tool) {
-								followPointer(event);
-								return;
-							}
-							const target = (event.target as HTMLElement).closest('[data-component]')?.getAttribute('data-path');
-							setMeasure(event.altKey && !drag && active ? target ?? '' : undefined);
-							update(event, false);
-						}}
-						onPointerUp={event => update(event, true)}
-						onPointerCancel={() => setDrag(undefined)}
-						onLostPointerCapture={() => setDrag(undefined)}
-						onDragOver={event => {
-							const item = dropTarget(event);
-							setOver(item?.key);
-							if (item) {
-								event.preventDefault();
-								event.dataTransfer.dropEffect = 'link';
-							}
-						}}
-						onDragLeave={event => {
-							if (!(event.relatedTarget instanceof Node) || !event.currentTarget.contains(event.relatedTarget)) {
-								setOver(undefined);
-							}
-						}}
-						onDrop={drop}
-					>
-						<CanvasItems items={form.items} selected={selected} select={item => design.select([item.key])} drag={drag} begin={begin} over={over}
-							pages={pages} openPage={openPage} />
-						{measure !== undefined && <Distances form={form} from={selection} to={measure} zoom={zoom} />}
-					</div>, root,
-				)}
+				<ZoomControls zoom={zoom} step={zoomStep} reset={() => zoomTo(100)} fit={() => fitWidth(form.bounds.right - form.bounds.left)} />
 			</div>
 		</div>
 	);

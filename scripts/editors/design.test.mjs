@@ -29,16 +29,20 @@ export default async function (page) {
 	assert.equal(result.color, 'rgb(1, 2, 3)');
 	assert.equal(result.toolbar, 'relative');
 	await waitSelected(page, 'btn');
-	await page.select('.fnx-design-bar select', '50');
+	await page.click('[aria-label="축소"]');
+	await page.click('[aria-label="축소"]');
 	assert.equal(await page.$eval('.fnx-form-host', host => host.getBoundingClientRect().width), 300);
 	page.setDefaultTimeout(3000);
 	const button = await page.$('pierce/[data-component="btn"]');
 	const box = await button.boundingBox();
 	await page.evaluate(() => { window.ackDelayMs = 250; });
+	// Ctrl turns snapping off, so the result is exactly the pointer distance.
 	await page.mouse.move(box.x + 20, box.y + 8);
 	await page.mouse.down();
+	await page.keyboard.down('Control');
 	await page.mouse.move(box.x + 35, box.y + 18, { steps: 4 });
 	await page.mouse.up();
+	await page.keyboard.up('Control');
 	const frames = await button.evaluate(async element => {
 		const samples = [];
 		for (let i = 0; i < 4; i++) {
@@ -54,8 +58,10 @@ export default async function (page) {
 	const corner = await handle.boundingBox();
 	await page.mouse.move(corner.x + 2, corner.y + 2);
 	await page.mouse.down();
+	await page.keyboard.down('Control');
 	await page.mouse.move(corner.x + 12, corner.y + 7, { steps: 3 });
 	await page.mouse.up();
+	await page.keyboard.up('Control');
 	await page.waitForFunction(() => window.getMockState().docText.includes('width="120" height="42"'));
 	await page.keyboard.down('Control');
 	await page.keyboard.press('z');
@@ -78,8 +84,8 @@ export default async function (page) {
 	});
 	await page.waitForSelector('.fnx-banner-warn');
 	// The zoom level is kept while other tabs are open.
-	assert.equal(await page.$eval('[aria-label="배율"]', node => node.value), '50');
-	await page.select('[aria-label="배율"]', '100');
+	assert.equal(await page.$eval('.zoom-level', node => node.textContent), '50%');
+	await page.click('.zoom-level');
 	const outside = await page.waitForSelector('pierce/[data-component="outside"]');
 	const start = await outside.boundingBox();
 	await page.mouse.move(start.x + 60, start.y + 25);
@@ -118,5 +124,5 @@ export default async function (page) {
 	await waitSelected(page, '2개 선택');
 	await page.evaluate(text => window.loadForm(text), pair.replace(/<Button id="A".*\n/, ''));
 	await waitSelected(page, 'B');
-	assert.equal((await page.$$('pierce/[data-component="B"] [data-handle]')).length, 8);
+	assert.equal((await page.$$('pierce/[data-handle]')).length, 8);
 }
