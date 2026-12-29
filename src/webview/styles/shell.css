@@ -76,6 +76,7 @@
 }
 button.icon { background: none; border: none; padding: 3px; border-radius: 4px; cursor: pointer; opacity: .8; }
 button.icon:hover { opacity: 1; background: var(--vscode-toolbar-hoverBackground); }
+button.icon:disabled { opacity: .35; background: none; cursor: default; }
 /* hover·선택 전환: 배경·글자색·투명도를 120ms에 부드럽게(설정 메뉴의 애니메이션 끔이면 없음, 아래 [data-animation="off"] 규칙) */
 :is(.tree-row, button.icon, .context-menu button, .palette-list button, .tab-bar button) { transition: background-color .12s ease, color .12s ease, opacity .12s ease; }
 .tab-body { flex: 1; overflow: auto; min-height: 0; }

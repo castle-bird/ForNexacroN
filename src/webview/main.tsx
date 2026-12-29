@@ -24,7 +24,7 @@ import { SettingsButton } from './shell/settingsMenu';
 import { JsApiButton, PaletteButton, QuickViewButton, TabPositionButton } from './shell/tabBarButtons';
 import { useEditorStore } from './store';
 import { ComponentMenu } from './ui/componentMenu';
-import { DatasetPopup } from './ui/datasets';
+import { DatasetPopup } from './ui/datasetWindow';
 import { useLinkKeys } from './ui/linkedFile';
 import { Toast } from './ui/toast';
 

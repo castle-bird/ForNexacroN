@@ -5,7 +5,6 @@
 .link-bar > span.codicon { flex: none; font-size: 14px; opacity: .7; }
 .link-path { flex: 1; min-width: 0; overflow: hidden; color: var(--vscode-descriptionForeground); text-overflow: ellipsis; white-space: nowrap; }
 .link-dirty { flex: none; margin-right: 4px; color: var(--vscode-editorWarning-foreground, #cca700); }
-.link-bar button.icon:disabled { opacity: .35; background: none; cursor: default; }
 .link-bar button.icon:focus-visible { outline: 1px solid var(--vscode-focusBorder); outline-offset: -1px; }
 
 .link-picker { height: 100%; box-sizing: border-box; display: flex; align-items: flex-start; justify-content: center; overflow: auto; padding: min(12vh, 80px) 16px 16px; }

@@ -1,8 +1,10 @@
 // From ForWebsquare5 2d25d28 (src/webview/ui/menu.tsx).
-import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { createContext, use, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import type { Placement } from '@floating-ui/dom';
 import { pointAt, useFloating } from './floating';
+
+const CloseMenu = createContext(() => {});
 
 /**
  * 우클릭 메뉴: (x, y)에서 열고 화면 밖이면 뒤집거나 밀어 넣는다. 첫 항목에 포커스, 바깥 클릭·Esc로 닫힘.
@@ -25,7 +27,29 @@ export function Menu({ x = 0, y = 0, anchor, placement = 'bottom-start', onClose
 		return () => { document.removeEventListener('pointerdown', outside); document.removeEventListener('keydown', escape); };
 	}, [ref]);
 	// 탭 줄처럼 크기 컨테이너인 조상이 있으면 fixed 자리가 그 안으로 잡혀 잘리므로 body에 그린다
-	return createPortal(<div ref={ref} className="context-menu" role="menu" style={style}>{children}</div>, document.body);
+	return createPortal(<div ref={ref} className="context-menu" role="menu" style={style}><CloseMenu value={onClose}>{children}</CloseMenu></div>, document.body);
+}
+
+/** An entry that closes the menu and then runs. `detail` is shown beside the label. */
+export function MenuItem({ label, detail, shortcut, title, disabled, action }: {
+	label: string;
+	detail?: string;
+	shortcut?: string;
+	title?: string;
+	disabled?: boolean;
+	action: () => unknown;
+}) {
+	const close = use(CloseMenu);
+	return (
+		<button type="button" role="menuitem" title={title} disabled={disabled} onClick={() => {
+			close();
+			action();
+		}}>{label}{detail && <span className="menu-detail">{detail}</span>}{shortcut && <kbd>{shortcut}</kbd>}</button>
+	);
+}
+
+export function MenuSeparator() {
+	return <div className="menu-separator" role="separator" />;
 }
 
 /** 부모 메뉴 안에 두어 바깥 클릭·Esc 닫기를 함께 처리한다. */

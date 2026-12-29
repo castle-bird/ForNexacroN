@@ -1,7 +1,15 @@
 import { coordinates, planAttributes, referenceOf } from '../../core/designEdit';
 import type { TextEditPlan } from '../../core/xfdl';
 import { indices, type Component } from './components';
-import { renameScript } from './datasetTools';
+import { idProblem, memberIdProblem, renameScript } from './datasetTools';
+
+export function renameProblem({ element }: Component, id: string) {
+	const siblings = element.parentElement!;
+	// A Tabpage only has to be unique in its Tab.
+	return element.tagName === 'Tabpage'
+		? idProblem(id, [...siblings.children].map(node => node.id))
+		: memberIdProblem(siblings.parentElement!.parentElement!, id);
+}
 
 // `Tab00.Tabpage1.form.Button00` names its event functions `Tab00_Tabpage1_Button00_onclick`.
 export function handlerPrefix(path: string) {

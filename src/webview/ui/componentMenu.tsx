@@ -1,58 +1,65 @@
-import type { ReactNode } from 'react';
 import type { AlignKind } from '../../core/arrange';
 import { captionProperty, movable } from '../design/components';
 import { useDesign } from '../design/designContext';
 import { eventMenuItems } from '../design/eventMenu';
+import { siblingsOf } from '../design/formModel';
+import { layoutOf } from '../design/outlineTree';
 import { alignments } from './alignButtons';
-import { Menu, Submenu } from './menu';
+import { Menu, MenuItem, MenuSeparator, Submenu } from './menu';
 
 /** Context menu of the selection, shared by the canvas and the Outline. Without a selection it acts on the Form. */
 export function ComponentMenu() {
 	const design = useDesign();
-	const { menu, setMenu, active, selection, form } = design;
+	const { menu, setMenu, active, selection, form, layer } = design;
 	if (!menu || !form) {
 		return null;
 	}
-	const single = selection.length === 1;
+	const single = selection.length === 1 ? active : undefined;
 	const owner = active ?? { element: form.element, path: form.id };
 	const events = selection.length < 2 ? eventMenuItems(owner.element, design.objectFor(owner.element)) : [];
-	const item = (label: ReactNode, action: () => unknown, key?: string, disabled = false) => (
-		<button type="button" role="menuitem" disabled={disabled} onClick={() => {
-			setMenu(undefined);
-			action();
-		}}>{label}{key && <kbd>{key}</kbd>}</button>
-	);
+	const siblings = single && layoutOf(single) ? siblingsOf(form, single.key) : [];
+	const bottom = siblings[0] === single;
+	const top = siblings.at(-1) === single;
 	return (
 		<Menu key={menu.x + ',' + menu.y} x={menu.x} y={menu.y} onClose={() => setMenu(undefined)}>
-			{item('소스 보기', () => design.openSource(active?.element), 'F12')}
+			<MenuItem label="소스 보기" shortcut="F12" action={() => design.openSource(active?.element)} />
 			{events.length > 0 && (
 				<Submenu label="이벤트">
 					{events.map(({ name, handler, description }) => (
-						<button key={name} type="button" role="menuitem" title={description} onClick={() => {
-							setMenu(undefined);
-							design.openEvent(owner, name);
-						}}>{name}{handler && <span className="menu-detail">{handler}</span>}</button>
+						<MenuItem key={name} label={name} detail={handler} title={description} action={() => design.openEvent(owner, name)} />
 					))}
 				</Submenu>
 			)}
-			{single && captionProperty(active!.element.tagName) && item('글자 고치기', design.writeCaption, 'Enter')}
-			{active && item('부모 선택', design.selectParent, 'F2')}
-			<div className="menu-separator" role="separator" />
-			{active && item('잘라내기', design.cut, 'Ctrl+X')}
-			{active && item('복사', design.copy, 'Ctrl+C')}
-			{item('붙여넣기', design.paste, 'Ctrl+V', !design.canPaste)}
-			{active ? item('삭제', design.remove, 'Delete') : item('모두 선택', design.selectAll, 'Ctrl+A')}
-			{selection.length > 1 && selection.every(movable) && <>
-				<div className="menu-separator" role="separator" />
-				<Submenu label="정렬">
-					{(Object.entries(alignments) as [AlignKind, { label: string }][]).map(([kind, { label }]) => (
-						<button key={kind} type="button" role="menuitem" onClick={() => {
-							setMenu(undefined);
-							design.align(kind);
-						}}>{label}</button>
-					))}
-				</Submenu>
-			</>}
+			{single && captionProperty(single.element.tagName) && <MenuItem label="글자 고치기" shortcut="Enter" action={design.writeCaption} />}
+			{active && <MenuItem label="부모 선택" shortcut="F2" action={design.selectParent} />}
+			<MenuSeparator />
+			{active && <MenuItem label="잘라내기" shortcut="Ctrl+X" action={design.cut} />}
+			{active && <MenuItem label="복사" shortcut="Ctrl+C" action={design.copy} />}
+			<MenuItem label="붙여넣기" shortcut="Ctrl+V" disabled={!design.canPaste} action={design.paste} />
+			{active
+				? <MenuItem label="삭제" shortcut="Delete" action={design.remove} />
+				: <MenuItem label="모두 선택" shortcut="Ctrl+A" action={design.selectAll} />}
+			{siblings.length > 1 && (
+				<>
+					<MenuSeparator />
+					<Submenu label="순서">
+						<MenuItem label="맨 앞으로" disabled={top} action={() => layer('front')} />
+						<MenuItem label="앞으로" disabled={top} action={() => layer('forward')} />
+						<MenuItem label="뒤로" disabled={bottom} action={() => layer('backward')} />
+						<MenuItem label="맨 뒤로" disabled={bottom} action={() => layer('back')} />
+					</Submenu>
+				</>
+			)}
+			{selection.length > 1 && selection.every(movable) && (
+				<>
+					<MenuSeparator />
+					<Submenu label="정렬">
+						{(Object.entries(alignments) as [AlignKind, { label: string }][]).map(([kind, { label }]) => (
+							<MenuItem key={kind} label={label} action={() => design.align(kind)} />
+						))}
+					</Submenu>
+				</>
+			)}
 		</Menu>
 	);
 }

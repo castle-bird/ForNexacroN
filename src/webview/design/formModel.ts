@@ -85,6 +85,11 @@ export function findItem(items: Component[], key?: string): Component | undefine
 	}
 }
 
+/** The containers around a component, from the Form down. */
+export function ancestorKeys(key: string) {
+	return key.split('/').slice(1).map((_, index) => key.split('/', index + 1).join('/'));
+}
+
 /** The components that share a Layout with this key, in drawing order. */
 export function siblingsOf(form: FormModel, key: string): Component[] {
 	return findItem(form.items, key.slice(0, key.lastIndexOf('/')))?.children ?? form.items;

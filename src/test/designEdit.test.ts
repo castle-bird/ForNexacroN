@@ -1,6 +1,13 @@
 import assert from 'node:assert/strict';
-import { planAttributes, positionChanges } from '../core/designEdit';
+import { moveElement, planAttributes, positionChanges } from '../core/designEdit';
 import { planEventHandler } from '../core/eventHandler';
+import { parseTsv } from '../core/tsv';
+import type { TextEditPlan } from '../core/xfdl';
+
+function applyEdits(source: string, edits: TextEditPlan[]) {
+	return [...edits].sort((a, b) => b.start - a.start)
+		.reduce((text, edit) => text.slice(0, edit.start) + edit.text + text.slice(edit.end), source);
+}
 
 suite('Design edits', () => {
 	test('edits only the chosen opening tag and preserves CDATA, quotes, BOM and CRLF', () => {
@@ -32,5 +39,83 @@ suite('Design edits', () => {
 		assert.deepEqual(created.edits[0], { start: 20, end: 20, text: ' onload="Work_onload"' });
 		assert.match(created.script, /^this\.fnInit = .*\n\nthis\.Work_onload = function\(obj:nexacro\.Form,e:nexacro\.LoadEventInfo\)/);
 		assert.equal(planEventHandler(source, { ...target, handler: 'fnInit' }).edits.length, 1);
+	});
+
+	test('moveElement preserves comments, indentation, CRLF and self-closing/multi-line tags', () => {
+		const source = [
+			'<FDL><Form id="Main"><Layouts><Layout>',
+			'  <!-- keep comment -->',
+			'  <Button id="A"/>',
+			'  <Div id="B">',
+			'    <Layouts><Layout><Static id="Inner"/></Layout></Layouts>',
+			'  </Div>',
+			'  <Edit id="C"/>',
+			'</Layout></Layouts></Form></FDL>',
+		].join('\r\n');
+
+		// Move self-closing A after multi-line B.
+		const moveDown = moveElement(source, [0, 0, 0, 0], [0, 0, 0, 1], 'after');
+		assert.equal(moveDown.length, 2);
+		assert.equal(applyEdits(source, moveDown), [
+			'<FDL><Form id="Main"><Layouts><Layout>',
+			'  <!-- keep comment -->',
+			'  <Div id="B">',
+			'    <Layouts><Layout><Static id="Inner"/></Layout></Layouts>',
+			'  </Div>',
+			'  <Button id="A"/>',
+			'  <Edit id="C"/>',
+			'</Layout></Layouts></Form></FDL>',
+		].join('\r\n'));
+
+		// Move C before A (leaves comment above A intact).
+		const moveUp = moveElement(source, [0, 0, 0, 2], [0, 0, 0, 0], 'before');
+		assert.equal(applyEdits(source, moveUp), [
+			'<FDL><Form id="Main"><Layouts><Layout>',
+			'  <!-- keep comment -->',
+			'  <Edit id="C"/>',
+			'  <Button id="A"/>',
+			'  <Div id="B">',
+			'    <Layouts><Layout><Static id="Inner"/></Layout></Layouts>',
+			'  </Div>',
+			'</Layout></Layouts></Form></FDL>',
+		].join('\r\n'));
+
+		// Move multi-line B after C.
+		const moveBlock = moveElement(source, [0, 0, 0, 1], [0, 0, 0, 2], 'after');
+		assert.equal(applyEdits(source, moveBlock), [
+			'<FDL><Form id="Main"><Layouts><Layout>',
+			'  <!-- keep comment -->',
+			'  <Button id="A"/>',
+			'  <Edit id="C"/>',
+			'  <Div id="B">',
+			'    <Layouts><Layout><Static id="Inner"/></Layout></Layouts>',
+			'  </Div>',
+			'</Layout></Layouts></Form></FDL>',
+		].join('\r\n'));
+	});
+
+	test('moveElement handles inline elements, inline comments, no-ops and rejects cross-parent or DOCTYPE', () => {
+		const inline = '<FDL><Form><Layouts><Layout><!-- c --><Button id="A"/><Edit id="B"/><Static id="C"/></Layout></Layouts></Form></FDL>';
+		assert.equal(
+			applyEdits(inline, moveElement(inline, [0, 0, 0, 0], [0, 0, 0, 2], 'after')),
+			'<FDL><Form><Layouts><Layout><!-- c --><Edit id="B"/><Static id="C"/><Button id="A"/></Layout></Layouts></Form></FDL>',
+		);
+		assert.equal(
+			applyEdits(inline, moveElement(inline, [0, 0, 0, 2], [0, 0, 0, 0], 'before')),
+			'<FDL><Form><Layouts><Layout><!-- c --><Static id="C"/><Button id="A"/><Edit id="B"/></Layout></Layouts></Form></FDL>',
+		);
+		// No-ops.
+		assert.deepEqual(moveElement(inline, [0, 0, 0, 0], [0, 0, 0, 0], 'before'), []);
+		assert.deepEqual(moveElement(inline, [0, 0, 0, 0], [0, 0, 0, 1], 'before'), []);
+		assert.deepEqual(moveElement(inline, [0, 0, 0, 1], [0, 0, 0, 0], 'after'), []);
+		// Different parent or DOCTYPE.
+		assert.deepEqual(moveElement(inline, [0, 0, 0, 0], [0, 0, 1, 0], 'before'), []);
+		assert.deepEqual(moveElement('<!DOCTYPE FDL>' + inline, [0, 0, 0, 0], [0, 0, 0, 2], 'after'), []);
+	});
+
+	test('parseTsv parses Excel tab-separated rows with CRLF and quotes', () => {
+		assert.deepEqual(parseTsv('Kim\t30\r\nLee\t25\r\n'), [['Kim', '30'], ['Lee', '25']]);
+		assert.deepEqual(parseTsv('"a""b"\t"c\td"\n1\t2'), [['a"b', 'c\td'], ['1', '2']]);
+		assert.deepEqual(parseTsv(''), []);
 	});
 });

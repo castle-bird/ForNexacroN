@@ -1,6 +1,6 @@
 import { planEventHandler } from '../../core/eventHandler';
 import { openFile, showScript } from '../navigation';
-import { notify, useEditorStore } from '../store';
+import { notifyError, useEditorStore } from '../store';
 import { defaults, indices, type Component } from './components';
 import { defaultEvent } from './eventMenu';
 import { handlerPrefix } from './renameComponent';
@@ -30,7 +30,7 @@ export function eventCommands({ xml, apply, objectFor }: DesignModel) {
 				showScript({ script: result.script, cursor: result.cursor });
 			}
 		} catch (error) {
-			notify(error instanceof Error ? error.message : '이벤트 함수를 열 수 없습니다.', true);
+			notifyError(error, '이벤트 함수를 열 수 없습니다.');
 		}
 	}
 

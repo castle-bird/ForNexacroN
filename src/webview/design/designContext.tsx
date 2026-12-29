@@ -3,6 +3,7 @@ import { elementRange } from '../../core/designEdit';
 import { showSource } from '../navigation';
 import { componentCommands } from './componentCommands';
 import { indices } from './components';
+import { datasetCommands } from './datasetCommands';
 import { eventCommands } from './eventCommands';
 import { positionCommands } from './positionCommands';
 import { useDesignModel, type DesignModel } from './useDesignModel';
@@ -12,6 +13,7 @@ function createDesign(model: DesignModel) {
 	return {
 		...model,
 		...componentCommands(model),
+		...datasetCommands(model),
 		...eventCommands(model),
 		...positionCommands(model),
 		/** Shows the tag of an element, or of the Form, in Source. */

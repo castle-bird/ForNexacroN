@@ -6,14 +6,17 @@ import { indices, valueProperty, type Component } from './components';
 
 const identifier = /^[\p{L}_][\p{L}\p{N}_]*$/u;
 
+export function datasetNodes(form: Element) {
+	return [...form.querySelectorAll(':scope > Objects > Dataset')];
+}
+
 export function columnsOf(dataset: Element) {
 	return [...dataset.querySelectorAll(':scope > ColumnInfo > Column, :scope > ColumnInfo > ConstColumn')];
 }
 
 // A form Dataset hides an application Dataset with the same ID.
 export function datasetsOf(form: Element, globals: readonly DatasetSummary[] = []): DatasetSummary[] {
-	const local = [...form.querySelectorAll(':scope > Objects > Dataset')]
-		.map(node => ({ id: node.id, columns: columnsOf(node).map(column => column.id) }));
+	const local = datasetNodes(form).map(node => ({ id: node.id, columns: columnsOf(node).map(column => column.id) }));
 	return [...local, ...globals.filter(item => !local.some(other => other.id === item.id))];
 }
 
@@ -93,6 +96,10 @@ export function dropColumn(xml: string, form: Element, item: Component, dataseti
 	};
 }
 
+function encodeCellText(value: string) {
+	return value.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;');
+}
+
 export function cellOf(row: Element, column: string) {
 	return [...row.children].find(node => node.tagName === 'Col' && node.id === column);
 }
@@ -100,10 +107,67 @@ export function cellOf(row: Element, column: string) {
 export function setCell(xml: string, row: Element, column: string, value: string): TextEditPlan[] {
 	const cell = cellOf(row, column);
 	if (!cell) {
-		const content = value.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;');
-		return insertChildren(xml, indices(row), 'Row', ['<Col id="' + column + '">' + content + '</Col>']);
+		return value ? insertChildren(xml, indices(row), 'Row', ['<Col id="' + column + '">' + encodeCellText(value) + '</Col>']) : [];
 	}
 	return value ? planText(xml, indices(cell), 'Col', value) : remove(xml, cell);
+}
+
+/** Plans non-overlapping edits to paste a 2D matrix into Dataset rows as one undo step. */
+export function pasteCells(
+	xml: string,
+	dataset: Element,
+	fields: readonly Element[],
+	startRow: number,
+	startCol: number,
+	matrix: readonly (readonly string[])[],
+): TextEditPlan[] {
+	if (!fields.length || !matrix.length) {
+		return [];
+	}
+	const rows = [...dataset.querySelectorAll(':scope > Rows > Row')];
+	const edits: TextEditPlan[] = [];
+	const newRowLines: string[] = [];
+
+	for (let r = 0; r < matrix.length; r++) {
+		const targetRow = startRow + r;
+		const values = matrix[r];
+		if (targetRow < rows.length) {
+			const row = rows[targetRow];
+			const addedCols: string[] = [];
+			for (let c = 0; c < values.length && startCol + c < fields.length; c++) {
+				const column = fields[startCol + c].id;
+				const next = values[c];
+				const existing = cellOf(row, column);
+				if (existing) {
+					if ((existing.textContent ?? '') !== next) {
+						edits.push(...(next ? planText(xml, indices(existing), 'Col', next) : remove(xml, existing)));
+					}
+				} else if (next) {
+					addedCols.push('<Col id="' + column + '">' + encodeCellText(next) + '</Col>');
+				}
+			}
+			if (addedCols.length) {
+				edits.push(...insertChildren(xml, indices(row), 'Row', addedCols));
+			}
+		} else {
+			const cols: string[] = [];
+			for (let c = 0; c < values.length && startCol + c < fields.length; c++) {
+				if (values[c]) {
+					cols.push('  <Col id="' + fields[startCol + c].id + '">' + encodeCellText(values[c]) + '</Col>');
+				}
+			}
+			if (cols.length) {
+				newRowLines.push('<Row>', ...cols, '</Row>');
+			} else {
+				newRowLines.push('<Row/>');
+			}
+		}
+	}
+
+	if (newRowLines.length) {
+		edits.push(...insertInto(xml, dataset, 'Rows', newRowLines));
+	}
+	return edits;
 }
 
 export function remove(xml: string, node: Element): TextEditPlan[] {

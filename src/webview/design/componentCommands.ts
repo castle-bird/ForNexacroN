@@ -1,20 +1,16 @@
-import { elementRange, insertChildren, planAttributes, removeElement } from '../../core/designEdit';
+import { elementRange, insertChildren, moveElement, planAttributes, removeElement } from '../../core/designEdit';
 import type { TextEditPlan } from '../../core/xfdl';
-import { notify } from '../store';
+import { notify, notifyError } from '../store';
 import { allocator, baseLayout, captionProperty, copyItems, defaults, deletionBlock, indices, inspectable, newComponent, newPage, pasteItems, type Component } from './components';
 import { dropColumn, insertInto } from './datasetTools';
-import { findItem } from './formModel';
-import { renameComponent } from './renameComponent';
+import { findItem, siblingsOf } from './formModel';
+import { renameComponent, renameProblem } from './renameComponent';
 import type { DesignModel } from './useDesignModel';
 
 // Each editor webview has its own component clipboard, retained across tab changes.
 let clipboard: { items: ReturnType<typeof copyItems>; parent: string; repeat: number } | undefined;
 
 const noLayout = '기본 Layout이 있는 영역에만 추가할 수 있습니다.';
-
-function report(error: unknown, fallback: string) {
-	notify(error instanceof Error ? error.message : fallback, true);
-}
 
 /** Edits that add, remove or rename whole components. */
 export function componentCommands(model: DesignModel) {
@@ -78,7 +74,7 @@ export function componentCommands(model: DesignModel) {
 			clipboard = { items: copyItems(xml, ordered), parent: active.key.slice(0, active.key.lastIndexOf('/')), repeat: 0 };
 			return true;
 		} catch (error) {
-			report(error, '복사할 수 없습니다.');
+			notifyError(error, '복사할 수 없습니다.');
 			return false;
 		}
 	}
@@ -98,7 +94,7 @@ export function componentCommands(model: DesignModel) {
 				clipboard.repeat++;
 			}
 		} catch (error) {
-			report(error, '붙여 넣을 수 없습니다.');
+			notifyError(error, '붙여 넣을 수 없습니다.');
 		}
 	}
 
@@ -161,7 +157,9 @@ export function componentCommands(model: DesignModel) {
 	}
 
 	function rename(item: Component, to: string) {
-		if (!form) {
+		const problem = renameProblem(item, to);
+		if (!form || problem) {
+			notify(problem ?? '', true);
 			return;
 		}
 		try {
@@ -174,7 +172,25 @@ export function componentCommands(model: DesignModel) {
 				notify(notice);
 			}
 		} catch (error) {
-			report(error, 'ID를 바꿀 수 없습니다.');
+			notifyError(error, 'ID를 바꿀 수 없습니다.');
+		}
+	}
+
+	/** Changes the drawing order, which is the order of the tags in the Layout. */
+	function reorder(item: Component, target: Component | undefined, position: 'before' | 'after') {
+		const edits = target ? moveElement(xml, indices(item.element), indices(target.element), position) : [];
+		if (edits.length) {
+			apply(edits);
+		}
+	}
+
+	/** Moves the selected component one step or all the way. Later components are drawn on top. */
+	function layer(to: 'front' | 'forward' | 'backward' | 'back') {
+		const siblings = form && active ? siblingsOf(form, active.key) : [];
+		const index = siblings.findIndex(item => item === active);
+		const target = { front: siblings.length - 1, forward: index + 1, backward: index - 1, back: 0 }[to];
+		if (active) {
+			reorder(active, siblings[target], target > index ? 'after' : 'before');
 		}
 	}
 
@@ -207,5 +223,5 @@ export function componentCommands(model: DesignModel) {
 		return true;
 	}
 
-	return { place, writeCaption, selectAll, selectParent, canPaste: Boolean(clipboard), copy, cut, paste, remove, rename, addPage, bindColumn };
+	return { place, writeCaption, selectAll, selectParent, canPaste: Boolean(clipboard), copy, cut, paste, remove, rename, reorder, layer, addPage, bindColumn };
 }

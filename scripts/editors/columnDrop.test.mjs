@@ -19,9 +19,14 @@ export default async function (page) {
 	await openTab(page, 'Design');
 	await page.waitForSelector('pierce/[data-component="Name"]');
 	await openTab(page, 'Objects');
+
+	// Application (global) Datasets start folded in their own read-only group.
+	await page.waitForSelector('[data-group="global-datasets"] .codicon-lock');
+	assert.equal(await page.$('[data-dataset="gdsCode"]'), null);
+	await page.click('[data-group="global-datasets"]');
 	await page.waitForSelector('[data-dataset="gdsCode"]');
-	for (const button of await page.$$('[data-dataset]')) {
-		await button.click();
+	for (const row of await page.$$('[data-dataset]')) {
+		await row.click();
 	}
 	const text = () => page.evaluate(() => window.getMockState().docText);
 	const has = part => page.waitForFunction(value => window.getMockState().docText.includes(value), {}, part);

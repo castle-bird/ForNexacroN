@@ -1,82 +1,130 @@
-import { useEffect, useRef, useState } from 'react';
-import { inspectable, type Component } from '../design/components';
+// Adapted from ForWebsquare5 2d25d28 (src/webview/ui/tree.tsx and src/webview/ui/treePane.tsx).
+import { useEffect, useEffectEvent, useMemo, useRef, useState, type ComponentProps, type MouseEvent } from 'react';
+import { DndContext, useDraggable } from '@dnd-kit/core';
+import { clsx } from 'clsx';
+import { componentIcon } from '../../core/icons';
+import { filterTree, treeRows, type TreeRow } from '../../core/treeFilter';
+import type { Component } from '../design/components';
+import { useDesign } from '../design/designContext';
+import { ancestorKeys, type FormModel } from '../design/formModel';
+import { layoutOf, outlineTree, type OutlineNode } from '../design/outlineTree';
+import { EmptyState } from './emptyState';
+import { useOutlineDrag } from './outlineDrag';
+import { useFoldRename, type Fold } from './treeFold';
+import { navigateTree, useRenameKey } from './treeKeys';
+import { RowBadge, rowInset, RowText, TreeRowView } from './treeRow';
+import { TreeSearch } from './treeSearch';
 
-interface OutlineProps {
-	form: Element;
-	items: Component[];
-	selected: string[];
-	select: (item?: Component) => void;
-}
-
-export function Outline({ form, items, selected, select }: OutlineProps) {
+/** The components of the Form as a tree. */
+export function Outline({ form, fold }: { form: FormModel; fold: Fold }) {
+	const { selected, active, select, reveal, rename, reorder, openDefaultEvent, openMenu } = useDesign();
 	const [query, setQuery] = useState('');
-	const [collapsed, setCollapsed] = useState(new Set<string>());
+	const [renaming, setRenaming] = useState<string>();
 	const tree = useRef<HTMLDivElement>(null);
-	const filter = query.trim().toLowerCase();
-	const primary = selected[0];
+	const tops = useMemo(() => [outlineTree(form)], [form]);
+	useFoldRename(fold, tops);
+	const filter = useMemo(() => filterTree(tops, node => node.children, node => [node.id, node.type, node.classes], query), [tops, query]);
+	const rows = useMemo(() => treeRows(tops, fold.isOpen, filter), [tops, fold, filter]);
+	const { drop, handlers } = useOutlineDrag(tree, rows, reorder);
+	const primary = active?.key;
+	const current = primary ?? form.id;
 
-	useEffect(() => {
-		tree.current?.querySelector('[aria-current=true]')?.scrollIntoView({ block: 'nearest' });
-	}, [primary]);
-
-	function branch(item: Component) {
-		const { element, key } = item;
-		const type = element.tagName;
-		const children = item.children.map(branch).filter(Boolean);
-		const matches = (element.id + ' ' + type).toLowerCase().includes(filter);
-		if (!matches && !children.length) {
-			return null;
+	const unfold = useEffectEvent(() => {
+		if (primary && !query) {
+			fold.reveal(ancestorKeys(primary));
 		}
-		const expanded = !!filter || !collapsed.has(key) || primary?.startsWith(key + '/') === true;
-		const hidden = element.getAttribute('visible') === 'false';
-		const readonly = !inspectable(type);
-		return (
-			<li key={key}>
-				<div className="fnx-tree-row" data-selected={selected.includes(key)}>
-					{children.length > 0 ? (
-						<button type="button" className="fnx-disclosure" aria-expanded={expanded}
-							aria-label={element.id + ' 하위 요소'} disabled={!!filter}
-							onClick={() => {
-								const next = new Set(collapsed);
-								if (expanded) {
-									if (primary?.startsWith(key + '/')) {
-										select(item);
-									}
-									next.add(key);
-								} else {
-									next.delete(key);
-								}
-								setCollapsed(next);
-							}}>
-							{expanded ? '▾' : '▸'}
-						</button>
-					) : <span className="fnx-disclosure" />}
-					<button type="button" data-outline={key} aria-current={primary === key}
-						onClick={() => select(item)} title={key}>
-						<span>{element.id}</span>
-						<small>{type}{hidden && ' · 숨김'}{readonly && ' · 읽기 전용'}</small>
-					</button>
-				</div>
-				{expanded && children.length > 0 && <ul>{children}</ul>}
-			</li>
-		);
+	});
+	// Selecting on the canvas also shows the row here. Folding the tree afterwards keeps it folded.
+	useEffect(() => {
+		unfold();
+	}, [primary, query]);
+	const shown = rows.some(row => row.key === current);
+	useEffect(() => {
+		if (shown) {
+			tree.current?.querySelector('[aria-current]')?.scrollIntoView({ block: 'nearest' });
+		}
+	}, [current, shown]);
+
+	useRenameKey(tree, () => {
+		const node = rows.find(row => row.key === primary)?.node;
+		if (!node || node.locked) {
+			return false;
+		}
+		setRenaming(node.key);
+		return true;
+	});
+
+	/** Ctrl adds or removes one component. Shift takes the rows between. Both stay in one Layout, like on the canvas. */
+	function pick({ node: { item } }: TreeRow<OutlineNode>, event: MouseEvent) {
+		const together = (other?: Component) => Boolean(other && layoutOf(other) && layoutOf(other) === layoutOf(active));
+		if (!item || !active || !(event.shiftKey || event.ctrlKey || event.metaKey)) {
+			reveal(item);
+		} else if (event.shiftKey) {
+			const [from, to] = [active.key, item.key].map(key => rows.findIndex(row => row.key === key)).sort((a, b) => a - b);
+			const between = rows.slice(Math.max(from, 0), to + 1).flatMap(row => together(row.node.item) ? row.key : []);
+			select([active.key, ...between.filter(key => key !== active.key)]);
+		} else if (together(item)) {
+			select(selected.includes(item.key) ? selected.filter(key => key !== item.key) : [...selected, item.key]);
+		}
 	}
 
-	const rows = items.map(branch).filter(Boolean);
-	const extra = [...form.querySelectorAll('Trigger, Action, Model, PanelItem')]
-		.filter(node => !node.parentElement?.matches('Layout'))
-		.map(node => [node.tagName, node.id || node.getAttribute('componentid') || node.getAttribute('name')].join(' '))
-		.filter(label => label.toLowerCase().includes(filter));
 	return (
 		<>
-			<input className="fnx-api-search" placeholder="ID 또는 유형 검색" aria-label="Outline 검색"
-				value={query} onChange={event => setQuery(event.target.value)} />
-			<div className="fnx-tree" ref={tree}>
-				<button type="button" className="fnx-tree-root" onClick={() => select()}>{form.id} · Form</button>
-				<ul>{rows}</ul>
-				{extra.map((label, index) => <div className="fnx-api-empty" key={index}>{label} · 읽기 전용</div>)}
-				{filter && !rows.length && !extra.length && <div className="fnx-api-empty">검색 결과가 없습니다.</div>}
-			</div>
+			<TreeSearch value={query} placeholder="ID·유형·cssclass 검색" label="Outline 검색" onChange={setQuery} onPick={() => {
+				reveal(rows.find(row => filter?.match.has(row.node))?.node.item);
+				tree.current?.focus({ preventScroll: true });
+			}} />
+			{!rows.length && <EmptyState kind="search" hint="Esc로 검색을 지울 수 있습니다">검색 결과가 없습니다.</EmptyState>}
+			<DndContext {...handlers}>
+				<div role="tree" aria-label="Outline" tabIndex={-1} ref={tree} onKeyDown={event => navigateTree(event, {
+					rows, current, searching: Boolean(filter), fold, select: row => reveal(row.node.item),
+				})}>
+					{rows.map(row => {
+						const { node, key, open } = row;
+						const { item } = node;
+						return (
+							<DraggableRow key={key} row={row} filter={filter} icon={componentIcon(node.type)} name={node.id} title={key} data-outline={key}
+								item={!filter && renaming !== key && layoutOf(item) ? item : undefined}
+								current={current === key} selected={item ? selected.includes(key) : key === form.id && !selected.length}
+								className={clsx({
+									'tree-hidden': node.hidden,
+									'drop-parent': drop && ancestorKeys(drop.target.key).at(-1) === key,
+								})}
+								toggle={() => {
+									// The selection must not disappear into a folded row.
+									if (open && primary?.startsWith(key + '/')) {
+										reveal(item);
+									}
+									fold.toggle(key, !open);
+								}}
+								rename={renaming === key && item ? {
+									commit: id => rename(item, id),
+									close: () => {
+										if (document.activeElement?.matches('.tree-rename')) {
+											tree.current?.focus({ preventScroll: true });
+										}
+										setRenaming(undefined);
+									},
+								} : undefined}
+								onClick={event => pick(row, event)}
+								onDoubleClick={() => item && !node.locked && openDefaultEvent(item)}
+								onContextMenu={event => openMenu(event, item)}>
+								<span className="tree-type"><RowText row={row} filter={filter} text={node.type} /></span>
+								{node.classes && <span className="cls"><RowText row={row} filter={filter} text={node.classes} /></span>}
+								{node.hidden && <RowBadge icon="eye-closed" title="숨김 (visible=false)" />}
+								{node.locked && <RowBadge icon="lock" title="읽기 전용 컴포넌트 (편집 미지원)" />}
+							</DraggableRow>
+						);
+					})}
+					{drop && <div className="tree-drop-line" style={{ top: drop.y - 1, left: rowInset(drop.depth) + 16 }} />}
+				</div>
+			</DndContext>
 		</>
 	);
+}
+
+/** `item` is set on the rows that can be dragged. */
+function DraggableRow({ item, className, ...props }: ComponentProps<typeof TreeRowView<OutlineNode>> & { item?: Component }) {
+	const { setNodeRef, listeners, isDragging } = useDraggable({ id: props.row.key, data: item, disabled: !item });
+	return <TreeRowView {...props} {...listeners} ref={setNodeRef} className={clsx(className, { dragging: isDragging })} />;
 }

@@ -2,19 +2,11 @@ import { isFileUri } from '../../core/definition';
 import type { MetaEnumValue } from '../../core/metainfoTypes';
 import type { XcssFile } from '../../core/xcss';
 import type { Component } from '../design/components';
-import { idProblem, memberIdProblem } from '../design/datasetTools';
 import { mixedValue, propertyGroups, propertyProblem, sharedClasses, type PropertyField, type Target } from '../design/propertyModel';
+import { renameProblem } from '../design/renameComponent';
 import { openFile } from '../navigation';
 import { SearchTable, type KvView } from './kvTable';
 import { ValueCell } from './valueCell';
-
-function renameProblem({ element }: Component, id: string) {
-	const siblings = element.parentElement!;
-	// A Tabpage only has to be unique in its Tab.
-	return element.tagName === 'Tabpage'
-		? idProblem(id, [...siblings.children].map(node => node.id))
-		: memberIdProblem(siblings.parentElement!.parentElement!, id);
-}
 
 export function PropertyPanel({ target, targets, item, enums, files, view, setView, change, rename }: {
 	target: string;

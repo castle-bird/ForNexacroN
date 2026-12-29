@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { field, openTab } from './ui.mjs';
+import { docText, field, openTab, press, waitDoc } from './ui.mjs';
 
 const form = '<FDL><Form id="Main" width="700" height="300"><Layouts><Layout>\n' +
 	'<Div id="Box" left="0" top="0" width="200" height="100"><Layouts><Layout>' +
@@ -20,11 +20,11 @@ export default async function (page) {
 		window.loadForm(text);
 	}, form);
 	await openTab(page, 'Design');
-	const text = () => page.evaluate(() => window.getMockState().docText);
-	const has = part => page.waitForFunction(value => window.getMockState().docText.includes(value), {}, part);
+	const text = () => docText(page);
+	const has = part => waitDoc(page, part);
 	const label = name => '[aria-label="' + name + '"]';
 	const click = name => page.evaluate(value =>
-		[...document.querySelectorAll('button')].find(button => button.textContent === value).click(), name);
+		[...document.querySelectorAll('button')].find(button => button.textContent.trim() === value).click(), name);
 	const type = async (name, value) => {
 		await page.$eval(label(name), node => {
 			node.focus();
@@ -42,12 +42,18 @@ export default async function (page) {
 	});
 	assert.equal(await text(), form);
 
-	// Renames follow XML references and `this` members, but not strings or comments.
+	// Single click selects and unfolds columns; double click opens the non-modal popup.
 	await openTab(page, 'Objects');
 	await page.click('[data-dataset="dsUser"]');
-	assert.equal(await page.$eval('.fnx-dataset-node ul', node => node.textContent), 'NAMESTRINGAGEINT');
-	assert.equal(await page.$('.fnx-dataset'), null);
+	assert.deepEqual(
+		await page.$$eval('[data-column]', rows => rows.map(row => row.textContent)),
+		['NAMESTRING', 'AGEINT'],
+	);
+	assert.equal(await page.$('.data-editor'), null);
 	await page.click('[data-dataset="dsUser"]', { count: 2 });
+	await page.waitForSelector('.data-editor[open]');
+
+	// Renames follow XML references and `this` members, but not strings or comments.
 	await type('NAME ID', 'FULL_NAME');
 	await has('<Col id="FULL_NAME">Kim</Col>');
 	await type('Dataset ID', 'dsMember');
@@ -57,37 +63,99 @@ export default async function (page) {
 		.replace('combodataset="dsUser" combocodecol="NAME"', 'combodataset="dsMember" combocodecol="FULL_NAME"')
 		.replace('datasetid="dsUser" columnid="FULL_NAME"', 'datasetid="dsMember" columnid="FULL_NAME"');
 	assert.equal(await text(), swap(form).replace('this.dsUser.', 'this.dsMember.'));
-	assert.match(await page.$eval('.fnx-dataset .fnx-banner', node => node.textContent), /dsUser/);
+	assert.match(await page.$eval('.toast', node => node.textContent), /dsUser/);
 
-	// Referenced columns stay, unused columns take their stored cells with them.
-	await page.click(label('FULL_NAME 컬럼 삭제'));
-	await page.waitForFunction(() => document.querySelector('.fnx-dataset .fnx-banner')?.textContent.includes('List'));
+	// Referenced columns stay (toast reports the reference); unused columns take stored cells with them.
+	await page.click(label('FULL_NAME ID'));
+	await page.click(label('컬럼 삭제'));
+	await page.waitForFunction(() => document.querySelector('.toast')?.textContent.includes('List'));
 	await has('<Column id="FULL_NAME"');
 	await type('1행 AGE', '1 < 2 & "3"');
 	await has('<Row>\n        <Col id="AGE">1 &lt; 2 &amp; "3"</Col>\n      </Row>');
-	await page.click(label('AGE 컬럼 삭제'));
+
+	// Column reorder with move-up button applies in one undo step.
+	await page.click(label('AGE ID'));
+	await page.click(label('컬럼 위로 이동'));
+	await page.waitForFunction(() => {
+		const doc = window.getMockState().docText;
+		return doc.indexOf('id="AGE"') < doc.indexOf('id="FULL_NAME"');
+	});
+	await page.click(label('컬럼 아래로 이동'));
+	await page.waitForFunction(() => {
+		const doc = window.getMockState().docText;
+		return doc.indexOf('id="FULL_NAME"') < doc.indexOf('id="AGE"');
+	});
+
+	// Delete unreferenced column, verify Delete doesn't touch canvas, and Ctrl+Z restores it.
+	await page.click(label('AGE ID'));
+	await page.click(label('컬럼 삭제'));
 	await page.waitForFunction(() => !window.getMockState().docText.includes('AGE'));
 	await page.keyboard.press('Delete');
-	await page.keyboard.down('Control');
-	await page.keyboard.press('z');
-	await page.keyboard.up('Control');
+	await press(page, 'z', 'Control');
 	await has('<Col id="AGE">3</Col>');
+
+	// Keyboard navigation: Enter moves down, Tab moves right, Tab past last cell appends a new row.
+	await page.focus(label('0행 FULL_NAME'));
+	await page.keyboard.press('Enter');
+	assert.equal(await page.evaluate(() => document.activeElement?.getAttribute('aria-label')), '1행 FULL_NAME');
+	await page.keyboard.press('Tab');
+	assert.equal(await page.evaluate(() => document.activeElement?.getAttribute('aria-label')), '1행 AGE');
+	await page.keyboard.press('Tab');
+	await page.waitForSelector(label('2행 FULL_NAME'));
+	assert.equal(await page.evaluate(() => document.activeElement?.getAttribute('aria-label')), '2행 FULL_NAME');
+
+	// Paste Excel TSV fills cells and appends rows in one undo step.
+	const beforePaste = await text();
+	await page.focus(label('2행 FULL_NAME'));
+	await page.evaluate(() => {
+		const dt = new DataTransfer();
+		dt.setData('text/plain', 'Park\t40\r\nChoi\t50\r\n');
+		document.activeElement.dispatchEvent(new ClipboardEvent('paste', { clipboardData: dt, bubbles: true, cancelable: true }));
+	});
+	await has('<Col id="FULL_NAME">Choi</Col>');
+	await has('<Col id="AGE">50</Col>');
+	await page.evaluate(() => document.querySelector('.data-editor').focus());
+	await press(page, 'z', 'Control');
+	await page.waitForFunction(expected => window.getMockState().docText === expected, {}, beforePaste);
+
+	// Esc in a field restores value without closing; 2nd Esc closes the popup.
 	await type('0행 AGE', ' ');
 	await type('0행 FULL_NAME', '!');
 	await page.focus(label('0행 FULL_NAME'));
 	await page.keyboard.press('Escape');
-	assert.ok(await page.$('.fnx-dataset[open]'), 'Esc in a field must not close the editor');
+	assert.ok(await page.$('.data-editor[open]'), 'Esc in a field must not close the editor');
 	await page.keyboard.press('Escape');
-	await page.waitForSelector('.fnx-dataset', { hidden: true });
+	await page.waitForSelector('.data-editor', { hidden: true });
 
-	// A new Dataset can be filled and removed.
-	await click('+ Dataset');
-	await page.waitForSelector('.fnx-dataset[open]');
-	await click('+ 컬럼');
+	// Objects tab toolbar adds a Dataset; add column & row, then delete Dataset.
+	await page.click('[data-testid="trees"] [aria-label="Dataset 추가"]');
+	await page.waitForSelector('.data-editor[open]');
+	await click('컬럼 추가');
 	await has('<Dataset id="Dataset00">\n    <ColumnInfo>\n      <Column id="Column0" type="STRING" size="256"/>');
-	await click('+ 행');
+	await click('행 추가');
 	await has('    <Rows>\n      <Row/>\n    </Rows>\n  </Dataset>');
 	await click('Dataset 삭제');
 	await page.waitForFunction(() => !window.getMockState().docText.includes('Dataset00'));
-	await page.waitForSelector('.fnx-dataset', { hidden: true });
+	await page.waitForSelector('.data-editor', { hidden: true });
+
+	// Objects context menu (컬럼 추가, 소스 보기) and F2 rename.
+	await page.click('[data-dataset="dsMember"]', { button: 'right' });
+	await page.waitForSelector('.context-menu');
+	await page.evaluate(() => [...document.querySelectorAll('.context-menu button')].find(btn => btn.textContent.includes('컬럼 추가')).click());
+	await has('<Column id="Column0" type="STRING" size="256"/>');
+
+	await page.click('[data-dataset="dsMember"]');
+	await page.keyboard.press('F2');
+	await page.waitForSelector('.tree-rename');
+	await page.keyboard.down('Control');
+	await page.keyboard.press('a');
+	await page.keyboard.up('Control');
+	await page.keyboard.type('dsRenamed');
+	await page.keyboard.press('Enter');
+	await has('<Dataset id="dsRenamed">');
+
+	// F12 opens Source at the Dataset tag.
+	await page.click('[data-dataset="dsRenamed"]');
+	await page.keyboard.press('F12');
+	await page.waitForFunction(() => document.querySelector('[role="tab"][aria-selected="true"]')?.textContent === 'Source');
 }

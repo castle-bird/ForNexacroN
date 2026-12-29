@@ -1,6 +1,6 @@
 /** Codicon names of the items shown in the Palette and the trees. */
 const componentIcons: Record<string, string> = {
-	Form: 'home', Tabpage: 'browser', Dataset: 'database', column: 'symbol-field',
+	Form: 'home', Tabpage: 'browser', Dataset: 'database', Column: 'symbol-field', ConstColumn: 'symbol-constant',
 	Button: 'inspect', Edit: 'edit', MaskEdit: 'symbol-numeric', TextArea: 'note', CheckBox: 'pass', CheckBoxSet: 'checklist',
 	Radio: 'circle-large', Combo: 'list-selection', MultiCombo: 'tasklist', Calendar: 'calendar', Spin: 'unfold',
 	Div: 'folder', PopupDiv: 'multiple-windows', Tab: 'layout-panel', GroupBox: 'group-by-ref-type',

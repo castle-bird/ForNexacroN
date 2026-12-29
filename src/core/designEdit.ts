@@ -173,3 +173,91 @@ export function removeElement(text: string, indices: number[], tag: string): Tex
 	}
 	return { ...range, text: '' };
 }
+
+function lineSpan(text: string, start: number, end: number) {
+	const lineStart = text.lastIndexOf('\n', start) + 1;
+	const newline = text.indexOf('\n', end);
+	const leadingOnly = !text.slice(lineStart, start).trim();
+	const trailingOnly = newline >= 0 && !text.slice(end, newline).trim();
+	return {
+		lineStart,
+		lineEnd: newline >= 0 ? newline + 1 : text.length,
+		leadingOnly,
+		trailingOnly,
+		wholeLine: leadingOnly && trailingOnly,
+		indent: leadingOnly ? text.slice(lineStart, start) : '',
+	};
+}
+
+function reindentBlock(block: string, fromIndent: string, toIndent: string): string {
+	if (fromIndent === toIndent) {
+		return block;
+	}
+	return block.split('\n').map((line, index, parts) => {
+		if (index === parts.length - 1 && line === '') {
+			return '';
+		}
+		return line.startsWith(fromIndent) ? toIndent + line.slice(fromIndent.length) : line;
+	}).join('\n');
+}
+
+/**
+ * Plans source-preserving edits to reorder a sibling element before or after another sibling
+ * under the same parent. Preserves comments, indentation, CRLF and self-closing tags.
+ */
+export function moveElement(
+	text: string,
+	from: number[],
+	to: number[],
+	position: 'before' | 'after' = 'before',
+): TextEditPlan[] {
+	if (!from.length || from.length !== to.length || from.slice(0, -1).some((value, index) => value !== to[index])) {
+		return [];
+	}
+	const fromIndex = from[from.length - 1];
+	const toIndex = to[to.length - 1];
+	if (fromIndex === toIndex
+		|| (position === 'before' && fromIndex === toIndex - 1)
+		|| (position === 'after' && fromIndex === toIndex + 1)) {
+		return [];
+	}
+	const sourceNode = elementAt(text, from);
+	const targetNode = elementAt(text, to);
+	if (!sourceNode || !targetNode
+		|| typeof sourceNode.startIndex !== 'number' || typeof sourceNode.endIndex !== 'number'
+		|| typeof targetNode.startIndex !== 'number' || typeof targetNode.endIndex !== 'number') {
+		return [];
+	}
+	const fromRange = { start: sourceNode.startIndex, end: sourceNode.endIndex + 1 };
+	const toRange = { start: targetNode.startIndex, end: targetNode.endIndex + 1 };
+	const fromSpan = lineSpan(text, fromRange.start, fromRange.end);
+	const toSpan = lineSpan(text, toRange.start, toRange.end);
+	const eol = text.includes('\r\n') ? '\r\n' : '\n';
+	const raw = text.slice(fromRange.start, fromRange.end);
+
+	const removal: TextEditPlan = fromSpan.wholeLine
+		? { start: fromSpan.lineStart, end: fromSpan.lineEnd, text: '' }
+		: { start: fromRange.start, end: fromRange.end, text: '' };
+
+	let insertion: TextEditPlan;
+	if (position === 'before') {
+		if (toSpan.leadingOnly) {
+			const snippet = fromSpan.wholeLine
+				? reindentBlock(text.slice(fromSpan.lineStart, fromSpan.lineEnd), fromSpan.indent, toSpan.indent)
+				: toSpan.indent + raw + eol;
+			insertion = { start: toSpan.lineStart, end: toSpan.lineStart, text: snippet };
+		} else {
+			insertion = { start: toRange.start, end: toRange.start, text: raw };
+		}
+	} else if (toSpan.trailingOnly) {
+		const targetIndent = toSpan.leadingOnly ? toSpan.indent : fromSpan.indent;
+		const snippet = fromSpan.wholeLine
+			? reindentBlock(text.slice(fromSpan.lineStart, fromSpan.lineEnd), fromSpan.indent, targetIndent)
+			: targetIndent + raw + eol;
+		insertion = { start: toSpan.lineEnd, end: toSpan.lineEnd, text: snippet };
+	} else {
+		insertion = { start: toRange.end, end: toRange.end, text: raw };
+	}
+
+	return [removal, insertion].sort((a, b) => a.start - b.start);
+}

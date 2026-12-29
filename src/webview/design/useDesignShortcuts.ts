@@ -11,7 +11,9 @@ export function useDesignShortcuts(design: Design) {
 	/** Runs the shortcut and tells whether the key was used. */
 	function run(event: KeyboardEvent, key: string, target: Element): boolean {
 		const { active, form, editing } = design;
-		if (key === 'f12' && editing === undefined) {
+		const objects = target.closest('.fnx-objects');
+		// The Objects tree shows the tag of its own row.
+		if (key === 'f12' && editing === undefined && !objects) {
 			design.openSource(active?.element);
 			return Boolean(form);
 		}
@@ -21,7 +23,7 @@ export function useDesignShortcuts(design: Design) {
 			return true;
 		}
 		// Component shortcuts must not reach the canvas behind the Dataset editor or list.
-		if (editing !== undefined || target.closest('.fnx-objects')) {
+		if (editing !== undefined || objects) {
 			return false;
 		}
 		// The tree uses the same keys to move between its rows.
@@ -58,7 +60,7 @@ export function useDesignShortcuts(design: Design) {
 		if (event.altKey || !(target instanceof Element) || target.closest('input, select, textarea, .cm-editor, .context-menu')) {
 			return;
 		}
-		if (useEditorStore.getState().activeTab !== 'design' && !lastPressedIn('.right-panel')) {
+		if (useEditorStore.getState().activeTab !== 'design' && !lastPressedIn('.right-panel') && design.editing === undefined) {
 			return;
 		}
 		const key = event.key.toLowerCase();

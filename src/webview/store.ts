@@ -66,6 +66,11 @@ export function notify(message: string, error = false) {
 	useEditorStore.setState({ toast: message ? { message, error, key: ++toastKey } : undefined });
 }
 
+/** Shows why a command failed. */
+export function notifyError(error: unknown, fallback: string) {
+	notify(error instanceof Error ? error.message : fallback, true);
+}
+
 /** The newest Source text, including edits the host has not confirmed yet. */
 export function currentText({ doc, draft }: EditorState) {
 	return draft && (draft.version === undefined || draft.version > (doc?.version ?? 0)) ? draft.text : doc?.text;

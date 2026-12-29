@@ -2,7 +2,6 @@ import { useCallback, useEffect, useEffectEvent, useLayoutEffect, useMemo, useRe
 import { createPortal } from 'react-dom';
 import { useEditorStore } from '../store';
 import { AlignButtons } from '../ui/alignButtons';
-import { columnMime } from '../ui/datasets';
 import { EmptyState } from '../ui/emptyState';
 import { PALETTE_MIME } from '../ui/palette';
 import { CanvasItems } from './canvasItems';
@@ -12,6 +11,7 @@ import { CaptionInput } from './captionInput';
 import { movable, valueProperty, type Component } from './components';
 import { useDesign } from './designContext';
 import { findItem } from './formModel';
+import { COLUMN_MIME } from './objectTree';
 import { Distances, formatPixel, Guides, HoverFrame, Marquee, SelectionFrames } from './overlay';
 import { useCanvasDrag } from './useCanvasDrag';
 import { useMarquee } from './useMarquee';
@@ -153,7 +153,7 @@ export function DesignCanvas() {
 	}
 
 	function dropTarget(event: DragEvent<HTMLDivElement>) {
-		const item = event.dataTransfer.types.includes(columnMime) ? itemAt(event.target, '[data-path]') : undefined;
+		const item = event.dataTransfer.types.includes(COLUMN_MIME) ? itemAt(event.target, '[data-path]') : undefined;
 		return item && valueProperty(item.element.tagName) ? item : undefined;
 	}
 
@@ -180,7 +180,7 @@ export function DesignCanvas() {
 			return;
 		}
 		event.preventDefault();
-		const [id, column] = JSON.parse(event.dataTransfer.getData(columnMime)) as [string, string];
+		const [id, column] = JSON.parse(event.dataTransfer.getData(COLUMN_MIME)) as [string, string];
 		if (design.bindColumn(item, id, column)) {
 			useEditorStore.setState({ inspectorTab: 'Bind' });
 		}

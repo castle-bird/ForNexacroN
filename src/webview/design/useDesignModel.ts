@@ -5,7 +5,7 @@ import { sourceEditor } from '../editor/handles';
 import { currentText, notify, useEditorStore } from '../store';
 import { indices, type Component } from './components';
 import { datasetsOf } from './datasetTools';
-import { findItem, parseForm } from './formModel';
+import { ancestorKeys, findItem, parseForm } from './formModel';
 
 /** The parsed form, the selection, and the single entry point for editing the source. */
 export function useDesignModel() {
@@ -71,8 +71,10 @@ export function useDesignModel() {
 	function reveal(item?: Component) {
 		setTool(undefined);
 		select(item ? [item.key] : []);
-		const keys = item?.key.split('/').map((_, index, parts) => parts.slice(0, index + 1).join('/')) ?? [];
-		setPages({ ...pages, ...Object.fromEntries(keys.slice(1).map((key, index) => [keys[index], key])) });
+		if (item) {
+			const keys = [...ancestorKeys(item.key), item.key];
+			setPages({ ...pages, ...Object.fromEntries(keys.slice(1).map((key, index) => [keys[index], key])) });
+		}
 		setRevealed({ key: item?.key });
 	}
 
