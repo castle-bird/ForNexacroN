@@ -25,6 +25,7 @@ import { JsApiButton, PaletteButton, QuickViewButton, TabPositionButton } from '
 import { useEditorStore } from './store';
 import { ComponentMenu } from './ui/componentMenu';
 import { DatasetPopup } from './ui/datasetWindow';
+import { GridBindDialog } from './ui/gridBindDialog';
 import { useLinkKeys } from './ui/linkedFile';
 import { Toast } from './ui/toast';
 
@@ -58,6 +59,7 @@ function App() {
 				<RightPanel panel={rightPanel} open={rightOpen} onOpen={setRightOpen} />
 			</Group>
 			<DatasetPopup />
+			<GridBindDialog />
 			<ComponentMenu />
 			<Toast />
 		</DesignProvider>

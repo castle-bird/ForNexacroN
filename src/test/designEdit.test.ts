@@ -1,13 +1,7 @@
 import assert from 'node:assert/strict';
-import { moveElement, planAttributes, planText, positionChanges } from '../core/designEdit';
+import { applyPlans, moveElement, planAttributes, planText, positionChanges } from '../core/designEdit';
 import { planEventHandler } from '../core/eventHandler';
 import { parseTsv } from '../core/tsv';
-import type { TextEditPlan } from '../core/xfdl';
-
-function applyEdits(source: string, edits: TextEditPlan[]) {
-	return [...edits].sort((a, b) => b.start - a.start)
-		.reduce((text, edit) => text.slice(0, edit.start) + edit.text + text.slice(edit.end), source);
-}
 
 suite('Design edits', () => {
 	test('edits only the chosen opening tag and preserves CDATA, quotes, BOM and CRLF', () => {
@@ -56,7 +50,7 @@ suite('Design edits', () => {
 		// Move self-closing A after multi-line B.
 		const moveDown = moveElement(source, [0, 0, 0, 0], [0, 0, 0, 1], 'after');
 		assert.equal(moveDown.length, 2);
-		assert.equal(applyEdits(source, moveDown), [
+		assert.equal(applyPlans(source, moveDown), [
 			'<FDL><Form id="Main"><Layouts><Layout>',
 			'  <!-- keep comment -->',
 			'  <Div id="B">',
@@ -69,7 +63,7 @@ suite('Design edits', () => {
 
 		// Move C before A (leaves comment above A intact).
 		const moveUp = moveElement(source, [0, 0, 0, 2], [0, 0, 0, 0], 'before');
-		assert.equal(applyEdits(source, moveUp), [
+		assert.equal(applyPlans(source, moveUp), [
 			'<FDL><Form id="Main"><Layouts><Layout>',
 			'  <!-- keep comment -->',
 			'  <Edit id="C"/>',
@@ -82,7 +76,7 @@ suite('Design edits', () => {
 
 		// Move multi-line B after C.
 		const moveBlock = moveElement(source, [0, 0, 0, 1], [0, 0, 0, 2], 'after');
-		assert.equal(applyEdits(source, moveBlock), [
+		assert.equal(applyPlans(source, moveBlock), [
 			'<FDL><Form id="Main"><Layouts><Layout>',
 			'  <!-- keep comment -->',
 			'  <Button id="A"/>',
@@ -97,11 +91,11 @@ suite('Design edits', () => {
 	test('moveElement handles inline elements, inline comments, no-ops and rejects cross-parent or DOCTYPE', () => {
 		const inline = '<FDL><Form><Layouts><Layout><!-- c --><Button id="A"/><Edit id="B"/><Static id="C"/></Layout></Layouts></Form></FDL>';
 		assert.equal(
-			applyEdits(inline, moveElement(inline, [0, 0, 0, 0], [0, 0, 0, 2], 'after')),
+			applyPlans(inline, moveElement(inline, [0, 0, 0, 0], [0, 0, 0, 2], 'after')),
 			'<FDL><Form><Layouts><Layout><!-- c --><Edit id="B"/><Static id="C"/><Button id="A"/></Layout></Layouts></Form></FDL>',
 		);
 		assert.equal(
-			applyEdits(inline, moveElement(inline, [0, 0, 0, 2], [0, 0, 0, 0], 'before')),
+			applyPlans(inline, moveElement(inline, [0, 0, 0, 2], [0, 0, 0, 0], 'before')),
 			'<FDL><Form><Layouts><Layout><!-- c --><Static id="C"/><Button id="A"/><Edit id="B"/></Layout></Layouts></Form></FDL>',
 		);
 		// No-ops.
@@ -115,13 +109,13 @@ suite('Design edits', () => {
 
 	test('moveElement keeps the lines inside the element, which can belong to CDATA', () => {
 		const source = '<A>\n  <B><![CDATA[x\n  y]]></B>\n    <C/>\n</A>';
-		assert.equal(applyEdits(source, moveElement(source, [0], [1], 'after')), '<A>\n    <C/>\n    <B><![CDATA[x\n  y]]></B>\n</A>');
+		assert.equal(applyPlans(source, moveElement(source, [0], [1], 'after')), '<A>\n    <C/>\n    <B><![CDATA[x\n  y]]></B>\n</A>');
 	});
 
 	test('planText writes into CDATA and escapes other text', () => {
 		const text = (body: string, value: string) => {
 			const source = '<A><Col>' + body + '</Col></A>';
-			return applyEdits(source, planText(source, [0], 'Col', value));
+			return applyPlans(source, planText(source, [0], 'Col', value));
 		};
 		assert.equal(text('<![CDATA[old]]>', 'a < b'), '<A><Col><![CDATA[a < b]]></Col></A>');
 		assert.equal(text('<![CDATA[old]]>', ']]>'), '<A><Col>]]&gt;</Col></A>');

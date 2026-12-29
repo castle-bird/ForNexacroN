@@ -4,7 +4,7 @@ import { componentIcon } from '../../core/icons';
 import { filterTree, treeRows, type TreeRow } from '../../core/treeFilter';
 import { useDesign } from '../design/designContext';
 import type { FormModel } from '../design/formModel';
-import { COLUMN_MIME, objectTree, type ObjectNode } from '../design/objectTree';
+import { COLUMN_MIME, DATASET_MIME, objectTree, type ObjectNode } from '../design/objectTree';
 import { setDragGhost } from './dragGhost';
 import { EmptyState } from './emptyState';
 import { ObjectMenu } from './objectMenu';
@@ -91,8 +91,8 @@ export function ObjectList({ form, fold }: { form: FormModel; fold: Fold }) {
 							} : undefined}
 							draggable={Boolean(bindable)} onDragStart={bindable ? event => {
 								event.dataTransfer.effectAllowed = 'link';
-								event.dataTransfer.setData(COLUMN_MIME, JSON.stringify([bindable, node.id]));
-								setDragGhost(event.dataTransfer, componentIcon('Column'), bindable + '.' + node.id);
+								event.dataTransfer.setData(column ? COLUMN_MIME : DATASET_MIME, column ? JSON.stringify([bindable, node.id]) : bindable);
+								setDragGhost(event.dataTransfer, componentIcon(node.type), column ? bindable + '.' + node.id : bindable);
 							} : undefined}
 							onClick={() => pick(row)} onDoubleClick={() => openEditor(node)}
 							onContextMenu={event => {

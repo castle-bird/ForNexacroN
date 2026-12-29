@@ -31,6 +31,8 @@ export function useDesignModel() {
 	const { opened, openDataset } = useOpenDataset(form);
 	/** Key of the component whose caption is being typed on the canvas. */
 	const [writing, setWriting] = useState<string>();
+	/** Component key of the Grid that a Dataset was dropped on, and the Dataset ID. */
+	const [dropped, setDropped] = useState<{ grid: string; dataset: string }>();
 	/** Where the component menu is open. */
 	const [menu, setMenu] = useState<{ x: number; y: number }>();
 
@@ -103,7 +105,7 @@ export function useDesignModel() {
 		selected: selection.map(item => item.key),
 		active: selection[0] as Component | undefined,
 		select, reveal, revealed,
-		tool, setTool, pages, setPages, opened, openDataset, writing, setWriting, menu, setMenu, openMenu,
+		tool, setTool, pages, setPages, opened, openDataset, dropped, setDropped, writing, setWriting, menu, setMenu, openMenu,
 		apply, change, changeAll, changeForm, objectFor,
 	};
 }

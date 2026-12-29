@@ -1,4 +1,4 @@
-import { coordinates, elementRange, planAttributes, positionChanges, referenceOf, validPosition } from '../../core/designEdit';
+import { applyPlans, coordinates, elementRange, planAttributes, positionChanges, referenceOf, validPosition } from '../../core/designEdit';
 import type { Rect } from '../../core/layout';
 
 export const defaults = new Map<string, [number, number]>([
@@ -165,11 +165,7 @@ export function pasteItems(layout: Element, clipboard: ReturnType<typeof copyIte
 				values[key] = raw.replace(reference, () => target.id);
 			}
 		}
-		let xml = item.xml;
-		for (const edit of planAttributes(xml, [], item.type, values).reverse()) {
-			xml = xml.slice(0, edit.start) + edit.text + xml.slice(edit.end);
-		}
-		return { id: identity.id, xml };
+		return { id: identity.id, xml: applyPlans(item.xml, planAttributes(item.xml, [], item.type, values)) };
 	});
 }
 

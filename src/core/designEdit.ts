@@ -113,6 +113,11 @@ export function planAttributes(text: string, indices: number[], tag: string, cha
 	return edits;
 }
 
+/** Applies edits that belong to the same text. */
+export function applyPlans(text: string, edits: TextEditPlan[]) {
+	return [...edits].sort((a, b) => b.start - a.start).reduce((result, edit) => result.slice(0, edit.start) + edit.text + result.slice(edit.end), text);
+}
+
 export function elementRange(text: string, indices: number[], tag: string) {
 	const node = elementAt(text, indices);
 	if (node?.name === tag && typeof node.startIndex === 'number' && typeof node.endIndex === 'number') {
@@ -120,13 +125,15 @@ export function elementRange(text: string, indices: number[], tag: string) {
 	}
 }
 
+const openTag = /^<(?:[^>"']|"[^"]*"|'[^']*')*>/;
+
 export function planText(text: string, indices: number[], tag: string, value: string): TextEditPlan[] {
 	const range = elementRange(text, indices, tag);
 	if (!range) {
 		return [];
 	}
 	const raw = text.slice(range.start, range.end);
-	const open = /^<(?:[^>"']|"[^"]*"|'[^']*')*>/.exec(raw)?.[0];
+	const open = openTag.exec(raw)?.[0];
 	if (!open) {
 		return [];
 	}
@@ -143,15 +150,31 @@ export function planText(text: string, indices: number[], tag: string, value: st
 }
 
 // Each line is indented one level below the parent.
+function indented(text: string, start: number, lines: string[]) {
+	const indent = /^[\t ]*/.exec(text.slice(text.lastIndexOf('\n', start) + 1))?.[0] ?? '';
+	const eol = text.includes('\r\n') ? '\r\n' : '\n';
+	const childIndent = indent + (indent.includes('\t') ? '\t' : '  ');
+	return { indent, eol, body: lines.map(line => childIndent + line).join(eol) };
+}
+
+/** Replaces everything inside an element. */
+export function replaceChildren(text: string, indices: number[], tag: string, lines: string[]): TextEditPlan[] {
+	const range = elementRange(text, indices, tag);
+	const raw = range && text.slice(range.start, range.end);
+	const open = raw && openTag.exec(raw)?.[0];
+	if (!range || !open || open.endsWith('/>')) {
+		return insertChildren(text, indices, tag, lines);
+	}
+	const { indent, eol, body } = indented(text, range.start, lines);
+	return [{ start: range.start + open.length, end: range.start + raw.lastIndexOf('</'), text: eol + body + eol + indent }];
+}
+
 export function insertChildren(text: string, indices: number[], tag: string, lines: string[]): TextEditPlan[] {
 	const range = elementRange(text, indices, tag);
 	if (!range || !lines.length) {
 		return [];
 	}
-	const indent = /^[\t ]*/.exec(text.slice(text.lastIndexOf('\n', range.start) + 1))?.[0] ?? '';
-	const eol = text.includes('\r\n') ? '\r\n' : '\n';
-	const childIndent = indent + (indent.includes('\t') ? '\t' : '  ');
-	const body = lines.map(line => childIndent + line).join(eol);
+	const { indent, eol, body } = indented(text, range.start, lines);
 	if (text.slice(range.end - 2, range.end) === '/>') {
 		return [{ start: range.end - 2, end: range.end, text: '>' + eol + body + eol + indent + '</' + tag + '>' }];
 	}

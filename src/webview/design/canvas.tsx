@@ -1,19 +1,18 @@
-import { useCallback, useEffect, useEffectEvent, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type DragEvent, type MouseEvent, type PointerEvent } from 'react';
+import { useCallback, useEffect, useEffectEvent, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type MouseEvent, type PointerEvent } from 'react';
 import { createPortal } from 'react-dom';
 import { useEditorStore } from '../store';
 import { AlignButtons } from '../ui/alignButtons';
 import { EmptyState } from '../ui/emptyState';
-import { PALETTE_MIME } from '../ui/palette';
 import { CanvasItems } from './canvasItems';
 import { baseStyles, canvasStyles } from './canvasStyles';
 import { useCanvasView } from './canvasZoom';
 import { CaptionInput } from './captionInput';
-import { movable, valueProperty, type Component } from './components';
+import { movable, type Component } from './components';
 import { useDesign } from './designContext';
 import { findItem } from './formModel';
-import { COLUMN_MIME } from './objectTree';
 import { Distances, formatPixel, Guides, HoverFrame, Marquee, SelectionFrames } from './overlay';
 import { useCanvasDrag } from './useCanvasDrag';
+import { useCanvasDrop } from './useCanvasDrop';
 import { useMarquee } from './useMarquee';
 import { ZoomControls } from './zoomControls';
 
@@ -34,7 +33,6 @@ export function DesignCanvas() {
 	const theme = useEditorStore(state => state.theme);
 	const [root, setRoot] = useState<ShadowRoot>();
 	const placementHint = useRef<HTMLSpanElement>(null);
-	const [over, setOver] = useState<string>();
 	const [measure, setMeasure] = useState<string>();
 	const scroller = useRef<HTMLDivElement>(null);
 	const surface = useRef<HTMLDivElement>(null);
@@ -108,14 +106,16 @@ export function DesignCanvas() {
 		return () => cancelAnimationFrame(frame);
 	}, [revealed]);
 
+	function itemAt(target: EventTarget, selector = '[data-component]') {
+		const node = (target as HTMLElement).closest<HTMLElement>(selector);
+		return node ? findItem(form?.items ?? [], node.dataset.path) : undefined;
+	}
+	const drop = useCanvasDrop(design, itemAt, placeAt);
+
 	if (!form) {
 		return <EmptyState kind="warning">Source에서 Form의 XML과 크기를 확인해 주세요.</EmptyState>;
 	}
 
-	const itemAt = (target: EventTarget, selector = '[data-component]') => {
-		const node = (target as HTMLElement).closest<HTMLElement>(selector);
-		return node ? findItem(form.items, node.dataset.path) : undefined;
-	};
 	const rect = active && (drag.preview?.get(active.key) ?? active.rect);
 	const typing = writing === active?.key ? active : undefined;
 
@@ -156,40 +156,6 @@ export function DesignCanvas() {
 		const item = itemAt(event.target);
 		if (item && !(event.target as HTMLElement).closest('[data-handle], [role="tab"]')) {
 			design.openDefaultEvent(item);
-		}
-	}
-
-	function dropTarget(event: DragEvent<HTMLDivElement>) {
-		const item = event.dataTransfer.types.includes(COLUMN_MIME) ? itemAt(event.target, '[data-path]') : undefined;
-		return item && valueProperty(item.element.tagName) ? item : undefined;
-	}
-
-	function dragOver(event: DragEvent<HTMLDivElement>) {
-		const component = event.dataTransfer.types.includes(PALETTE_MIME);
-		const item = component ? itemAt(event.target, '[data-container]') : dropTarget(event);
-		setOver(item?.key);
-		if (component || item) {
-			event.preventDefault();
-			event.dataTransfer.dropEffect = component ? 'copy' : 'link';
-		}
-	}
-
-	function drop(event: DragEvent<HTMLDivElement>) {
-		setOver(undefined);
-		const type = event.dataTransfer.getData(PALETTE_MIME);
-		if (type) {
-			event.preventDefault();
-			placeAt(event, type);
-			return;
-		}
-		const item = dropTarget(event);
-		if (!item) {
-			return;
-		}
-		event.preventDefault();
-		const [id, column] = JSON.parse(event.dataTransfer.getData(COLUMN_MIME)) as [string, string];
-		if (design.bindColumn(item, id, column)) {
-			useEditorStore.setState({ inspectorTab: 'Bind' });
 		}
 	}
 
@@ -277,16 +243,10 @@ export function DesignCanvas() {
 							onPointerUp={drag.end}
 							onPointerCancel={drag.cancel}
 							onLostPointerCapture={drag.cancel}
-							onDragOver={dragOver}
-							onDragLeave={event => {
-								if (!(event.relatedTarget instanceof Node) || !event.currentTarget.contains(event.relatedTarget)) {
-									setOver(undefined);
-								}
-							}}
-							onDrop={drop}
+							{...drop.handlers}
 						>
 							<CanvasItems items={form.items} selected={selected} select={item => design.select([item.key])} preview={drag.preview} bound={bound}
-								begin={begin} over={over} pages={pages} openPage={openPage} />
+								begin={begin} over={drop.over} pages={pages} openPage={openPage} />
 							<div className="overlay" style={{ '--px': 100 / zoom } as CSSProperties}>
 								<HoverFrame form={form} root={root} selected={selected} off={drag.dragging || Boolean(tool || marquee.bounds)} />
 								<SelectionFrames form={form} selection={selection} preview={drag.preview} handle={drag.handle} begin={begin} />

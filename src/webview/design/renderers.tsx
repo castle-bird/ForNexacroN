@@ -1,10 +1,11 @@
 import type { CSSProperties } from 'react';
 import { listFields } from './components';
+import { activeFormat, bandOf } from './gridBinding';
 
 const itemLimit = 50;
 
 function GridBody({ element }: { element: Element }) {
-	const format = element.querySelector('Formats > Format[id="default"]') ?? element.querySelector('Formats > Format');
+	const format = activeFormat(element);
 	if (!format) {
 		return null;
 	}
@@ -17,7 +18,7 @@ function GridBody({ element }: { element: Element }) {
 			</colgroup>
 			<tbody>
 				{rows.map((row, index) => {
-					const bandId = row.getAttribute('band') || 'body';
+					const bandId = bandOf(row);
 					const band = [...format.querySelectorAll('Band')].find(node => node.id === bandId);
 					const cells = [...(band?.children ?? [])];
 					return (
