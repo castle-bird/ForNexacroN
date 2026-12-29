@@ -1,19 +1,28 @@
 import { isolateHistory } from '@codemirror/commands';
-import { ViewPlugin } from '@codemirror/view';
+import { type EditorView, ViewPlugin } from '@codemirror/view';
 import type { EditorTarget, ToWebview } from '../../core/protocol';
 import { planMinimalReplace } from '../../core/xfdl';
+import { planXfdlFormat } from '../../core/xfdlFormat';
 import { notify } from '../store';
 import { post } from '../host';
 
 let serial = 0;
+
+function formatSource(view: EditorView) {
+	const edits = planXfdlFormat(view.state.doc.toString());
+	if (!edits) { return notify('짝이 맞지 않는 태그가 있어 포맷하지 않았습니다.', true); }
+	if (edits.length) {
+		view.dispatch({ changes: edits.map(edit => ({ from: edit.start, to: edit.end, insert: edit.text })), annotations: isolateHistory.of('full'), userEvent: 'format' });
+	}
+}
 
 export function format(target: EditorTarget) {
 	return ViewPlugin.define(view => {
 		let pending: { id: number; doc: typeof view.state.doc } | undefined;
 		const run = () => {
 			if (!view.dom.getClientRects().length) { return; }
-			if (target === 'source') { return notify('Source 탭에서는 XFDL 원문을 보호하기 위해 포맷을 지원하지 않습니다.'); }
 			if (view.state.readOnly) { return notify('읽기 전용 문서입니다.'); }
+			if (target === 'source') { return formatSource(view); }
 			pending = { id: ++serial, doc: view.state.doc };
 			post({ type: 'format', target, id: pending.id, text: pending.doc.toString() });
 		};
