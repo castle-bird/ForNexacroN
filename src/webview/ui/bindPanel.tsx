@@ -11,6 +11,10 @@ import { KvTable, type KvRow, type KvView } from './kvTable';
 import { ValueCell } from './valueCell';
 
 function bindableProperties(type: string) {
+	// A Grid shows its rows through binddataset, and its cells bind the columns.
+	if (type === 'Grid') {
+		return [];
+	}
 	const shared = ['enable', 'visible', 'cssclass', 'tooltiptext'];
 	const main = valueProperty(type);
 	if (main === 'value') {
@@ -46,6 +50,7 @@ export function BindPanel({ xml, form, item, object, datasets, view, setView, ap
 }) {
 	const { element, path: compid } = item;
 	const type = element.tagName;
+	const main = valueProperty(type);
 	const [draft, setDraft] = useState<BindValues>();
 	const binds = [...form.querySelectorAll(':scope > Bind > BindItem')].filter(node => node.getAttribute('compid') === compid);
 	const used = binds.map(node => node.getAttribute('propid') ?? '');
@@ -111,8 +116,8 @@ export function BindPanel({ xml, form, item, object, datasets, view, setView, ap
 				<EmptyState icon="database" hint="Objects에서 Dataset을 먼저 추가해 주세요">바인딩할 Dataset 없음</EmptyState>
 			) : (
 				<>
-					{!bindRows.length && (
-						<EmptyState icon="link" hint="바인딩을 추가하거나 Objects의 컬럼을 캔버스로 끌어 놓아 주세요">바인딩 없음</EmptyState>
+					{!bindRows.length && free.length > 0 && (
+						<EmptyState icon="link" hint={main && '바인딩을 추가하거나 Objects의 컬럼을 캔버스로 끌어 놓아 주세요'}>{main} 바인딩 없음</EmptyState>
 					)}
 					{!draft && free.length > 0 && (
 						<button type="button" className="btn-tool bind-add" onClick={() => setDraft({

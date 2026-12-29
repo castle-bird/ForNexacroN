@@ -58,7 +58,7 @@ Tab은 위쪽 탭 버튼을 클릭해 페이지를 바꾸고, Property의 **+ Ta
 
 **Event**에서 이벤트 오른쪽의 코드 버튼을 누르면 함수로 이동합니다. 함수가 없으면 Script에 만들고 연결합니다. 함수 이름을 직접 입력할 수도 있습니다. 캔버스에서 컴포넌트를 더블클릭하면 SDK가 정한 기본 이벤트를 열고, 우클릭 메뉴의 **이벤트**에서도 고를 수 있습니다.
 
-**Bind**에서 컴포넌트의 속성을 Dataset 컬럼에 연결합니다. Combo, Radio, ListBox 등은 목록용 `innerdataset`·`codecolumn`·`datacolumn`도 지정합니다. Grid는 `binddataset`을 지정할 수 있지만 셀과 컬럼은 자동으로 만들지 않습니다.
+**Bind**에서 컴포넌트의 속성을 Dataset 컬럼에 연결합니다. Combo, Radio, ListBox 등은 목록용 `innerdataset`·`codecolumn`·`datacolumn`도 지정합니다. Grid는 `binddataset`만 지정하며, 셀과 컬럼은 자동으로 만들지 않습니다.
 
 **Style**에서 `cssclass`와 배경, 글꼴, 테두리를 바꿉니다. 비워 둔 속성에는 테마 값이 흐리게 표시되고, 값을 지우면 테마 값으로 돌아갑니다. 아래 목록에는 테마와 `.xadl`에 등록한 `.xcss`에서 적용되는 규칙이 우선순위 순으로 나오며, 클릭하면 해당 줄로 이동합니다.
 

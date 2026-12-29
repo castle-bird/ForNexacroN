@@ -8,7 +8,8 @@ export default async function (page) {
 		window.loadForm('<FDL><Form id="Main" width="700" height="300"><Layouts><Layout>' +
 			'<Div id="Box" left="0" top="0" width="200" height="100"><Layouts><Layout>' +
 			'<Edit id="Name" left="10" top="10" width="100" height="24"/></Layout></Layouts></Div>' +
-			'<Combo id="Kind" left="220" top="0" width="100" height="24"/></Layout></Layouts>\n' +
+			'<Combo id="Kind" left="220" top="0" width="100" height="24"/>' +
+			'<Grid id="List" left="220" top="50" width="200" height="100"/></Layout></Layouts>\n' +
 			'<Objects><Dataset id="dsUser"><ColumnInfo><Column id="NAME" type="STRING" size="256"/></ColumnInfo></Dataset></Objects>\n</Form></FDL>');
 		window.send({ type: 'projectInfo', project: {
 			projectName: 'sample', xprjPath: '', screenIds: [], servicePrefixes: [], toolsFound: true, sdkFound: true,
@@ -55,6 +56,12 @@ export default async function (page) {
 	await has('codecolumn="CODE"');
 	await setField(page, 'datacolumn', 'LABEL');
 	await has('height="24" innerdataset="gdsCode" codecolumn="CODE" datacolumn="LABEL"/>');
+
+	// The Dataset of a Grid is its binding, so there is nothing else to add.
+	await page.click('pierce/[data-component="List"]');
+	await setField(page, 'binddataset', 'dsUser');
+	await has('binddataset="dsUser"');
+	assert.equal(await page.$('.bind-add, .bind-pane .empty'), null);
 
 	await page.click('pierce/[data-component="Name"]');
 	await page.click(field('item0 삭제'));
