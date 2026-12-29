@@ -271,14 +271,21 @@ export const CodeEditor = forwardRef<CodeEditorHandle, CodeEditorProps>(function
 			}
 			s.inFlightId = null;
 
+			if (!data.ok && data.reason === 'validation') {
+				// 입력 검증 실패(예: `]]>`): 문서 버전은 그대로이므로 base를 유지하고 다음 수정이 바로 통과하게 둔다.
+				s.base = data.version;
+				const { queued } = s;
+				s.queued = undefined;
+				if (queued === undefined) {
+					onDraft?.(undefined);
+				} else {
+					// 응답을 기다리는 사이 고친 글은 올바를 수 있다. 버리면 화면과 문서가 달라진 채로 남는다.
+					sendText(queued);
+				}
+				return;
+			}
 			if (!data.ok) {
 				onDraft?.(undefined);
-				if (data.reason === 'validation') {
-					// 입력 검증 실패(예: `]]>`): 문서 버전은 그대로이므로 base를 유지하고 다음 수정이 바로 통과하게 둔다.
-					s.base = data.version;
-					s.queued = undefined;
-					return;
-				}
 				// 버전 충돌/적용 실패: 호스트가 보낸 최신 스냅샷으로 재동기화한다.
 				s.queued = undefined;
 				s.base = -1;

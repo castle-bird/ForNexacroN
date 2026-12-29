@@ -47,10 +47,21 @@ export default async function (page) {
 	await page.keyboard.type('/*]]>*/');
 	await page.waitForSelector('[data-testid="error-banner"]');
 	for (let i = 0; i < 7; i++) {
-		await page.keyboard.press('Backspace', { delay: 12 });
+		await page.keyboard.press('Backspace');
 	}
 	await page.keyboard.type('/*ok*/');
 	await page.waitForFunction(() => window.getMockState().docScript.includes('/*ok*/'));
+
+	// 거절 응답을 기다리는 동안 고친 글은 더 입력하지 않아도 문서에 들어가야 한다
+	await page.evaluate(() => { window.ackDelayMs = 200; });
+	await page.keyboard.type(']]>');
+	await page.waitForFunction(() => window.sent.findLast(msg => msg.type === 'setCode')?.text.includes(']]>'));
+	for (let i = 0; i < 3; i++) {
+		await page.keyboard.press('Backspace');
+	}
+	await page.waitForFunction(() => window.sent.findLast(msg => msg.type === 'setCode')?.text.endsWith('/*ok*/'));
+	await page.waitForFunction(() => window.getMockState().docScript.endsWith('/*ok*/'));
+	await page.evaluate(() => { window.ackDelayMs = 5; });
 
 	// 4. Source 탭 전환 → `<` 및 `<Button ` 자동완성 팝업 표시 확인
 	await openTab(page, 'Source');
