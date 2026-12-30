@@ -39,6 +39,7 @@
   "files": [
     "dist/**",
     "media/themes/**",
+    "media/icons/**",
     "README.md",
     "CHANGELOG.md",
     "LICENSE"
@@ -59,7 +60,11 @@
         ],
         "extensions": [
           ".xfdl"
-        ]
+        ],
+        "icon": {
+          "light": "./media/icons/xfdl-light.svg",
+          "dark": "./media/icons/xfdl-dark.svg"
+        }
       },
       {
         "id": "xjs",
@@ -89,7 +94,11 @@
         ],
         "extensions": [
           ".xadl"
-        ]
+        ],
+        "icon": {
+          "light": "./media/icons/xfdl-light.svg",
+          "dark": "./media/icons/xfdl-dark.svg"
+        }
       },
       {
         "id": "xprj",
@@ -99,7 +108,11 @@
         ],
         "extensions": [
           ".xprj"
-        ]
+        ],
+        "icon": {
+          "light": "./media/icons/xfdl-light.svg",
+          "dark": "./media/icons/xfdl-dark.svg"
+        }
       }
     ],
     "customEditors": [
