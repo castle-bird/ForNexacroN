@@ -1,5 +1,6 @@
 import { elementRange, insertChildren, moveElement, planAttributes, removeElement } from '../../core/designEdit';
 import { buildGridXml } from '../../core/gridCreate';
+import { zOrderViolation } from '../../core/positionBase';
 import type { TextEditPlan } from '../../core/xfdl';
 import { notify, notifyError, useEditorStore } from '../store';
 import { allocator, baseLayout, captionProperty, copyItems, defaults, deletionBlock, indices, inspectable, newComponent, newPage, pasteItems, type Component } from './components';
@@ -255,9 +256,17 @@ export function componentCommands(model: DesignModel) {
 	/** Changes the drawing order, which is the order of the tags in the Layout. */
 	function reorder(item: Component, target: Component | undefined, position: 'before' | 'after') {
 		const edits = target ? moveElement(xml, indices(item.element), indices(target.element), position) : [];
-		if (edits.length) {
-			apply(edits);
+		if (!edits.length || !form || !target) {
+			return;
 		}
+		const siblings = siblingsOf(form, item.key);
+		const nodes = siblings.map(({ element, attrs }) => ({ id: element.id, attrs }));
+		const reason = zOrderViolation(nodes, siblings.indexOf(item), siblings.indexOf(target), position);
+		if (reason) {
+			notify(reason, true);
+			return;
+		}
+		apply(edits);
 	}
 
 	/** Moves the selected component one step or all the way. Later components are drawn on top. */

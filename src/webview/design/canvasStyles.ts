@@ -24,7 +24,7 @@ export const baseStyles = [
 ].join('\n');
 
 export const canvasStyles = [
-	'#nexacontainer { position:relative; box-sizing:border-box }',
+	'#nexacontainer { position:relative; box-sizing:border-box; color-scheme:light }',
 	'#nexacontainer [data-component] { position:absolute; box-sizing:border-box; overflow:hidden; cursor:default; white-space:pre }',
 	'#nexacontainer { overflow:visible !important }',
 	// Revealing a clipped child scrolls the workspace without scrolling the container itself.
@@ -53,7 +53,7 @@ export const canvasStyles = [
 	'.tabs > button[aria-current=true] { box-shadow:inset 0 0 0 2px #0078d4 }',
 	'.page { position:absolute; left:0; width:100%; outline:1px solid #c2c9d1; outline-offset:-1px; background:white }',
 	// A theme places every div and table absolutely, which would push the text out of its cell.
-	'.grid-scroll { position:relative; display:flex; flex-direction:column; width:100%; height:100%; overflow:auto; scrollbar-width:thin; user-select:none }',
+	'.grid-scroll { position:relative; display:flex; flex-direction:column; width:100%; height:100%; overflow:auto; color-scheme:light; scrollbar-width:thin; scrollbar-color:#b8c0ca #f3f5f8; user-select:none }',
 	'.grid-scroll table { position:static; flex:none; border-collapse:collapse; table-layout:fixed; font:inherit }',
 	'.grid-scroll .grid-summary { margin-top:auto }',
 	'.grid-scroll td { position:relative; box-sizing:border-box; padding:0 5px; border:1px solid #c8d0da; overflow:hidden; vertical-align:middle; line-height:normal; white-space:nowrap }',
@@ -66,7 +66,9 @@ export const canvasStyles = [
 	'.grid-cell { position:static; display:block; overflow:hidden; text-overflow:ellipsis }',
 	'.grid-bind-text { color:#6b7787 }',
 	'.grid-expr-text { color:#8a6d3b; font-style:italic }',
-	'.grid-check { display:inline-block; width:11px; height:11px; margin-right:4px; border:1px solid #8592a3; background:white; vertical-align:-2px; box-sizing:border-box }',
+	'.grid-check,.grid-radio { display:inline-block; width:11px; height:11px; margin-right:4px; border:1px solid #8592a3; background:white; vertical-align:-2px; box-sizing:border-box }',
+	'.grid-radio { border-radius:50% }',
+	'.grid-tree { font-style:normal; margin-right:4px; color:#6b7787 }',
 	'.grid-drop-mark { position:absolute; right:4px; top:50%; transform:translateY(-50%); color:#6b7787 }',
 	'.grid-scroll [data-displaytype=buttoncontrol] > .grid-cell { padding:0 4px; border-radius:3px; background:#e8edf3; box-shadow:inset 0 0 0 1px #acb5bf }',
 	'.grid-subcell-badge { position:absolute; right:1px; top:1px; padding:0 3px; border-radius:2px; font:normal 9px/11px "Segoe UI",sans-serif; color:white; background:#7f8fa3 }',
@@ -90,6 +92,18 @@ export const canvasStyles = [
 	'.frame.drop-container { outline:calc(2px*var(--px)) solid #1687e7; outline-offset:calc(-2px*var(--px)) }',
 	'.frame[data-primary] { outline-width:calc(2px*var(--px)) }',
 	'.frame > .chip { position:absolute; left:calc(-2px*var(--px)); bottom:calc(100% + 2px*var(--px)); overflow:visible; padding:0 calc(8px*var(--px)); border-radius:calc(4px*var(--px)) calc(4px*var(--px)) 0 0; font:calc(13px*var(--px))/calc(20px*var(--px)) var(--vscode-editor-font-family,Consolas,monospace); white-space:nowrap; color:white; background:#0078d4 }',
+	'#nexacontainer [data-position-handle] { position:absolute; left:50%; top:50%; translate:-50% -50%; box-sizing:border-box; display:grid; place-items:center; width:calc(14px*var(--px)); height:calc(14px*var(--px)); border:calc(1px*var(--px)) solid #0078d4; border-radius:calc(3px*var(--px)); background:#fff; color:#0078d4; padding:0; font:bold calc(11px*var(--px))/1 sans-serif; cursor:crosshair; pointer-events:auto; touch-action:none; user-select:none }',
+	'#nexacontainer [data-position-handle]:hover { background:#0078d4; color:#fff }',
+	'.frame[data-link-target] { outline:calc(2px*var(--px)) solid #3d85c6; outline-offset:calc(2px*var(--px)); background:#0078d419 }',
+	'.position-links { position:absolute; left:0; top:0; overflow:visible; pointer-events:none }',
+	'.position-links .link-line { fill:none; stroke:#c62b33; stroke-width:calc(1.5px*var(--px)) }',
+	'.position-links .link-dashed { stroke-dasharray:calc(5px*var(--px)) calc(3px*var(--px)) }',
+	'.position-links .link-marker { fill:#c62b33 }',
+	'.position-links .link-hit { fill:none; stroke:transparent; stroke-width:calc(10px*var(--px)); pointer-events:stroke; cursor:pointer }',
+	'.position-links .link-pill { font-family:system-ui,sans-serif; fill:#a7222a }',
+	'.position-links .link-pill rect { fill:#fff5f5; stroke:#c62b33; stroke-width:calc(1px*var(--px)) }',
+	'.position-links [data-position-link=outgoing] .link-pill { pointer-events:auto; cursor:pointer }',
+	'#nexacontainer[data-native-drag] [data-position-handle], #nexacontainer[data-native-drag] .position-links :is(.link-hit, .link-pill) { pointer-events:none }',
 	'.frame.hover > .chip { background:#56a1ec }',
 	'.drop-container > .chip { left:0; top:0; bottom:auto; border-radius:0; background:#1687e7 }',
 	'.frame [data-grab] { pointer-events:auto; touch-action:none; cursor:move; user-select:none }',

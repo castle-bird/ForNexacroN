@@ -40,7 +40,16 @@ const groupForm = `<FDL><Form id="Main" width="600" height="470"><Layouts><Layou
 const item = key => `pierce/[data-component][data-path="Main/${key}"]`;
 const row = key => `[data-outline="${key ? 'Main/' + key : 'Main'}"]`;
 const current = key => row(key) + '[aria-current=true]';
-const selected = (page, key) => page.waitForSelector(current(key));
+const selected = async (page, key) => {
+	await page.waitForSelector(current(key));
+	await page.waitForFunction(path => {
+		let element = new DOMParser().parseFromString(window.getMockState().docText, 'application/xml').querySelector('Form');
+		for (const id of path.split('/')) {
+			element = [...(element?.querySelectorAll(':scope > Layouts > Layout > *, :scope > Tabpages > Tabpage') ?? [])].find(child => child.id === id);
+		}
+		return Boolean(element);
+	}, {}, key);
+};
 const target = key => `pierce/[data-drop-container="${key ? 'Main/' + key : 'Main'}"]`;
 
 async function drag(page, from, to, preview) {
@@ -80,13 +89,13 @@ export default async function (page) {
 	await undo(page, form);
 	await inDiv();
 	await selected(page, 'Div00/Move');
-	await drag(page, await point(page, item('Div00/Move')), await point(page, 'pierce/#nexacontainer', .27, .44), target(''));
+	await drag(page, await point(page, item('Div00/Move'), .2, .3), await point(page, 'pierce/#nexacontainer', .27, .44), target(''));
 	await selected(page, 'Move');
 	assert.match(await docText(page), /compid="Move"/);
 
 	const tab = 'Tab00/Tabpage1';
 	const beforeTab = await docText(page);
-	await dragTo(page, item('Move'), `pierce/.page[data-path="Main/${tab}"]`, target(tab));
+	await drag(page, await point(page, item('Move'), .2, .5), await point(page, `pierce/.page[data-path="Main/${tab}"]`), target(tab));
 	await selected(page, tab + '/Move');
 	assert.equal((await read(page, tab + '/Move')).top, '40');
 	assert.match(await docText(page), /compid="Tab00\.Tabpage1\.form\.Move"/);

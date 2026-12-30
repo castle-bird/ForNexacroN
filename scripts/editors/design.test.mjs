@@ -37,10 +37,10 @@ export default async function (page) {
 	const box = await button.boundingBox();
 	await page.evaluate(() => { window.ackDelayMs = 250; });
 	// Ctrl turns snapping off, so the result is exactly the pointer distance.
-	await page.mouse.move(box.x + 20, box.y + 8);
+	await page.mouse.move(box.x + 8, box.y + 6);
 	await page.mouse.down();
 	await page.keyboard.down('Control');
-	await page.mouse.move(box.x + 35, box.y + 18, { steps: 4 });
+	await page.mouse.move(box.x + 23, box.y + 16, { steps: 4 });
 	await page.mouse.up();
 	await page.keyboard.up('Control');
 	const frames = await button.evaluate(async element => {
@@ -88,17 +88,17 @@ export default async function (page) {
 	await page.click('.zoom-level');
 	const outside = await page.waitForSelector('pierce/[data-component="outside"]');
 	const start = await outside.boundingBox();
-	await page.mouse.move(start.x + 60, start.y + 25);
+	await page.mouse.move(start.x + 25, start.y + 15);
 	await page.mouse.down();
-	await page.mouse.move(start.x + 60, start.y + 130, { steps: 4 });
+	await page.mouse.move(start.x + 25, start.y + 120, { steps: 4 });
 	await page.mouse.up();
 	await page.waitForFunction(() => window.getMockState().docText.includes('top="105"'));
 	await page.mouse.click(40, 400);
 	await page.waitForSelector(field('titletext'));
 	assert.equal(await page.$(field('id')), null);
-	await page.mouse.move(start.x + 60, start.y + 130);
+	await page.mouse.move(start.x + 25, start.y + 120);
 	await page.mouse.down();
-	await page.mouse.move(start.x + 60, start.y + 25, { steps: 4 });
+	await page.mouse.move(start.x + 25, start.y + 15, { steps: 4 });
 	await page.mouse.up();
 	await page.waitForFunction(() => window.getMockState().docText.includes('top="0"'));
 	await page.evaluate(() => window.send({ type: 'fileLock', locked: false }));

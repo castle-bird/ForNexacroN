@@ -1,10 +1,12 @@
 import { useEffect, useState, type ComponentProps, type MouseEvent, type PointerEvent } from 'react';
 import { unionOf, type Bounds, type Guide } from '../../core/arrange';
 import type { Rect } from '../../core/layout';
+import { extractPositionLinks, type PositionLink } from '../../core/positionBase';
 import { movable, type Component } from './components';
 import { distanceLines } from './distance';
-import { boundsOf, findItem, type FormModel } from './formModel';
+import { boundsOf, findItem, siblingsOf, type FormModel } from './formModel';
 import { containerBounds, type ContainerTarget } from './reparent';
+import { edgePoint, linkMiddle, type LinkPoint, type PositionLinkControls } from './usePositionLink';
 
 export function formatPixel(value: number): number {
 	return Number(value.toFixed(2));
@@ -58,7 +60,7 @@ export function DropContainerFrame({ form, target }: { form: FormModel; target: 
 	);
 }
 
-export function SelectionFrames({ form, selection, preview, handle, moving, begin, openMenu }: {
+export function SelectionFrames({ form, selection, preview, handle, moving, begin, openMenu, linkHandle }: {
 	form: FormModel;
 	selection: Component[];
 	preview?: ReadonlyMap<string, Rect>;
@@ -67,6 +69,7 @@ export function SelectionFrames({ form, selection, preview, handle, moving, begi
 	moving: boolean;
 	begin: (event: PointerEvent<HTMLElement>, item: Component, handle?: string) => void;
 	openMenu: (event: MouseEvent, item: Component) => void;
+	linkHandle?: PositionLinkControls['handle'];
 }) {
 	return selection.map((item, index) => {
 		const box = liveBounds(form, item, preview);
@@ -89,12 +92,110 @@ export function SelectionFrames({ form, selection, preview, handle, moving, begi
 				data-primary={index === 0 || undefined} data-moving={moving || undefined} style={place(box)}>
 				{index === 0 && <Chip item={item} detail={detail} {...grab} />}
 				{canMove && edges.map(name => <i key={name} data-frame-edge={name} {...grab} />)}
+				{selection.length === 1 && canMove && linkHandle && (
+					<button type="button" data-position-handle="true" title="끌어서 다른 컴포넌트에 상대좌표 연결"
+						aria-label="끌어서 다른 컴포넌트에 상대좌표를 연결합니다" {...linkHandle}>✥</button>
+				)}
 				{selection.length === 1 && canMove && handles.map(name => (
 					<i key={name} data-handle={name} onPointerDown={event => begin(event, item, name)} />
 				))}
 			</div>
 		);
 	});
+}
+
+function orthogonal(from: LinkPoint, to: LinkPoint, alongX: boolean) {
+	const mid = linkMiddle(from, to);
+	const bends = alongX ? `H ${mid.x} V ${to.y}` : `V ${mid.y} H ${to.x}`;
+	return `M ${from.x} ${from.y} ${bends} L ${to.x} ${to.y}`;
+}
+
+function LinkPill({ at, text, size }: { at: LinkPoint; text: string; size: number }) {
+	const width = (text.length * 6.5 + 12) * size;
+	return (
+		<g className="link-pill" transform={`translate(${at.x} ${at.y})`}>
+			<rect x={-width / 2} y={-8 * size} width={width} height={16 * size} rx={4 * size} />
+			<text textAnchor="middle" dominantBaseline="central" fontSize={10 * size}>{text}</text>
+		</g>
+	);
+}
+
+function DrawLink({ link, from, to, size, open }: {
+	link: PositionLink;
+	from: LinkPoint;
+	to: LinkPoint;
+	size: number;
+	open?: () => void;
+}) {
+	const alongX = link.edge === 'left' || link.edge === 'right';
+	const d = orthogonal(from, to, alongX);
+	if (!open) {
+		return <path className="link-line link-dashed" data-position-link="incoming" d={d} />;
+	}
+	const marker = 4 * size;
+	const gap = String(link.value) + (link.unit === '%' ? '%' : '');
+	return (
+		<g data-position-link="outgoing" role="button" tabIndex={0}
+			aria-label={`${link.sourceId}.${link.edge} → ${link.targetId}.${link.targetEdge} 간격 편집`}
+			onPointerDown={event => event.stopPropagation()} onDoubleClick={event => event.stopPropagation()} onClick={open}
+			onKeyDown={event => {
+				if (event.key === 'Enter' || event.key === ' ') {
+					event.preventDefault();
+					open();
+				}
+			}}>
+			<path className="link-hit" d={d} />
+			<path className="link-line" d={d} />
+			<g className="link-marker" transform={`translate(${to.x} ${to.y}) rotate(${alongX ? 0 : 90})`}>
+				<path d={`M 0 ${-marker} L ${marker} 0 L 0 ${marker} L ${-marker} 0 Z`} />
+				<path className="link-line" d={`M 0 ${-marker * 1.6} V ${marker * 1.6}`} />
+			</g>
+			<LinkPill at={linkMiddle(from, to)} text={gap} size={size} />
+		</g>
+	);
+}
+
+export function PositionLinks({ form, item, links, zoom }: {
+	form: FormModel;
+	item: Component;
+	links: PositionLinkControls;
+	zoom: number;
+}) {
+	const size = 100 / zoom;
+	const { preview } = links;
+	if (preview) {
+		const { from, to, targetBox, link } = preview;
+		return (
+			<>
+				{targetBox && <div className="frame" data-link-target={link?.targetId} style={place(targetBox)} />}
+				<svg className="position-links" width={form.width} height={form.height}>
+					<path className="link-line link-dashed" data-position-link="preview"
+						d={orthogonal(from, to, Math.abs(from.x - to.x) >= Math.abs(from.y - to.y))} />
+					{link && <LinkPill at={{ x: to.x, y: to.y + 18 * size }} size={size}
+						text={`${link.sourceId}.${link.edge} → ${link.targetId}.${link.targetEdge} : ${link.value}px`} />}
+				</svg>
+			</>
+		);
+	}
+	const siblings = siblingsOf(form, item.key);
+	const byId = new Map(siblings.map(sibling => [sibling.element.id, sibling]));
+	const id = item.element.id;
+	const paths = siblings.flatMap(source => extractPositionLinks(source.attrs, source.element.id).flatMap(link => {
+		const outgoing = source === item;
+		if (!outgoing && link.targetId !== id) {
+			return [];
+		}
+		const target = byId.get(link.targetId);
+		const from = boundsOf(form.items, source.key);
+		const to = target && boundsOf(form.items, target.key);
+		if (!target || !from || !to || source === target) {
+			return [];
+		}
+		return [<DrawLink key={source.key + ':' + link.edge} link={link}
+			from={edgePoint(from, link.edge)} to={edgePoint(to, link.targetEdge)} size={size}
+			open={outgoing ? () => links.show(source.key, link) : undefined} />];
+	}));
+	return paths.length > 0 && <svg className="position-links" width={form.width} height={form.height}>{paths}</svg>;
 }
 
 export function Marquee({ bounds }: { bounds: Bounds }) {

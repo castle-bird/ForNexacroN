@@ -11,11 +11,13 @@ import { movable, type Component } from './components';
 import { useDesign } from './designContext';
 import { GridBar } from './gridBar';
 import { findItem } from './formModel';
-import { Distances, DropContainerFrame, formatPixel, Guides, HoverFrame, Marquee, SelectionFrames } from './overlay';
+import { Distances, DropContainerFrame, formatPixel, Guides, HoverFrame, Marquee, PositionLinks, SelectionFrames } from './overlay';
+import { PositionLinkBar } from './positionLinkBar';
 import { useCanvasDrag } from './useCanvasDrag';
 import { useCanvasDrop } from './useCanvasDrop';
 import { useGridPointer } from './useGridPointer';
 import { useMarquee } from './useMarquee';
+import { usePositionLink } from './usePositionLink';
 import { ZoomControls } from './zoomControls';
 
 // Leaving an input saves its value before the selection moves to another component.
@@ -40,6 +42,7 @@ export function DesignCanvas() {
 	const surface = useRef<HTMLDivElement>(null);
 	const { zoom, zoomTo, zoomStep, fitWidth } = useCanvasView(scroller, !!form);
 	const drag = useCanvasDrag(design, zoom);
+	const links = usePositionLink(design, root, zoom);
 	const cells = useGridPointer(design, zoom, root);
 	const marquee = useMarquee(design, zoom, surface);
 	const bound = useMemo(() => new Set([...form?.element.querySelectorAll(':scope > Bind > BindItem') ?? []]
@@ -67,7 +70,27 @@ export function DesignCanvas() {
 		}
 	}, [root, theme]);
 
+	useEffect(() => {
+		// Native drags from Objects and the Palette must reach the component under the overlays.
+		const start = () => root?.querySelector('#nexacontainer')?.setAttribute('data-native-drag', '');
+		const end = () => root?.querySelector('#nexacontainer')?.removeAttribute('data-native-drag');
+		window.addEventListener('dragstart', start, true);
+		window.addEventListener('dragend', end, true);
+		window.addEventListener('drop', end, true);
+		return () => {
+			window.removeEventListener('dragstart', start, true);
+			window.removeEventListener('dragend', end, true);
+			window.removeEventListener('drop', end, true);
+		};
+	}, [root]);
+
 	const cancel = useEffectEvent((event: KeyboardEvent) => {
+		if (links.cancel() || links.editor) {
+			links.close();
+			event.preventDefault();
+			event.stopImmediatePropagation();
+			return;
+		}
 		drag.cancel();
 		marquee.end();
 		if (cells.cancel()) {
@@ -162,9 +185,17 @@ export function DesignCanvas() {
 		design.select([page.key]);
 	}
 
+	function componentTarget(event: MouseEvent) {
+		const target = event.target as Element;
+		return target.closest('[data-position-handle], [data-position-link]')
+			? root?.elementsFromPoint(event.clientX, event.clientY).find(node => node.closest('[data-component]')) ?? target
+			: target;
+	}
+
 	function openDefault(event: MouseEvent) {
-		const item = itemAt(event.target, '[data-component], [data-frame]');
-		if (item && !(event.target as HTMLElement).closest('[data-handle], [role="tab"]')) {
+		const target = componentTarget(event);
+		const item = itemAt(target, '[data-component], [data-frame]');
+		if (item && !target.closest('[data-handle], [role="tab"]')) {
 			// The second click may have picked a cell.
 			design.clearGridCells();
 			design.openDefaultEvent(item);
@@ -214,6 +245,10 @@ export function DesignCanvas() {
 				</span>
 			)}
 			<div className="design-view">
+				{root && links.editor && (
+					<PositionLinkBar root={root} zoom={zoom} editor={links.editor} close={links.close}
+						key={JSON.stringify([active?.key, links.editor.link.edge, links.editor.link.raw])} />
+				)}
 				<div className="fnx-design-scroll" ref={scroller}
 					onPointerDown={event => {
 						saveInput();
@@ -242,9 +277,10 @@ export function DesignCanvas() {
 							onContextMenu={event => {
 								// Outside the shadow root the event no longer knows which component was clicked.
 								event.stopPropagation();
-								const page = (event.target as HTMLElement).closest<HTMLElement>('[data-page]')?.dataset.page;
-								const item = page ? findItem(form.items, page) : itemAt(event.target);
-								design.openMenu(event, item, cells.pickForMenu(event.target, item));
+								const target = componentTarget(event);
+								const page = target.closest<HTMLElement>('[data-page]')?.dataset.page;
+								const item = page ? findItem(form.items, page) : itemAt(target);
+								design.openMenu(event, item, cells.pickForMenu(target, item));
 							}}
 							onPointerDownCapture={place}
 							onClickCapture={place}
@@ -277,9 +313,12 @@ export function DesignCanvas() {
 							<CanvasItems items={form.items} selected={selected} select={item => design.select([item.key])} preview={drag.preview} bound={bound}
 								begin={begin} over={drop.over} pages={pages} openPage={openPage} grid={{ resizing: cells.resizing, overCell: drop.overCell }} />
 							<div className="overlay" style={{ '--px': 100 / zoom } as CSSProperties}>
-								<HoverFrame form={form} root={root} selected={selected} off={drag.dragging || Boolean(tool || marquee.bounds)} />
+								<HoverFrame form={form} root={root} selected={selected} off={drag.dragging || Boolean(tool || marquee.bounds || links.preview)} />
 								{drag.dropContainer && <DropContainerFrame form={form} target={drag.dropContainer} />}
-								<SelectionFrames form={form} selection={selection} preview={drag.preview} handle={drag.handle} moving={drag.moving} begin={begin} openMenu={design.openMenu} />
+								{active && selection.length === 1 && !drag.dragging && !tool && !typing &&
+									<PositionLinks form={form} item={active} links={links} zoom={zoom} />}
+								<SelectionFrames form={form} selection={selection} preview={drag.preview} handle={drag.handle} moving={drag.moving}
+									begin={begin} openMenu={design.openMenu} linkHandle={tool || typing || drag.dragging ? undefined : links.handle} />
 								{typing && <CaptionInput key={typing.key} form={form} item={typing} done={value => {
 									design.setWriting(undefined);
 									if (value !== undefined) {
