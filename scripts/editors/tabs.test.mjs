@@ -5,12 +5,13 @@ const TABS = '.canvas-frame > .tab-bar [role="tab"]';
 
 export default async function (page) {
 	page.setDefaultTimeout(4000);
+	await page.setViewport({ width: 1300, height: 600 });
 	const labels = () => page.$$eval(TABS, els => els.map(el => el.textContent));
 	const shown = label => page.waitForFunction((selector, text) => document.querySelector(selector + '[aria-selected="true"]').textContent === text, {}, TABS, label);
 	const sent = type => page.evaluate(name => window.sent.filter(msg => msg.type === name), type);
 	const tab = async label => (await page.$$(TABS))[(await labels()).indexOf(label)];
 	const menuItem = text => page.evaluateHandle(label => [...document.querySelectorAll('.context-menu [role="menuitem"]')].find(el => el.textContent === label), text);
-	await page.waitForFunction(selector => document.querySelectorAll(selector).length === 8, {}, TABS);
+	await page.waitForFunction(selector => document.querySelectorAll(selector).length === 9, {}, TABS);
 
 	// Mouse back and forward walk through the tabs that were seen. At the ends nothing happens.
 	for (const label of ['Source', 'Mapper', 'Script']) {
@@ -34,9 +35,9 @@ export default async function (page) {
 	};
 	await drag('Controller', 'Service');
 	await drag('Design', 'Script');
-	assert.deepEqual((await labels()).slice(0, 5), ['Script', 'Design', 'Source', 'Service', 'Controller']);
+	assert.deepEqual((await labels()).slice(0, 6), ['Script', 'Design', 'Source', 'ERD', 'Service', 'Controller']);
 	const { values } = (await sent('setViewSettings')).at(-1);
-	assert.deepEqual(values.tabOrder.slice(0, 5), ['script', 'design', 'source', 'link:service', 'link:controller']);
+	assert.deepEqual(values.tabOrder.slice(0, 6), ['script', 'design', 'source', 'erd', 'link:service', 'link:controller']);
 
 	// The bar moves to the bottom and the editors keep their content.
 	await page.click('[aria-label="탭 줄을 아래로 옮기기"]');

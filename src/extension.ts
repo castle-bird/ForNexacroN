@@ -57,7 +57,7 @@ class DesignerProvider implements vscode.CustomTextEditorProvider {
 			localResourceRoots: [dist],
 		};
 		panel.webview.html = renderHtml(panel.webview, dist);
-		const session = new ScreenSession(this.context, document, panel, this.deploy, this.view);
+		const session = new ScreenSession(this.context, document, panel, this.deploy, this.view, vscode.Uri.joinPath(this.context.globalStorageUri, 'used-tables'));
 		sessions.add(session);
 		panel.onDidDispose(() => sessions.delete(session));
 	}

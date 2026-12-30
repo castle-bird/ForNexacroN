@@ -1,5 +1,6 @@
 import type { LinkToExtension, LinkToWebview } from './links';
 import type { SdkMetaIndex } from './metainfoTypes';
+import type { TablesToExtension, TablesToWebview } from './tablesProtocol';
 import type { ViewSettings } from './viewSettings';
 import type { XcssFile } from './xcss';
 
@@ -97,6 +98,7 @@ export type ToWebview =
 	| { type: 'gitBlame'; target: EditorTarget; id: number; blame?: import('./blame').Blame }
 	| { type: 'gotoSymbol' | 'formatKey' }
 	| LinkToWebview
+	| TablesToWebview
 	| { type: 'fileLock'; locked: boolean }
 	| { type: 'designTheme'; css?: string }
 	| { type: 'styles'; files: XcssFile[] }
@@ -118,6 +120,7 @@ export type ToExtension =
 	| { type: 'gitBase'; target: EditorTarget }
 	| { type: 'gitBlame'; target: EditorTarget; id: number }
 	| LinkToExtension
+	| TablesToExtension
 	| { type: 'ready' }
 	| { type: 'setCode'; requestId: number; target: 'source' | 'script'; version: number; text: string }
 	| { type: 'openInclude'; specifier: string; line?: number }

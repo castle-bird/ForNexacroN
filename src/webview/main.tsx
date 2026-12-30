@@ -1,8 +1,9 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState, type RefObject } from 'react';
 import { createRoot } from 'react-dom/client';
 import { clsx } from 'clsx';
-import { Group, Panel, Separator, usePanelRef } from 'react-resizable-panels';
+import { Group, Panel, Separator, usePanelRef, type PanelImperativeHandle } from 'react-resizable-panels';
 import '@vscode/codicons/dist/codicon.css';
+import '@xyflow/react/dist/style.css';
 import './styles/base.css';
 import './styles/shell.css';
 import './styles/menu.css';
@@ -15,6 +16,7 @@ import './styles/gridPopup.css';
 import './styles/gridContents.css';
 import './styles/jsapi.css';
 import './styles/links.css';
+import './styles/erd.css';
 import './styles/editor.css';
 import './design/canvas.css';
 import { DesignProvider } from './design/designContext';
@@ -33,6 +35,21 @@ import { GridPopups } from './ui/gridPopups';
 import { useLinkKeys } from './ui/linkedFile';
 import { Toast } from './ui/toast';
 
+/** The ERD needs the width: the right panel closes there and is back as it was on the way out. */
+function useRoomForErd(rightPanel: RefObject<PanelImperativeHandle | null>) {
+	const erd = useEditorStore(state => state.activeTab === 'erd');
+	const reopen = useRef(false);
+	useEffect(() => {
+		if (erd) {
+			reopen.current = rightPanel.current?.isCollapsed() === false;
+			rightPanel.current?.collapse();
+		} else if (reopen.current) {
+			reopen.current = false;
+			rightPanel.current?.expand();
+		}
+	}, [erd, rightPanel]);
+}
+
 function App() {
 	const animation = useEditorStore(state => state.view.animation);
 	const position = useEditorStore(state => state.view.tabPosition);
@@ -40,6 +57,7 @@ function App() {
 	const [rightOpen, setRightOpen] = useState(true);
 	useScriptJump();
 	useLinkKeys();
+	useRoomForErd(rightPanel);
 	useEffect(() => post({ type: 'ready' }), []);
 	useEffect(() => {
 		document.documentElement.dataset.animation = animation ? 'on' : 'off';

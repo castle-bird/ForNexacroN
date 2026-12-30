@@ -34,6 +34,16 @@ interface PopupCall {
 	end: number;
 }
 
+interface DataObjectCall {
+	kind: 'load' | 'request';
+	objectId: string;
+	svcId?: string;
+	method?: string;
+	url?: string;
+	start: number;
+	end: number;
+}
+
 interface ScriptSymbol {
 	name: string;
 	params: string[];
@@ -45,6 +55,7 @@ interface ScriptSymbol {
 
 export interface FormCallAnalysis {
 	transactions: TransactionCall[];
+	dataObjects: DataObjectCall[];
 	popups: PopupCall[];
 	symbols: ScriptSymbol[];
 }
@@ -90,6 +101,7 @@ export function analyzeFormCalls(
 	}
 
 	const transactions: TransactionCall[] = [];
+	const dataObjects: DataObjectCall[] = [];
 	const popups: PopupCall[] = [];
 	const symbols: ScriptSymbol[] = [];
 
@@ -179,6 +191,20 @@ export function analyzeFormCalls(
 			}
 
 			const memberName = getAnyMemberName(callee);
+			if (memberName === 'load' || memberName === 'request') {
+				const receiver = callee?.object as AstNode | undefined;
+				const objectId = receiver?.type === 'MemberExpression' ? getFormOrBareCalleeName(receiver) : undefined;
+				if (objectId) {
+					dataObjects.push({
+						kind: memberName, objectId, start: node.start, end: node.end,
+						...memberName === 'request' ? {
+							svcId: resolveStringArg(args[0], lookupStringVar),
+							method: resolveStringArg(args[1], lookupStringVar),
+							url: resolveStringArg(args[2], lookupStringVar),
+						} : { url: resolveStringArg(args[0], lookupStringVar) },
+					});
+				}
+			}
 			if (memberName === 'open' && isNexacroCall(callee)) {
 				const popupId = resolveStringArg(args[0], lookupStringVar);
 				const formUrl = resolveStringArg(args[1], lookupStringVar);
@@ -213,7 +239,7 @@ export function analyzeFormCalls(
 	};
 
 	visit(ast);
-	return { transactions, popups, symbols };
+	return { transactions, popups, symbols, dataObjects };
 }
 
 function parseLooseJs(js: string): AstNode {

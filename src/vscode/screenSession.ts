@@ -13,6 +13,7 @@ import { LinkedFiles } from './links';
 import { openSetting } from './settings';
 import { ScreenResources } from './screenResources';
 import { getEditorSettings } from './setup';
+import { UsedTablesStore } from './tables';
 import type { ViewSettingsStore } from './viewSettings';
 
 export const VIEW_TYPE = 'for-nexacro-n.designer';
@@ -26,6 +27,7 @@ export class ScreenSession {
 	private encodingWarning?: string;
 	private lockCheck = 0;
 	private readonly links: LinkedFiles;
+	private readonly tables: UsedTablesStore;
 
 	constructor(
 		context: vscode.ExtensionContext,
@@ -33,12 +35,16 @@ export class ScreenSession {
 		private readonly panel: vscode.WebviewPanel,
 		private readonly deploy: DeployController,
 		private readonly view: ViewSettingsStore,
+		/** Where the ERD files go unless the user picks a folder. */
+		tablesFolder: vscode.Uri,
 	) {
 		this.resources = new ScreenResources(context, document, deploy, msg => this.post(msg), () => void this.links.reload());
 		this.links = new LinkedFiles(document, context.workspaceState, msg => this.post(msg), () => this.resources.project);
+		this.tables = new UsedTablesStore(document.uri, context.workspaceState, tablesFolder, async msg => this.post(msg));
 		this.disposables.push(
 			this.resources,
 			this.links,
+			this.tables,
 			onGitChange(() => this.post({ type: 'gitRefresh' })),
 			view.onChange(values => this.post({ type: 'viewSettings', values })),
 			deploy.onStatus(({ project, status, message }) => {
@@ -123,7 +129,7 @@ export class ScreenSession {
 			});
 			return;
 		}
-		if (this.links.handle(msg)) {
+		if (this.links.handle(msg) || this.tables.handle(msg)) {
 			return;
 		}
 		if (msg.type === 'ready') {

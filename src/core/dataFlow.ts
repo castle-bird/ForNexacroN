@@ -1,0 +1,244 @@
+// Layout from ForWebsquare5 2d25d28 (src/core/dataFlow.ts).
+// 화면의 서버 통신 흐름을 ERD 그림으로 만든다: 요청 Dataset → URL → 응답 Dataset.
+// Script의 transaction(사내 래퍼 포함)과 url이 있는 DataObject를 읽는다
+import { isTag } from 'domhandler';
+import { analyzeFormCalls, type TransactionWrapperConfig } from './calls';
+import { attribute, readScopes } from './checkRules';
+import { layoutFlat, occupiedBoxes, snap, snapUp, textCols } from './erdLayout';
+import type { NoteColor, ShapeKind, TableLink, UsedGroup, UsedShape, UsedTables } from './tables';
+import { parseXmlDom } from './xfdl';
+
+/** missing: 화면과 전역 어디에도 없는 Dataset */
+interface FlowDataset { id: string; missing: boolean }
+export interface TransactionFlow {
+	kind: 'transaction' | 'dataObject';
+	/** svcId 또는 DataObject ID. 문자열로 읽지 못하면 빈 값 */
+	id: string;
+	url: string;
+	/** url을 문자열로 읽지 못했을 때 Script에 적힌 식 */
+	urlSource?: string;
+	/** 폼 쪽 Dataset */
+	request: FlowDataset[];
+	response: FlowDataset[];
+	callback: string;
+}
+
+/**
+ * `transaction`의 Dataset 인자에서 폼 쪽 Dataset ID만 읽는다. 요청과 응답은 좌우가 반대다.
+ * - in: `서버이름=폼Dataset[:U|:A|:N]`
+ * - out: `폼Dataset=서버이름`
+ */
+function localDatasets(value: string | undefined, direction: 'in' | 'out'): string[] {
+	return (value ?? '').replace(/\s*=\s*/g, '=').split(/\s+/).flatMap(token => {
+		const eq = token.indexOf('=');
+		const local = eq < 0 ? token : direction === 'in' ? token.slice(eq + 1) : token.slice(0, eq);
+		return local.replace(/:[UAN]$/i, '') || [];
+	});
+}
+
+/**
+ * script: 화면 Script 본문. globalDatasets: appvariables.xml의 전역 Dataset ID
+ */
+export function nexacroDataFlow(
+	xfdlXml: string,
+	script: string,
+	wrappers: readonly TransactionWrapperConfig[] = [],
+	globalDatasets: readonly string[] = [],
+): TransactionFlow[] {
+	const form = parseXmlDom(xfdlXml).filter(isTag).find(node => node.name === 'FDL')
+		?.children.filter(isTag).find(node => node.name === 'Form');
+	const objects = form ? readScopes(form).flatMap(scope => scope.objects) : [];
+	const known = new Set([...globalDatasets, ...objects.filter(({ element }) => element.name === 'Dataset').map(({ id, path }) => path ?? id)]);
+	const datasets = (value: string | undefined, direction: 'in' | 'out') =>
+		localDatasets(value, direction).map(id => ({ id, missing: !known.has(id) }));
+
+	const transactions = analyzeFormCalls(script, wrappers).transactions.map((call): TransactionFlow => ({
+		kind: 'transaction',
+		id: call.svcId ?? '',
+		url: call.url ?? '',
+		...(call.url === undefined && call.urlRange && { urlSource: script.slice(call.urlRange.from, call.urlRange.to).replace(/\s+/g, ' ') }),
+		request: datasets(call.inDatasets, 'in'),
+		response: datasets(call.outDatasets, 'out'),
+		callback: call.callback ?? '',
+	}));
+	const dataObjects = objects.flatMap(({ element, id, path }): TransactionFlow[] => {
+		const url = attribute(element, 'url');
+		return element.name === 'DataObject' && url
+			? [{ kind: 'dataObject', id: path ?? id, url, request: [], response: [], callback: '' }]
+			: [];
+	});
+	return [...transactions, ...dataObjects];
+}
+
+const FLOW_PREFIX = 'flow-';
+const isFlowId = (id: string) => id.startsWith(FLOW_PREFIX);
+const ITEM_H = 48;
+const ITEM_GAP = 16;
+const PAD_X = 32;
+const PAD_TOP = 48;
+const PAD_BOTTOM = 32;
+const COLUMN_GAP = 64;
+const FLOW_GAP = 48;
+
+type FlowCard = Pick<UsedShape, 'kind' | 'text' | 'color'>;
+/** 흐름 하나에서 그릴 것과 그 노드 ID */
+interface FlowPlan {
+	title: string;
+	action: FlowCard;
+	request: FlowCard[];
+	response: FlowCard[];
+	outerId: string;
+	requestId: string;
+	responseId: string;
+	actionId: string;
+	inIds: string[];
+	outIds: string[];
+}
+interface Drawing { groups: UsedGroup[]; shapes: UsedShape[] }
+
+function planFlow(flow: TransactionFlow, index: number, usedKeys: Set<string>): FlowPlan {
+	const baseKey = `${flow.kind}-${flow.id || index}`;
+	let key = baseKey;
+	for (let n = 2; usedKeys.has(key); n++) {
+		key = `${baseKey}-${n}`;
+	}
+	usedKeys.add(key);
+	const card = (kind: ShapeKind, text: string, color: NoteColor): FlowCard => ({ kind, text, color });
+	const cards = (datasets: FlowDataset[]) => datasets.map(({ id, missing }) =>
+		missing ? card('rect', `[미등록 Dataset]\n${id}`, 'orange') : card('dataset', id, 'gray'));
+	const request = flow.kind === 'dataObject' ? [card('dataObject', flow.id, 'gray')] : cards(flow.request);
+	const response = cards(flow.response);
+	return {
+		title: flow.id || '(svcId 없음)',
+		// 어느 Controller인지 모르면 호출 자체를 나타내는 Transaction 카드로 둔다
+		action: flow.url ? card('controller', flow.url, 'blue') : card('transaction', flow.urlSource ?? '(URL 없음)', 'blue'),
+		request, response,
+		outerId: `${FLOW_PREFIX}box-${key}`,
+		requestId: `${FLOW_PREFIX}req-${key}`,
+		responseId: `${FLOW_PREFIX}res-${key}`,
+		actionId: `${FLOW_PREFIX}act-${key}`,
+		inIds: request.map((_, i) => `${FLOW_PREFIX}in-${key}/${i}`),
+		outIds: response.map((_, i) => `${FLOW_PREFIX}out-${key}/${i}`),
+	};
+}
+
+/** 같은 구성으로 이미 그려져 있으면 그 그림(사용자가 옮긴 자리·크기). 구성이 바뀌었으면 undefined */
+function keepDrawing(plan: FlowPlan, groups: ReadonlyMap<string, UsedGroup>, shapes: ReadonlyMap<string, UsedShape>): Drawing | undefined {
+	const keptGroups = [plan.outerId, plan.requestId, plan.responseId].flatMap(id => groups.get(id) ?? []);
+	const cards = [plan.action, ...plan.request, ...plan.response];
+	const keptShapes = [plan.actionId, ...plan.inIds, ...plan.outIds].flatMap((id, i) => {
+		const shape = shapes.get(id);
+		return shape && shape.kind === cards[i].kind && shape.text === cards[i].text ? [shape] : [];
+	});
+	const removed = [[plan.inIds, 'in'], [plan.outIds, 'out']] as const;
+	const key = plan.outerId.slice(`${FLOW_PREFIX}box-`.length);
+	return keptGroups.length === 3 && keptShapes.length === cards.length
+		&& !removed.some(([ids, side]) => shapes.has(`${FLOW_PREFIX}${side}-${key}/${ids.length}`))
+		? { groups: keptGroups, shapes: keptShapes }
+		: undefined;
+}
+
+type Box = Pick<UsedGroup, 'x' | 'y' | 'w' | 'h'>;
+const overlaps = (a: Box, b: Box) => a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
+
+/** Request → URL → Response 3열을 (x, y)에 새로 그린다 */
+function drawFlow(plan: FlowPlan, x: number, y: number, itemW: number, actionW: number): Drawing {
+	const column = (ids: string[]) => layoutFlat(ids.map(id => ({ id, w: itemW, h: ITEM_H })), [], { nodesep: ITEM_GAP });
+	const request = column(plan.inIds);
+	const response = column(plan.outIds);
+	const innerH = Math.max(request.height, response.height, ITEM_H);
+	const side = { w: PAD_X * 2 + itemW, h: snapUp(PAD_TOP + innerH + PAD_BOTTOM) };
+	const row = layoutFlat(
+		[{ id: plan.requestId, ...side }, { id: plan.actionId, w: actionW, h: ITEM_H }, { id: plan.responseId, ...side }],
+		[{ from: plan.requestId, to: plan.actionId }, { from: plan.actionId, to: plan.responseId }],
+		{ ranksep: COLUMN_GAP },
+	);
+	const at = (id: string) => {
+		const position = row.positions.get(id)!;
+		return { x: x + PAD_X + position.x, y: y + PAD_TOP + position.y };
+	};
+	const cards = (ids: string[], items: FlowCard[], groupId: string, inner: typeof request) => {
+		const group = at(groupId);
+		const offsetY = PAD_TOP + snap((innerH - inner.height) / 2);
+		return ids.map((id, i): UsedShape => {
+			const position = inner.positions.get(id)!;
+			return { id, ...items[i], x: group.x + PAD_X + position.x, y: group.y + offsetY + position.y, w: itemW, h: ITEM_H };
+		});
+	};
+	return {
+		groups: [
+			{ id: plan.outerId, title: plan.title, color: 'blue', x, y, w: snapUp(PAD_X * 2 + row.width), h: snapUp(PAD_TOP + row.height + PAD_BOTTOM) },
+			{ id: plan.requestId, title: 'Request', color: 'red', ...at(plan.requestId), ...side },
+			{ id: plan.responseId, title: 'Response', color: 'green', ...at(plan.responseId), ...side },
+		],
+		shapes: [
+			{ id: plan.actionId, ...plan.action, ...at(plan.actionId), w: actionW, h: ITEM_H },
+			...cards(plan.inIds, plan.request, plan.requestId, request),
+			...cards(plan.outIds, plan.response, plan.responseId, response),
+		],
+	};
+}
+
+/**
+ * 데이터 흐름을 ERD의 그룹·도형·선으로 만든다. ids: 그린 노드.
+ * 구성이 그대로인 흐름은 사용자가 옮긴 자리를 유지하고, 없어진 흐름은 지우며, 새 흐름은 기존 그림과 겹치지 않는 빈자리에 둔다
+ */
+export function applyDataFlow(current: UsedTables, flows: TransactionFlow[]): { data: UsedTables; ids: string[] } {
+	const own = {
+		...current,
+		groups: current.groups.filter(group => !isFlowId(group.id)),
+		shapes: current.shapes.filter(shape => !isFlowId(shape.id)),
+	};
+	const groupById = new Map(current.groups.map(group => [group.id, group]));
+	const shapeById = new Map(current.shapes.map(shape => [shape.id, shape]));
+	const usedKeys = new Set<string>();
+	const plans = flows.map((flow, i) => planFlow(flow, i, usedKeys));
+
+	// 여러 흐름이 위아래로 놓일 때 열 폭을 맞춘다
+	const width = (cards: FlowCard[]) => Math.max(192, ...cards.map(({ text }) => snapUp(textCols(text) * 8 + 32)));
+	const itemW = width(plans.flatMap(plan => [...plan.request, ...plan.response]));
+	const actionW = width(plans.map(plan => plan.action));
+
+	// 새 흐름은 이미 그린 흐름 아래에, 없으면 다른 그림 오른쪽에 둔다
+	const drawn = plans.flatMap(plan => groupById.get(plan.outerId) ?? []);
+	const occupied = occupiedBoxes(own);
+	const newX = drawn.length ? drawn[0].x : occupied.length ? snap(Math.max(...occupied.map(box => box.x + box.w)) + 96) : 80;
+	let newY = drawn.length ? snap(Math.max(...drawn.map(group => group.y + group.h)) + FLOW_GAP)
+		: occupied.length ? snap(Math.min(...occupied.map(box => box.y))) : 128;
+
+	const boxes = new Map(drawn.map(group => [group.id, group]));
+	const groups: UsedGroup[] = [];
+	const shapes: UsedShape[] = [];
+	const links: TableLink[] = [];
+	for (const plan of plans) {
+		let drawing = keepDrawing(plan, groupById, shapeById);
+		if (!drawing) {
+			const others = [...boxes.values()].filter(box => box.id !== plan.outerId);
+			const previous = boxes.get(plan.outerId);
+			// 구성이 바뀐 흐름은 있던 자리에서 다시 그리고, 커져서 다른 흐름과 겹치면 빈자리로 옮긴다
+			drawing = previous && drawFlow(plan, previous.x, previous.y, itemW, actionW);
+			if (!drawing || others.some(box => overlaps(box, drawing!.groups[0]))) {
+				drawing = drawFlow(plan, newX, newY, itemW, actionW);
+				for (let hit; (hit = [...occupied, ...others].find(box => overlaps(box, drawing!.groups[0])));) {
+					newY = snapUp(hit.y + hit.h) + FLOW_GAP;
+					drawing = drawFlow(plan, newX, newY, itemW, actionW);
+				}
+				newY += drawing.groups[0].h + FLOW_GAP;
+			}
+			boxes.set(plan.outerId, drawing.groups[0]);
+		}
+		groups.push(...drawing.groups);
+		shapes.push(...drawing.shapes);
+		links.push(
+			...plan.inIds.map((from): TableLink => ({ from, to: plan.actionId, arrow: 'end', label: '' })),
+			...plan.outIds.map((to): TableLink => ({ from: plan.actionId, to, arrow: 'end', label: '' })),
+		);
+	}
+
+	const linkable = new Set([...own.tables, ...own.memos, ...own.shapes, ...shapes].map(node => node.id));
+	const ownLinks = current.links.filter(({ from, to }) => linkable.has(from) && linkable.has(to) && !(isFlowId(from) && isFlowId(to)));
+	return {
+		data: { ...own, groups: [...own.groups, ...groups], shapes: [...own.shapes, ...shapes], links: [...ownLinks, ...links] },
+		ids: [...groups, ...shapes].map(node => node.id),
+	};
+}

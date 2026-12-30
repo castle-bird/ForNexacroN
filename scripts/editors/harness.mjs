@@ -47,7 +47,13 @@ window.send = data => window.dispatchEvent(new MessageEvent('message', { data })
 let docVersion = 1;
 let docScript = 'include "lib::common.xjs";\\nthis.fnRun = function(obj:nexacro.Button) {};';
 let docText = '<FDL version="2.1"><Form id="Form_Sample"><Script type="xscript5.1"><![CDATA[' + docScript + ']]><' + '/Script></Form></FDL>';
-window.getMockState = () => ({ docVersion, docScript, docText });
+const usedTables = { folder: undefined, data: undefined, image: undefined };
+window.sendUsedTables = (extra = {}) => {
+	const { folder, data } = usedTables;
+	window.send({ type: 'usedTables', ...folder && { folder, file: folder + '/work/Form_Sample.json',
+		data: data ?? { tables: [], links: [], memos: [], groups: [], shapes: [] } }, ...extra });
+};
+window.getMockState = () => ({ docVersion, docScript, docText, usedTables });
 window.loadForm = text => {
 	docText = text;
 	docScript = '';
@@ -136,6 +142,18 @@ window.acquireVsCodeApi = () => ({
 					files: [{ specifier: 'lib::common.xjs', resolvedPath: '/common.xjs', symbols: [{ name: 'gfnAlert', params: ['msg'], doc: '공통 알림', line: 5 }] }],
 				});
 			}, 10);
+		} else if (msg && msg.type === 'loadUsedTables') {
+			setTimeout(window.sendUsedTables, 0);
+		} else if (msg && msg.type === 'chooseTablesFolder') {
+			usedTables.folder = msg.pick ? 'C:/picked' : 'C:/default';
+			setTimeout(window.sendUsedTables, 0);
+		} else if (msg && msg.type === 'saveUsedTables') {
+			// Like the host, a save meant for another folder is dropped.
+			if (usedTables.folder && msg.folder === usedTables.folder) {
+				usedTables.data = JSON.parse(JSON.stringify(msg.data));
+			}
+		} else if (msg && msg.type === 'saveTablesImage') {
+			usedTables.image = msg.dataUrl;
 		} else if (msg && msg.type === 'setCode') {
 			const delay = window.ackDelayMs;
 			setTimeout(() => {

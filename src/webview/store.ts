@@ -7,7 +7,7 @@ import type { BuildStatus, DocumentPayload, IncludedScriptInfo, ProjectSummary, 
 import { defaultViewSettings, type ViewSettings } from '../core/viewSettings';
 import { post } from './host';
 
-export type EditorTab = 'script' | 'source' | 'design' | LinkTarget;
+export type EditorTab = 'script' | 'source' | 'design' | 'erd' | LinkTarget;
 export type InspectorTab = 'Property' | 'Event' | 'Bind' | 'Style';
 
 /** A Grid cell by its place. The document can change, so it never holds an element or its index. */

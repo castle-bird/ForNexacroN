@@ -1,4 +1,4 @@
-import { Activity, useMemo, useRef, type ReactNode } from 'react';
+import { Activity, lazy, Suspense, useMemo, useRef, type ReactNode } from 'react';
 import { Group, Panel, Separator } from 'react-resizable-panels';
 import { linkTarget } from '../../core/links';
 import { DesignCanvas } from '../design/canvas';
@@ -16,6 +16,9 @@ import { useLinkTabMenu } from '../ui/linkTabMenu';
 import { PalettePane } from '../ui/palette';
 import { useTabHistory } from '../ui/tabHistory';
 import { Tabs } from '../ui/tabs';
+
+// The diagram library is only loaded once the ERD tab is opened.
+const UsedTablesPane = lazy(() => import('../ui/usedTablesPane').then(module => ({ default: module.UsedTablesPane })));
 
 const setDraft = (draft: { text: string; version?: number } | undefined) => useEditorStore.setState({ draft });
 
@@ -72,8 +75,8 @@ function ScriptTab() {
 	);
 }
 
-const fixed: EditorTab[] = ['design', 'script', 'source'];
-const fixedLabels = { design: 'Design', script: 'Script', source: 'Source' };
+const fixed: EditorTab[] = ['design', 'script', 'source', 'erd'];
+const fixedLabels = { design: 'Design', script: 'Script', source: 'Source', erd: 'ERD' };
 
 /** The tab bar of the screen and the editor of each tab. */
 export function EditorTabs({ start, end }: { start: ReactNode; end: ReactNode }) {
@@ -99,6 +102,8 @@ export function EditorTabs({ start, end }: { start: ReactNode; end: ReactNode })
 			...(isFdl || active === 'design') && { design: <Activity mode={active === 'design' ? 'visible' : 'hidden'}><DesignTab /></Activity> },
 			script: <ScriptTab />,
 			source: <SourceTab />,
+			// Unlike Design it stays active while hidden, because it holds its own undo history.
+			erd: <Suspense fallback={<EmptyState kind="loading">ERD를 불러오고 있습니다…</EmptyState>}><UsedTablesPane /></Suspense>,
 			...Object.fromEntries(linkTabs.map(tab => [linkTarget(tab.id),
 				<LinkPanel key={tab.id} tab={tab} active={active === linkTarget(tab.id)} post={post} />])),
 		} as Record<string, ReactNode>;

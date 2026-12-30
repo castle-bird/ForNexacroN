@@ -1,0 +1,203 @@
+/* From ForWebsquare5 2d25d28 (src/webview/style.css). ERD 탭: 위 줄(저장 위치와 도구, ui/usedTablesPane.tsx), 아래 그림 전체(ui/usedTablesDiagram.tsx) */
+.used-tables { --crud-C: #3b82d6; --crud-R: #3fa66b; --crud-U: #c9781c; --crud-D: #d65b5b; height: 100%; display: flex; flex-direction: column; }
+/* 안내·도구는 UI 글꼴, 그림의 데이터는 편집기 글꼴 */
+.used-tables, .used-tables-setup { font-family: var(--vscode-font-family, sans-serif); font-size: var(--vscode-font-size, 13px); }
+.used-tables-flow :is(.react-flow__node, .link-label) { font-family: var(--vscode-editor-font-family, monospace); font-size: var(--vscode-editor-font-size, 14px); font-weight: var(--vscode-editor-font-weight, normal); }
+.used-tables :is(.btn, .btn-tool), .used-tables-setup .btn { font-size: inherit; }
+.used-tables-bar { flex: none; display: flex; align-items: center; gap: 8px; padding: 6px 12px; border-bottom: 1px solid var(--vscode-panel-border); }
+.used-tables-bar .where { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--vscode-descriptionForeground); direction: rtl; text-align: left; }
+/* 처음 열 때 저장 위치 고르기 */
+.used-tables-setup { max-width: 520px; margin: 40px auto; padding: 20px; border: 1px solid var(--vscode-panel-border); border-radius: 8px; }
+.used-tables-setup h3 { margin: 0 0 8px; font-size: inherit; }
+.used-tables-setup p { margin: 0 0 14px; color: var(--vscode-descriptionForeground); }
+.setup-actions { display: flex; gap: 8px; }
+/* 테이블·메모·그룹·도형 색: 이름만 저장하고 색은 VS Code 테마 charts·터미널 색(없으면 VS Code 기본 어두운 테마 값) */
+.note-yellow { --note: var(--vscode-charts-yellow, #cca700); }
+.note-orange { --note: var(--vscode-charts-orange, #d18616); }
+.note-pink { --note: var(--vscode-terminal-ansiBrightMagenta, #d670d6); }
+.note-cyan { --note: var(--vscode-terminal-ansiCyan, #11a8cd); }
+.note-blue { --note: var(--vscode-charts-blue, #3794ff); }
+.note-green { --note: var(--vscode-charts-green, #89d185); }
+.note-purple { --note: var(--vscode-charts-purple, #b180d7); }
+.note-red { --note: var(--vscode-charts-red, #f14c4c); }
+.note-gray { --note: var(--vscode-descriptionForeground); }
+.context-menu .swatch { width: 10px; height: 10px; border-radius: 2px; background: var(--note); }
+
+/* 그림(React Flow, 색은 VS Code 테마). 전체 화면이면 웹뷰 전체를 덮는다 */
+.used-tables-flow { flex: 1; min-width: 0; min-height: 0; position: relative; }
+/* 우측 패널을 열어 둔 채 전체 화면으로 가도 그 위를 덮는다 */
+.canvas-frame:has(.used-tables-flow.full) { position: relative; z-index: 100; }
+.used-tables-flow.full { position: fixed; inset: 0; z-index: 1000; background: var(--vscode-editor-background); }
+.used-tables-flow .react-flow { --xy-background-color: var(--vscode-editor-background); --xy-edge-stroke: var(--vscode-descriptionForeground);
+	--xy-edge-stroke-selected: var(--vscode-focusBorder); --xy-handle-background-color: var(--vscode-focusBorder); --xy-handle-border-color: var(--vscode-editor-background);
+	--xy-selection-background-color: color-mix(in srgb, var(--vscode-focusBorder) 10%, transparent); --xy-selection-border: 1px dashed var(--vscode-focusBorder);
+	--xy-resize-background-color: var(--vscode-focusBorder); }
+.used-tables-flow .react-flow__edge-path { stroke-width: 1.5; }
+/* 마우스 모양: 바닥은 기본 화살표, 테이블·메모·그룹 손잡이·선·선 글자 위에서만 손가락, 끄는 중엔 쥔 손 */
+.used-tables-flow .react-flow__pane.selection { cursor: default; }
+.used-tables-flow .react-flow__pane.dragging { cursor: grabbing; }
+.used-tables-flow :is(.react-flow__node.draggable, .link-label) { cursor: pointer; }
+.used-tables-flow .react-flow__node.dragging, .used-tables-flow .react-flow__node.dragging .group-handle { cursor: grabbing; }
+/* 테이블 하나를 고르면 그것과 이어진 것만 또렷하게 */
+.used-tables-flow .react-flow__edge.dim, .used-tables-flow .dim { opacity: .3; transition: opacity .15s; }
+.used-tables-flow .react-flow__edge.hot .react-flow__edge-path { stroke: var(--vscode-focusBorder); stroke-width: 2; }
+/* 연결점은 마우스를 올리거나 고르거나 잇는 중에만 */
+.used-tables-flow .react-flow__handle { width: 8px; height: 8px; opacity: 0; transition: opacity .12s; }
+.used-tables-flow .react-flow__node:hover .react-flow__handle, .used-tables-flow .react-flow__node.selected .react-flow__handle { opacity: 1; }
+.used-tables-flow .react-flow__minimap { --xy-minimap-background-color: var(--vscode-editorWidget-background, var(--vscode-sideBar-background));
+	--xy-minimap-mask-background-color: color-mix(in srgb, var(--vscode-editor-background) 60%, transparent); --xy-minimap-node-background-color: var(--vscode-descriptionForeground);
+	border: 1px solid var(--vscode-panel-border); border-radius: 6px; overflow: hidden; }
+.used-tables-flow .react-flow__minimap-node.group-frame { fill: none; stroke: var(--vscode-descriptionForeground); stroke-dasharray: 6 4; }
+.used-tables-flow .react-flow__minimap-node.memo { fill: var(--vscode-charts-yellow, #cca700); opacity: .6; }
+.used-tables-flow .react-flow__controls { --xy-controls-button-background-color: var(--vscode-editorWidget-background, var(--vscode-sideBar-background));
+	--xy-controls-button-color: var(--vscode-foreground); --xy-controls-button-border-color: var(--vscode-panel-border);
+	--xy-controls-button-color-hover: var(--vscode-foreground); --xy-controls-button-background-color-hover: var(--vscode-toolbar-hoverBackground); border-radius: 6px; overflow: hidden; }
+.used-tables-flow .react-flow__controls .zoom-level { width: auto; min-width: 26px; padding: 0 4px; font-size: 10px; font-variant-numeric: tabular-nums; }
+.used-tables-flow :is(.flow-full, .flow-export) { width: 28px; height: 28px; display: flex; align-items: center; justify-content: center; font-size: 16px; cursor: pointer; border-radius: 6px;
+	color: var(--vscode-foreground); background: var(--vscode-editorWidget-background, var(--vscode-sideBar-background)); border: 1px solid var(--vscode-panel-border); }
+.used-tables-flow :is(.flow-full, .flow-export):hover:not(:disabled) { background: var(--vscode-toolbar-hoverBackground); }
+.used-tables-flow .flow-export:disabled { opacity: .4; cursor: default; }
+.used-tables-flow .flow-corner { display: flex; gap: 4px; }
+/* 도구를 고른 동안: 그림을 클릭하면 그 자리에 놓는다 */
+.used-tables-flow.placing .react-flow__pane { cursor: crosshair; }
+/* 도구 단축키 숫자(Excalidraw처럼 버튼 오른쪽 아래) */
+.flow-tool { position: relative; }
+.flow-tool .tool-key { position: absolute; right: 1px; bottom: 0; font-size: 8px; line-height: 1; color: var(--vscode-descriptionForeground); pointer-events: none; }
+/* 끌 때 줄 맞춤 안내선 */
+.used-tables-flow .align-guide { position: absolute; box-sizing: content-box; border: 0 dashed var(--vscode-focusBorder); pointer-events: none; z-index: 1000; }
+/* 왼쪽 위 도구 줄(추가·되돌리기·도움말)과 도움말·빈 그림 안내 */
+.used-tables-flow .flow-toolbar { display: flex; flex-wrap: wrap; max-width: calc(100% - 88px); align-items: center; gap: 2px; padding: 3px; border-radius: 8px;
+	background: var(--vscode-editorWidget-background, var(--vscode-sideBar-background)); border: 1px solid var(--vscode-panel-border); box-shadow: 0 2px 8px var(--vscode-widget-shadow, rgba(0, 0, 0, .2)); }
+.flow-tool { display: inline-flex; align-items: center; gap: 4px; height: 26px; min-width: 26px; justify-content: center; padding: 0 6px; font: inherit; cursor: pointer;
+	color: var(--vscode-foreground); background: none; border: 0; border-radius: 5px; }
+.flow-tool:hover:not(:disabled), .flow-tool[aria-pressed="true"] { background: var(--vscode-toolbar-hoverBackground); }
+.flow-tool:disabled { opacity: .4; cursor: default; }
+.flow-tool .codicon { font-size: 15px; }
+.flow-sep { width: 1px; height: 18px; margin: 0 3px; background: var(--vscode-panel-border); }
+.used-tables-flow .flow-help { box-sizing: border-box; z-index: 6; margin-top: 48px; width: min(500px, calc(100% - 24px)); max-height: calc(100% - 64px); overflow: auto; border-radius: 8px; color: var(--vscode-descriptionForeground);
+	background: var(--vscode-editorWidget-background, var(--vscode-sideBar-background)); border: 1px solid var(--vscode-panel-border); box-shadow: 0 8px 24px var(--vscode-widget-shadow, rgba(0, 0, 0, .25)); }
+.flow-help-header { display: flex; gap: 10px; align-items: flex-start; padding: 14px 16px; border-bottom: 1px solid var(--vscode-panel-border); }
+.flow-help-header > .codicon { color: var(--vscode-textLink-foreground); font-size: 17px; margin-top: 2px; }
+.flow-help-header div { display: flex; flex-direction: column; gap: 3px; }
+.flow-help-header strong { color: var(--vscode-foreground); font-size: 13px; }
+.flow-help-header span:not(.codicon) { font-size: 11px; }
+.flow-help-content { display: grid; gap: 14px; padding: 14px 16px 16px; }
+.flow-help-content h3 { display: flex; align-items: center; gap: 8px; margin: 0 0 8px; padding: 5px 8px; border-radius: 4px; color: var(--vscode-foreground); background: var(--vscode-toolbar-hoverBackground, rgba(127, 127, 127, .12)); font-size: 12px; font-weight: 600; }
+.flow-help-content h3::before { content: ''; width: 3px; height: 12px; flex: none; border-radius: 2px; background: var(--vscode-focusBorder, #007acc); }
+.flow-help-content p { display: grid; grid-template-columns: 118px minmax(0, 1fr); gap: 10px; margin: 0; padding: 3px 0; font-size: 12px; line-height: 1.5; }
+.flow-help-content b { font-weight: 500; color: var(--vscode-foreground); }
+.flow-help-content kbd { display: inline-block; padding: 0 4px; border: 1px solid var(--vscode-panel-border); border-radius: 3px; font: inherit; font-size: 11px; color: var(--vscode-foreground); background: var(--vscode-input-background); white-space: nowrap; }
+.used-tables-flow .flow-empty { margin-top: 30vh; text-align: center; color: var(--vscode-descriptionForeground); }
+.used-tables-flow .flow-empty p { margin: 0 0 10px; }
+
+/* 그림 안 글자 칸: 평소 글자, 더블클릭하면 입력칸(같은 자리·크기) */
+.used-tables-flow .field { min-width: 1ch; border-radius: 3px; white-space: nowrap; }
+.used-tables-flow .field.placeholder { color: var(--vscode-input-placeholderForeground, var(--vscode-descriptionForeground)); opacity: .7; }
+.used-tables-flow .field-input { box-sizing: border-box; max-width: 100%; min-width: 0; margin: -2px -4px; padding: 1px 3px; font: inherit; color: var(--vscode-input-foreground);
+	background: var(--vscode-input-background); border: 1px solid var(--vscode-focusBorder); border-radius: 3px; outline: none; }
+
+/* CRUD: 켠 것만 색(등록 파랑·조회 초록·수정 주황·삭제 빨강) */
+.used-table-node .crud { display: flex; gap: 3px; margin-top: 4px; }
+/* 한글 글꼴은 아래 여백(descent)이 커서 줄 높이로 가운데 두면 글자가 위 테두리에 붙는다 → 글자 상자를 대문자 높이·기준선으로 잘라 위아래 같은 여백 */
+.used-table-node .crud :is(span, button) { padding: 4px; font: inherit; line-height: 18px; text-box: trim-both cap alphabetic; border-radius: 3px; border: 1px solid transparent; }
+.used-table-node .crud button { cursor: pointer; color: var(--vscode-descriptionForeground); background: none; border-color: var(--vscode-panel-border); }
+.used-table-node .crud button[aria-pressed="false"]:hover { border-color: var(--vscode-focusBorder); }
+.used-table-node .crud .crud-C:is(span, [aria-pressed="true"]) { color: #fff; background: var(--crud-C); border-color: var(--crud-C); }
+.used-table-node .crud .crud-R:is(span, [aria-pressed="true"]) { color: #fff; background: var(--crud-R); border-color: var(--crud-R); }
+.used-table-node .crud .crud-U:is(span, [aria-pressed="true"]) { color: #fff; background: var(--crud-U); border-color: var(--crud-U); }
+.used-table-node .crud .crud-D:is(span, [aria-pressed="true"]) { color: #fff; background: var(--crud-D); border-color: var(--crud-D); }
+
+/* ERD 박스: 위 테이블 머리(이름·설명·CRUD), 아래 컬럼 줄(PK·이름·설명·타입 열 맞춤, PK 먼저, PK 아래 점선), 맨 아래 컬럼 추가·PK만 보기 */
+.used-table-node { min-width: 200px; max-width: 720px; border-radius: 6px; color: var(--vscode-editor-foreground);
+	background: var(--vscode-editorWidget-background, var(--vscode-sideBar-background));
+	/* 어두운 테마의 panel-border는 그림 바탕과 거의 같아 박스가 묻힌다 */
+	border: 1px solid color-mix(in srgb, var(--vscode-foreground) 22%, var(--vscode-panel-border));
+	box-shadow: 0 1px 4px var(--vscode-widget-shadow, rgba(0, 0, 0, .2)); transition: border-color .12s, box-shadow .12s; }
+.used-table-node.selected { border-color: var(--vscode-focusBorder); box-shadow: 0 0 0 1px var(--vscode-focusBorder); }
+/* 색을 고른 테이블: 테두리와 머리 띠 */
+.used-table-node.colored { border-color: color-mix(in srgb, var(--note) 70%, transparent); border-top: 4px solid var(--note); }
+.used-table-node.colored .head { background: color-mix(in srgb, var(--note) 14%, transparent); }
+.used-table-node.colored.selected { border-color: var(--vscode-focusBorder); border-top-color: var(--note); }
+.used-table-node .head { display: flex; flex-direction: column; align-items: flex-start; gap: 1px; padding: 6px 10px; }
+.used-table-node .name { font-weight: 600; }
+.used-table-node .desc { color: var(--vscode-descriptionForeground); }
+.used-table-node .columns { display: grid; grid-template-columns: 26px auto auto auto 16px; column-gap: 8px; list-style: none; margin: 0; padding: 2px 0;
+	border-top: 1px solid var(--vscode-panel-border); }
+.used-table-node .columns li { display: grid; grid-column: 1 / -1; grid-template-columns: subgrid; align-items: center; min-height: 24px; padding: 0 6px 0 10px; }
+.used-table-node .columns li:hover { background: var(--vscode-list-hoverBackground); }
+.used-table-node .columns li.last { border-bottom: 1px dashed var(--vscode-panel-border); }
+.used-table-node .columns .key { padding: 0; font: inherit; font-weight: 700; text-align: left; cursor: pointer; background: none; border: 0; color: transparent; }
+.used-table-node .columns .key[aria-pressed="true"] { color: var(--vscode-charts-yellow, #d7ba7d); }
+.used-table-node .columns li:hover .key[aria-pressed="false"] { color: var(--vscode-disabledForeground, var(--vscode-descriptionForeground)); }
+.used-table-node .columns .col-name { min-width: 24px; }
+.used-table-node .columns li.pk .col-name { font-weight: 600; }
+.used-table-node .columns .col-desc { min-width: 16px; color: var(--vscode-descriptionForeground); }
+.used-table-node .columns .col-type { min-width: 16px; color: var(--vscode-descriptionForeground); }
+/* 비어 있는 설명·타입은 박스를 고르거나 줄에 올렸을 때만 자리 표시 글자 */
+.used-table-node:not(.selected) .columns li:not(:hover) :is(.col-desc, .col-type).placeholder { color: transparent; }
+.used-table-node .col-remove { padding: 0; font-size: 14px; cursor: pointer; color: var(--vscode-descriptionForeground); background: none; border: 0; border-radius: 3px; visibility: hidden; }
+.used-table-node .columns li:hover .col-remove { visibility: visible; }
+.used-table-node .col-remove:hover { color: var(--vscode-errorForeground); }
+.used-table-node .foot { display: flex; border-top: 1px solid var(--vscode-panel-border); }
+.used-table-node .foot button { flex: 1; display: inline-flex; align-items: center; justify-content: center; gap: 3px; padding: 4px 0; font: inherit; cursor: pointer; border: 0;
+	color: var(--vscode-textLink-foreground); background: none; }
+.used-table-node .foot button + button { border-left: 1px solid var(--vscode-panel-border); }
+.used-table-node .foot button:hover { background: var(--vscode-toolbar-hoverBackground); }
+.used-table-node .foot .codicon { font-size: 14px; }
+
+/* 메모지: 테마 색을 옅게 깐 종이 */
+.used-memo { box-sizing: border-box; width: 100%; height: 100%; overflow: hidden; padding: 8px 10px; border-radius: 4px; line-height: 1.5; color: var(--vscode-editor-foreground);
+	background: color-mix(in srgb, var(--note) 22%, var(--vscode-editor-background)); border: 1px solid color-mix(in srgb, var(--note) 55%, transparent);
+	box-shadow: 0 2px 6px var(--vscode-widget-shadow, rgba(0, 0, 0, .2)); }
+.used-memo.selected { border-color: var(--vscode-focusBorder); }
+.used-memo .memo-text { white-space: pre-wrap; overflow-wrap: anywhere; }
+.used-memo .memo-text.placeholder { color: var(--vscode-descriptionForeground); }
+.used-memo .memo-input { box-sizing: border-box; display: block; width: calc(100% + 8px); height: calc(100% + 8px); margin: -4px; padding: 3px; resize: none; font: inherit; line-height: inherit; color: inherit;
+	background: color-mix(in srgb, var(--vscode-editor-background) 40%, transparent); border: 1px solid var(--vscode-focusBorder); border-radius: 3px; outline: none; }
+
+/* 그룹 틀: 안은 그림 바닥처럼 통과(끌어서 고르기·선 클릭), 왼쪽 위 손잡이(제목 + 둘레 여백)만 잡고 끈다. 제목 글자 위도 잡기(편집은 더블클릭) */
+.used-group { box-sizing: border-box; width: 100%; height: 100%; border-radius: 10px;
+	background: color-mix(in srgb, var(--note) 7%, transparent); border: 1.5px dashed color-mix(in srgb, var(--note) 70%, transparent); }
+.used-group.selected { border-style: solid; border-color: var(--vscode-focusBorder); }
+.used-group .group-handle { box-sizing: border-box; display: inline-flex; max-width: 100%; min-width: 120px; padding: 6px 24px 14px 8px; border-radius: 10px 0 10px 0;
+	pointer-events: all; cursor: pointer; user-select: none; -webkit-user-drag: none; }
+.used-group .group-handle:hover { background: color-mix(in srgb, var(--note) 10%, transparent); }
+.used-group .group-title { display: inline-flex; align-items: center; gap: 5px; min-width: 0; padding: 2px 8px; border-radius: 5px; font-weight: 600;
+	color: var(--vscode-editor-foreground); background: color-mix(in srgb, var(--note) 25%, var(--vscode-editor-background)); }
+.used-group .group-title .codicon { font-size: 13px; color: var(--note); }
+.used-tables-flow .react-flow__node-group-frame .react-flow__resize-control { pointer-events: all; }
+/* 변(상하좌우 선)으로도 크기 조절: 선은 1px이고 내용(메모·도형) 밑에 깔려 잡히지 않았다 → 내용 위로, 잡는 폭은 안팎 4px.
+   변 가운데 연결점(선 잇기)과 모서리 손잡이는 그보다 위 */
+.used-tables-flow .react-flow__resize-control.line { z-index: 1; }
+.used-tables-flow .react-flow__resize-control.line::before { content: ''; position: absolute; inset: -4px; }
+.used-tables-flow .react-flow__resize-control.handle, .used-tables-flow .react-flow__node .react-flow__handle { z-index: 2; }
+
+/* 도구 줄 도형 아이콘(도형 SVG 그대로) */
+.flow-tool .shape-icon { width: 15px; height: 15px; overflow: visible; }
+.flow-tool .shape-icon > * { fill: none; stroke: currentColor; stroke-width: 9; stroke-linejoin: round; }
+/* 도형: 테마 색 테두리 + 옅은 채움(SVG를 박스에 늘리고 선 굵기는 그대로) */
+.used-shape { position: relative; width: 100%; height: 100%; }
+.used-shape svg { display: block; width: 100%; height: 100%; overflow: visible; }
+.used-shape svg > * { fill: color-mix(in srgb, var(--note) 15%, transparent); stroke: var(--note); stroke-width: 2; vector-effect: non-scaling-stroke; }
+.used-shape.selected svg > * { stroke: var(--vscode-focusBorder); }
+.used-shape .shape-text { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; padding: 4px 8px; overflow: hidden; text-align: center;
+	line-height: 1.35; white-space: pre-wrap; overflow-wrap: anywhere; color: var(--vscode-editor-foreground); pointer-events: none; }
+.used-shape .shape-badge { display: inline-flex; align-items: center; gap: 4px; max-width: 100%; padding: 1px 7px; border-radius: 999px; font-size: 11px; font-weight: 600; line-height: 1.4;
+	color: var(--vscode-descriptionForeground); background: color-mix(in srgb, var(--note) 20%, var(--vscode-editor-background)); border: 1px solid color-mix(in srgb, var(--note) 40%, transparent); }
+.used-shape .shape-badge .codicon { font-size: 12px; color: var(--note); }
+.used-shape .shape-badge.badge-list .codicon { color: var(--vscode-charts-green, #89d185); }
+.used-shape .shape-badge.badge-map .codicon { color: var(--vscode-charts-yellow, #cca700); }
+.used-shape .shape-badge.badge-method, .used-shape .shape-badge.badge-service, .used-shape .shape-badge.badge-mapper, .used-shape .shape-badge.badge-repo { color: var(--vscode-editor-foreground); }
+.used-shape .shape-badge.badge-method .codicon { color: var(--vscode-charts-blue, #3794ff); }
+.used-shape .shape-badge.badge-service .codicon { color: var(--vscode-charts-green, #4ec9b0); }
+.used-shape .shape-badge.badge-mapper .codicon { color: var(--vscode-charts-purple, #b180d7); }
+.used-shape .shape-badge.badge-repo .codicon { color: var(--vscode-charts-orange, #d18616); }
+.used-shape .shape-body { font-weight: 600; color: var(--vscode-editor-foreground); }
+.used-shape .shape-body.placeholder { font-weight: 400; color: var(--vscode-descriptionForeground); opacity: .7; }
+.used-shape .shape-text code { padding: 0 4px; border-radius: 3px; font-family: var(--vscode-editor-font-family, monospace); font-size: .92em; background: var(--vscode-textCodeBlock-background); }
+.used-shape .shape-text .memo-input { flex: 1; min-height: 0; width: 100%; height: 100%; margin: 0; text-align: center; pointer-events: all; }
+.used-tables-flow .react-flow__minimap-node.shape { fill: var(--vscode-charts-blue, #3794ff); opacity: .5; }
+
+/* 선 가운데 글자 */
+.used-tables-flow .link-label { position: absolute; pointer-events: all; padding: 1px 6px; border-radius: 4px; color: var(--vscode-editor-foreground);
+	background: var(--vscode-editor-background); border: 1px solid var(--vscode-panel-border); }
