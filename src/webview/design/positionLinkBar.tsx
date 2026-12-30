@@ -1,18 +1,10 @@
-import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type FormEvent, type KeyboardEvent } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, type FormEvent, type KeyboardEvent } from 'react';
 import { createPortal } from 'react-dom';
 import type { GapUnit } from '../../core/positionBase';
 import { sourceEditor } from '../editor/handles';
 import { isUndoRedo } from '../keys';
 import type { PositionLinkControls } from './usePositionLink';
 
-const style: CSSProperties = {
-	position: 'fixed', inset: 'auto', margin: 0, zIndex: 1000,
-	boxSizing: 'border-box', width: 'max-content', padding: '4px 6px',
-	border: '1px solid var(--vscode-widget-border, var(--vscode-panel-border, #b6bcc4))',
-	borderRadius: 6, color: 'var(--vscode-editorWidget-foreground, var(--vscode-foreground, CanvasText))',
-	background: 'var(--vscode-editorWidget-background, var(--vscode-editor-background, Canvas))',
-	boxShadow: '0 2px 8px var(--vscode-widget-shadow, #0003)',
-};
 const valuePattern = /^[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:e[+-]?\d+)?$/i;
 
 export function PositionLinkBar({ editor, root, zoom, close }: {
@@ -102,19 +94,31 @@ export function PositionLinkBar({ editor, root, zoom, close }: {
 	}
 
 	return createPortal(
-		<div ref={bar} role="dialog" className="position-link-bar" aria-label="상대좌표 간격 편집" style={style} onKeyDown={keyDown}>
-			<form onSubmit={save} style={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: 4 }}>
-				<span>{link.sourceId}.{link.edge} → {link.targetId}.{link.targetEdge} :</span>
-				<input ref={input} inputMode="decimal" aria-label="간격" style={{ width: '7ch' }} value={draft}
+		<div ref={bar} role="dialog" className="position-link-bar" aria-label="상대좌표 간격 편집" onKeyDown={keyDown}>
+			<form onSubmit={save} className="position-link-form">
+				<span className="position-link-pair">
+					<span className="position-link-node"><strong>{link.sourceId}</strong><em>.{link.edge}</em></span>
+					<i aria-hidden="true" className="codicon codicon-arrow-right position-link-arrow" />
+					<span className="position-link-node"><strong>{link.targetId}</strong><em>.{link.targetEdge}</em></span>
+				</span>
+				<span className="position-link-sep" aria-hidden="true" />
+				<input ref={input} className="position-link-input" inputMode="decimal" aria-label="간격" value={draft}
 					onChange={event => setDraft(event.target.value)} />
-				<select aria-label="간격 단위" value={unit} disabled={!extent || !valid}
+				<select className="position-link-unit" aria-label="간격 단위" value={unit} disabled={!extent || !valid}
 					onChange={event => changeUnit(event.target.value as GapUnit)}>
 					<option value="px">px</option>
 					<option value="%">%</option>
 				</select>
-				<button className="btn-tool" type="submit" aria-label="적용" title="적용" disabled={!valid}><i aria-hidden="true" className="codicon codicon-check" /></button>
-				<button className="btn-tool" type="button" onClick={() => editor.unlink() && close()}>연결 해제</button>
-				<button className="btn-tool" type="button" aria-label="닫기" onClick={close}>×</button>
+				<button className="btn-tool position-link-apply" type="submit" aria-label="적용" title="적용" disabled={!valid}>
+					<i aria-hidden="true" className="codicon codicon-check" />
+				</button>
+				<span className="position-link-sep" aria-hidden="true" />
+				<button className="btn-tool position-link-unlink" type="button" title="상대좌표 연결 해제" onClick={() => editor.unlink() && close()}>
+					<i aria-hidden="true" className="codicon codicon-debug-disconnect" />연결 해제
+				</button>
+				<button className="btn-tool position-link-close" type="button" aria-label="닫기" title="닫기" onClick={close}>
+					<i aria-hidden="true" className="codicon codicon-close" />
+				</button>
 			</form>
 		</div>, document.body,
 	);
