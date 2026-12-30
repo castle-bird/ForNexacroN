@@ -27,7 +27,18 @@ function liveBounds(form: FormModel, item: Component, preview?: ReadonlyMap<stri
 }
 
 function Chip({ item, detail, ...grab }: { item: Component; detail?: string; 'data-grab'?: boolean } & Pick<ComponentProps<'div'>, 'onPointerDown' | 'onContextMenu'>) {
-	return <div className="chip" {...grab}>{item.element.id}<small>{detail ?? item.element.tagName}</small></div>;
+	return (
+		<div className="chip" title={grab['data-grab'] ? '끌어서 이동' : undefined} {...grab}>
+			{grab['data-grab'] && (
+				<svg className="chip-grip" viewBox="0 0 8 12" aria-hidden="true">
+					<circle cx="2" cy="2.5" r="1" /><circle cx="6" cy="2.5" r="1" />
+					<circle cx="2" cy="6" r="1" /><circle cx="6" cy="6" r="1" />
+					<circle cx="2" cy="9.5" r="1" /><circle cx="6" cy="9.5" r="1" />
+				</svg>
+			)}
+			{item.element.id}<small>{detail ?? item.element.tagName}</small>
+		</div>
+	);
 }
 
 /** Frame and name of the component under the pointer. It listens by itself so that the canvas does not render on every move. */
@@ -94,7 +105,11 @@ export function SelectionFrames({ form, selection, preview, handle, moving, begi
 				{canMove && edges.map(name => <i key={name} data-frame-edge={name} {...grab} />)}
 				{selection.length === 1 && canMove && linkHandle && (
 					<button type="button" data-position-handle="true" title="끌어서 다른 컴포넌트에 상대좌표 연결"
-						aria-label="끌어서 다른 컴포넌트에 상대좌표를 연결합니다" {...linkHandle}>✥</button>
+						aria-label="끌어서 다른 컴포넌트에 상대좌표를 연결합니다" {...linkHandle}>
+						<svg viewBox="0 0 16 16" aria-hidden="true">
+							<path d="M8 2.5v11M2.5 8h11M8 2.5 6.2 4.3M8 2.5l1.8 1.8M8 13.5l-1.8-1.8M8 13.5l1.8-1.8M2.5 8l1.8-1.8M2.5 8l1.8 1.8M13.5 8l-1.8-1.8M13.5 8l-1.8 1.8" />
+						</svg>
+					</button>
 				)}
 				{selection.length === 1 && canMove && handles.map(name => (
 					<i key={name} data-handle={name} onPointerDown={event => begin(event, item, name)} />
@@ -110,25 +125,67 @@ function orthogonal(from: LinkPoint, to: LinkPoint, alongX: boolean) {
 	return `M ${from.x} ${from.y} ${bends} L ${to.x} ${to.y}`;
 }
 
-function LinkPill({ at, text, size }: { at: LinkPoint; text: string; size: number }) {
-	const width = (text.length * 6.5 + 12) * size;
+/** Routes a link around both component boxes when the linked edges do not face each other directly. */
+function routeLink(fromBox: Bounds, toBox: Bounds, link: PositionLink, size: number): { d: string; labelAt: LinkPoint } {
+	const from = edgePoint(fromBox, link.edge);
+	const to = edgePoint(toBox, link.targetEdge);
+	const alongX = link.edge === 'left' || link.edge === 'right';
+	const stub = 14 * size;
+	if (alongX) {
+		const facing = link.edge === 'left' ? from.x >= to.x : from.x <= to.x;
+		if (facing) {
+			return { d: orthogonal(from, to, true), labelAt: linkMiddle(from, to) };
+		}
+		const p1x = from.x + (link.edge === 'left' ? -stub : stub);
+		const p2x = to.x + (link.targetEdge === 'left' ? -stub : stub);
+		const viaY = fromBox.top >= toBox.bottom ? (toBox.bottom + fromBox.top) / 2
+			: toBox.top >= fromBox.bottom ? (fromBox.bottom + toBox.top) / 2
+				: (Math.abs(from.y - Math.min(fromBox.top, toBox.top)) <= Math.abs(from.y - Math.max(fromBox.bottom, toBox.bottom))
+					? Math.min(fromBox.top, toBox.top) - stub : Math.max(fromBox.bottom, toBox.bottom) + stub);
+		return {
+			d: `M ${from.x} ${from.y} H ${p1x} V ${viaY} H ${p2x} V ${to.y} H ${to.x}`,
+			labelAt: { x: (p1x + p2x) / 2, y: viaY },
+		};
+	}
+	const facing = link.edge === 'top' ? from.y >= to.y : from.y <= to.y;
+	if (facing) {
+		return { d: orthogonal(from, to, false), labelAt: linkMiddle(from, to) };
+	}
+	const p1y = from.y + (link.edge === 'top' ? -stub : stub);
+	const p2y = to.y + (link.targetEdge === 'top' ? -stub : stub);
+	const viaX = fromBox.left >= toBox.right ? (toBox.right + fromBox.left) / 2
+		: toBox.left >= fromBox.right ? (fromBox.right + toBox.left) / 2
+			: (Math.abs(from.x - Math.min(fromBox.left, toBox.left)) <= Math.abs(from.x - Math.max(fromBox.right, toBox.right))
+				? Math.min(fromBox.left, toBox.left) - stub : Math.max(fromBox.right, toBox.right) + stub);
+	return {
+		d: `M ${from.x} ${from.y} V ${p1y} H ${viaX} V ${p2y} H ${to.x} V ${to.y}`,
+		labelAt: { x: viaX, y: (p1y + p2y) / 2 },
+	};
+}
+
+function LinkPill({ at, text, size, preview }: { at: LinkPoint; text: string; size: number; preview?: boolean }) {
+	const charWidth = preview ? 7.4 : 6.8;
+	const pad = preview ? 20 : 14;
+	const height = (preview ? 24 : 18) * size;
+	const width = (text.length * charWidth + pad) * size;
 	return (
-		<g className="link-pill" transform={`translate(${at.x} ${at.y})`}>
-			<rect x={-width / 2} y={-8 * size} width={width} height={16 * size} rx={4 * size} />
-			<text textAnchor="middle" dominantBaseline="central" fontSize={10 * size}>{text}</text>
+		<g className={preview ? 'link-pill link-preview-pill' : 'link-pill'} transform={`translate(${at.x} ${at.y})`}>
+			<rect x={-width / 2} y={-height / 2} width={width} height={height} rx={(preview ? 6 : 4) * size} />
+			<text textAnchor="middle" dominantBaseline="central" fontSize={(preview ? 11.5 : 10.5) * size}>{text}</text>
 		</g>
 	);
 }
 
-function DrawLink({ link, from, to, size, open }: {
+function DrawLink({ link, fromBox, toBox, size, open }: {
 	link: PositionLink;
-	from: LinkPoint;
-	to: LinkPoint;
+	fromBox: Bounds;
+	toBox: Bounds;
 	size: number;
 	open?: () => void;
 }) {
 	const alongX = link.edge === 'left' || link.edge === 'right';
-	const d = orthogonal(from, to, alongX);
+	const to = edgePoint(toBox, link.targetEdge);
+	const { d, labelAt } = routeLink(fromBox, toBox, link, size);
 	if (!open) {
 		return <path className="link-line link-dashed" data-position-link="incoming" d={d} />;
 	}
@@ -150,7 +207,7 @@ function DrawLink({ link, from, to, size, open }: {
 				<path d={`M 0 ${-marker} L ${marker} 0 L 0 ${marker} L ${-marker} 0 Z`} />
 				<path className="link-line" d={`M 0 ${-marker * 1.6} V ${marker * 1.6}`} />
 			</g>
-			<LinkPill at={linkMiddle(from, to)} text={gap} size={size} />
+			<LinkPill at={labelAt} text={gap} size={size} />
 		</g>
 	);
 }
@@ -171,7 +228,7 @@ export function PositionLinks({ form, item, links, zoom }: {
 				<svg className="position-links" width={form.width} height={form.height}>
 					<path className="link-line link-dashed" data-position-link="preview"
 						d={orthogonal(from, to, Math.abs(from.x - to.x) >= Math.abs(from.y - to.y))} />
-					{link && <LinkPill at={{ x: to.x, y: to.y + 18 * size }} size={size}
+					{link && <LinkPill preview at={{ x: to.x, y: to.y + 22 * size }} size={size}
 						text={`${link.sourceId}.${link.edge} → ${link.targetId}.${link.targetEdge} : ${link.value}px`} />}
 				</svg>
 			</>
@@ -186,13 +243,13 @@ export function PositionLinks({ form, item, links, zoom }: {
 			return [];
 		}
 		const target = byId.get(link.targetId);
-		const from = boundsOf(form.items, source.key);
-		const to = target && boundsOf(form.items, target.key);
-		if (!target || !from || !to || source === target) {
+		const fromBox = boundsOf(form.items, source.key);
+		const toBox = target && boundsOf(form.items, target.key);
+		if (!target || !fromBox || !toBox || source === target) {
 			return [];
 		}
 		return [<DrawLink key={source.key + ':' + link.edge} link={link}
-			from={edgePoint(from, link.edge)} to={edgePoint(to, link.targetEdge)} size={size}
+			fromBox={fromBox} toBox={toBox} size={size}
 			open={outgoing ? () => links.show(source.key, link) : undefined} />];
 	}));
 	return paths.length > 0 && <svg className="position-links" width={form.width} height={form.height}>{paths}</svg>;
