@@ -54,7 +54,7 @@ export default async function (page) {
 
 	// 1. 연결 안 한 탭: 흐리게, 이름 추천과 검색 결과에서 연결
 	await page.waitForSelector(tabs);
-	assert.deepEqual(await page.$$eval(tabs, els => els.map(el => el.textContent)), ['Design', 'Script', 'Source', 'ERD', 'Controller', 'Service', 'ServiceImpl', 'Mapper', 'Mybatis']);
+	assert.deepEqual(await page.$$eval(tabs, els => els.map(el => el.textContent)), ['Design', 'Script', 'Source', 'API', 'ERD', 'Controller', 'Service', 'ServiceImpl', 'Mapper', 'Mybatis']);
 	assert.equal(await page.$$eval(tabs + '.unlinked', els => els.length), 5);
 	await openTab(page, 'Controller');
 	await page.waitForSelector('[data-testid="link-controller"] ul[aria-label="추천 파일"] button');

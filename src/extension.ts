@@ -1,4 +1,5 @@
 import * as vscode from 'vscode';
+import { registerApiTest } from './vscode/apiTest';
 import { registerCodeTheme } from './vscode/codeTheme';
 import { registerCreateForm } from './vscode/createForm';
 import { registerFormatDocuments } from './vscode/format';
@@ -23,6 +24,7 @@ export function activate(context: vscode.ExtensionContext): void {
 	});
 	registerCreateForm(context);
 	registerLinks(context);
+	registerApiTest(context);
 	const deploy = new DeployController(context);
 	const view = new ViewSettingsStore(context.globalState);
 	context.subscriptions.push(

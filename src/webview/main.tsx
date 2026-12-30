@@ -16,6 +16,7 @@ import './styles/gridPopup.css';
 import './styles/gridContents.css';
 import './styles/jsapi.css';
 import './styles/links.css';
+import './styles/apiTest.css';
 import './styles/erd.css';
 import './styles/editor.css';
 import './design/canvas.css';

@@ -1,3 +1,4 @@
+import type { ApiToExtension, ApiToWebview } from './apiProtocol';
 import type { LinkToExtension, LinkToWebview } from './links';
 import type { SdkMetaIndex } from './metainfoTypes';
 import type { TablesToExtension, TablesToWebview } from './tablesProtocol';
@@ -28,6 +29,8 @@ export interface ProjectSummary {
 	xprjPath: string;
 	screenIds: string[];
 	servicePrefixes: string[];
+	/** Service prefix -> URL mapping from typedefinition.xml (e.g. svc -> http://localhost:8080/api/). */
+	serviceUrls?: Record<string, string>;
 	globalDatasets: DatasetSummary[];
 	/** Component types registered in typedefinition.xml. */
 	components: string[];
@@ -97,6 +100,7 @@ export type ToWebview =
 	| { type: 'gitBase'; target: EditorTarget; text?: string }
 	| { type: 'gitBlame'; target: EditorTarget; id: number; blame?: import('./blame').Blame }
 	| { type: 'gotoSymbol' | 'formatKey' }
+	| ApiToWebview
 	| LinkToWebview
 	| TablesToWebview
 	| { type: 'fileLock'; locked: boolean }
@@ -108,7 +112,8 @@ export type ToWebview =
 	| MetaInfoPayload
 	| ProjectInfoPayload
 	| IncludesPayload
-	| { type: 'buildStatus'; status: BuildStatus; message?: string };
+	| { type: 'buildStatus'; status: BuildStatus; message?: string }
+	| { type: 'toast'; message: string; error?: boolean };
 
 /** Entries of the settings menu that VS Code shows: pickers, the setup and its own settings. */
 export type SettingItem = 'setup' | 'codeTheme' | 'importCodeTheme' | 'themeColors' | 'sqlDialect' | 'all';
@@ -119,6 +124,7 @@ export type ToExtension =
 	| ({ type: 'saveThemeCustomizations' } & Pick<import('./codeTheme').CodeThemeState, 'common' | 'own'>)
 	| { type: 'gitBase'; target: EditorTarget }
 	| { type: 'gitBlame'; target: EditorTarget; id: number }
+	| ApiToExtension
 	| LinkToExtension
 	| TablesToExtension
 	| { type: 'ready' }

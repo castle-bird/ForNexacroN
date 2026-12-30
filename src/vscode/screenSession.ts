@@ -5,6 +5,7 @@ import type { ToExtension, ToWebview } from '../core/protocol';
 import { extractScriptBlock, isXfdl, planScriptEdit, planSourceEdit } from '../core/xfdl';
 import { inspectXmlEncoding } from '../project/encoding';
 import { applyTextEdit } from './documentEdit';
+import { ApiTestSession } from './apiTest';
 import type { DeployController } from './deploy';
 import { codeTheme, saveCustomizations } from './codeTheme';
 import { formatCode } from './format';
@@ -28,6 +29,7 @@ export class ScreenSession {
 	private lockCheck = 0;
 	private readonly links: LinkedFiles;
 	private readonly tables: UsedTablesStore;
+	private readonly api: ApiTestSession;
 
 	constructor(
 		context: vscode.ExtensionContext,
@@ -41,10 +43,16 @@ export class ScreenSession {
 		this.resources = new ScreenResources(context, document, deploy, msg => this.post(msg), () => void this.links.reload());
 		this.links = new LinkedFiles(document, context.workspaceState, msg => this.post(msg), () => this.resources.project);
 		this.tables = new UsedTablesStore(document.uri, context.workspaceState, tablesFolder, async msg => this.post(msg));
+		this.api = new ApiTestSession(
+			document.uri.toString(),
+			async msg => this.post(msg),
+			file => void vscode.workspace.openTextDocument(vscode.Uri.file(file)).then(doc => vscode.window.showTextDocument(doc, { preview: false })),
+		);
 		this.disposables.push(
 			this.resources,
 			this.links,
 			this.tables,
+			this.api,
 			onGitChange(() => this.post({ type: 'gitRefresh' })),
 			view.onChange(values => this.post({ type: 'viewSettings', values })),
 			deploy.onStatus(({ project, status, message }) => {
@@ -129,7 +137,7 @@ export class ScreenSession {
 			});
 			return;
 		}
-		if (this.links.handle(msg) || this.tables.handle(msg)) {
+		if (this.links.handle(msg) || this.tables.handle(msg) || this.api.handle(msg)) {
 			return;
 		}
 		if (msg.type === 'ready') {

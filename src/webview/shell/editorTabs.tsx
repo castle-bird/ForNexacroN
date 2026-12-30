@@ -17,8 +17,9 @@ import { PalettePane } from '../ui/palette';
 import { useTabHistory } from '../ui/tabHistory';
 import { Tabs } from '../ui/tabs';
 
-// The diagram library is only loaded once the ERD tab is opened.
+// The diagram library and API tester are only loaded once their tabs are opened.
 const UsedTablesPane = lazy(() => import('../ui/usedTablesPane').then(module => ({ default: module.UsedTablesPane })));
+const TestPane = lazy(() => import('../ui/testPane').then(module => ({ default: module.TestPane })));
 
 const setDraft = (draft: { text: string; version?: number } | undefined) => useEditorStore.setState({ draft });
 
@@ -75,8 +76,8 @@ function ScriptTab() {
 	);
 }
 
-const fixed: EditorTab[] = ['design', 'script', 'source', 'erd'];
-const fixedLabels = { design: 'Design', script: 'Script', source: 'Source', erd: 'ERD' };
+const fixed: EditorTab[] = ['design', 'script', 'source', 'api', 'erd'];
+const fixedLabels = { design: 'Design', script: 'Script', source: 'Source', api: 'API', erd: 'ERD' };
 
 /** The tab bar of the screen and the editor of each tab. */
 export function EditorTabs({ start, end }: { start: ReactNode; end: ReactNode }) {
@@ -102,6 +103,7 @@ export function EditorTabs({ start, end }: { start: ReactNode; end: ReactNode })
 			...(isFdl || active === 'design') && { design: <Activity mode={active === 'design' ? 'visible' : 'hidden'}><DesignTab /></Activity> },
 			script: <ScriptTab />,
 			source: <SourceTab />,
+			api: <Suspense fallback={<EmptyState kind="loading">API 테스트를 불러오고 있습니다…</EmptyState>}><TestPane /></Suspense>,
 			// Unlike Design it stays active while hidden, because it holds its own undo history.
 			erd: <Suspense fallback={<EmptyState kind="loading">ERD를 불러오고 있습니다…</EmptyState>}><UsedTablesPane /></Suspense>,
 			...Object.fromEntries(linkTabs.map(tab => [linkTarget(tab.id),

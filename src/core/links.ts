@@ -41,7 +41,7 @@ export function tabNameProblem(input: string, tabs: readonly LinkTab[]): string 
 	if (name.length > 30) {
 		return '탭 이름은 30자까지 쓸 수 있습니다.';
 	}
-	return ['Design', 'Script', 'Source', 'ERD', ...tabs.map(tab => tab.label)].some(other => other.toLowerCase() === name.toLowerCase())
+	return ['Design', 'Script', 'Source', 'API', 'ERD', ...tabs.map(tab => tab.label)].some(other => other.toLowerCase() === name.toLowerCase())
 		? `이미 있는 탭 이름입니다: ${name}` : undefined;
 }
 

@@ -74,7 +74,7 @@
 @container editor-tabs (max-width: 820px) {
 	.canvas-frame > .tab-bar > button[role="tab"], .tab-scroll-track > button { padding-left: 5px; padding-right: 5px; }
 }
-@container editor-tabs (max-width: 490px) {
+@container editor-tabs (max-width: 560px) {
 	.canvas-frame > .tab-bar { flex-wrap: wrap; }
 	.canvas-frame > .tab-bar > button.codicon { padding-left: 5px; padding-right: 5px; }
 	.canvas-frame > .tab-bar > .tab-scroll-area:has(.tab-scroll-track > button) { flex-basis: 140px; }

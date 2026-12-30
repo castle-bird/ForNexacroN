@@ -48,12 +48,17 @@ let docVersion = 1;
 let docScript = 'include "lib::common.xjs";\\nthis.fnRun = function(obj:nexacro.Button) {};';
 let docText = '<FDL version="2.1"><Form id="Form_Sample"><Script type="xscript5.1"><![CDATA[' + docScript + ']]><' + '/Script></Form></FDL>';
 const usedTables = { folder: undefined, data: undefined, image: undefined };
+const apiState = {
+	config: { environments: [{ name: 'local', variables: [{ key: 'baseUrl', value: 'http://localhost:8080' }], headers: [] }], active: 'local', timeoutMs: 30000 },
+	requests: [], shared: [], edits: {}, cookies: [],
+};
+window.apiResponder = null;
 window.sendUsedTables = (extra = {}) => {
 	const { folder, data } = usedTables;
 	window.send({ type: 'usedTables', ...folder && { folder, file: folder + '/work/Form_Sample.json',
 		data: data ?? { tables: [], links: [], memos: [], groups: [], shapes: [] } }, ...extra });
 };
-window.getMockState = () => ({ docVersion, docScript, docText, usedTables });
+window.getMockState = () => ({ docVersion, docScript, docText, usedTables, apiState });
 window.loadForm = text => {
 	docText = text;
 	docScript = '';
@@ -154,6 +159,35 @@ window.acquireVsCodeApi = () => ({
 			}
 		} else if (msg && msg.type === 'saveTablesImage') {
 			usedTables.image = msg.dataUrl;
+		} else if (msg && msg.type === 'apiLoad') {
+			setTimeout(() => {
+				window.send({ type: 'apiConfig', config: apiState.config });
+				window.send({ type: 'apiRequests', requests: apiState.requests });
+				window.send({ type: 'apiShared', requests: apiState.shared });
+				window.send({ type: 'apiEdits', edits: apiState.edits });
+				window.send({ type: 'apiCookies', cookies: apiState.cookies });
+			}, 0);
+		} else if (msg && msg.type === 'apiSaveConfig') {
+			apiState.config = msg.config;
+			setTimeout(() => window.send({ type: 'apiConfig', config: apiState.config }), 0);
+		} else if (msg && msg.type === 'apiSaveRequests') {
+			apiState.requests = msg.requests;
+			setTimeout(() => window.send({ type: 'apiRequests', requests: apiState.requests }), 0);
+		} else if (msg && msg.type === 'apiSaveShared') {
+			apiState.shared = msg.requests;
+			setTimeout(() => window.send({ type: 'apiShared', requests: apiState.shared }), 0);
+		} else if (msg && msg.type === 'apiSaveEdits') {
+			apiState.edits = msg.edits;
+		} else if (msg && msg.type === 'apiSetCookies') {
+			apiState.cookies = msg.clear ? [] : [...apiState.cookies, ...(msg.add || [])];
+			setTimeout(() => window.send({ type: 'apiCookies', cookies: apiState.cookies }), 0);
+		} else if (msg && msg.type === 'apiSend') {
+			setTimeout(() => {
+				const reply = window.apiResponder ? window.apiResponder(msg) : {
+					response: { status: 200, statusText: 'OK', url: msg.request.url, headers: [['Content-Type', 'text/plain; charset=utf-8']], setCookies: [], body: '', size: 0, truncated: false, binary: false, timeMs: 12, redirects: 0 },
+				};
+				window.send({ type: 'apiResponse', id: msg.id, ...reply });
+			}, 0);
 		} else if (msg && msg.type === 'setCode') {
 			const delay = window.ackDelayMs;
 			setTimeout(() => {

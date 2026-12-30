@@ -69,6 +69,7 @@ export class ScreenResources {
 					xprjPath: project.xprjPath,
 					screenIds: project.screenIds,
 					servicePrefixes: [...project.services.keys()],
+					serviceUrls: Object.fromEntries([...project.services.entries()].map(([id, svc]) => [id, svc.url])),
 					globalDatasets: project.appVariables.datasets,
 					components: project.registeredComponents.map(component => component.id),
 					formServiceUri: fsPath ? reverseServiceUri(project, fsPath) : undefined,

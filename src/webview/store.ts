@@ -7,7 +7,7 @@ import type { BuildStatus, DocumentPayload, IncludedScriptInfo, ProjectSummary, 
 import { defaultViewSettings, type ViewSettings } from '../core/viewSettings';
 import { post } from './host';
 
-export type EditorTab = 'script' | 'source' | 'design' | 'erd' | LinkTarget;
+export type EditorTab = 'script' | 'source' | 'design' | 'api' | 'erd' | LinkTarget;
 export type InspectorTab = 'Property' | 'Event' | 'Bind' | 'Style';
 
 /** A Grid cell by its place. The document can change, so it never holds an element or its index. */
@@ -157,6 +157,9 @@ function receive(message: ToWebview) {
 			break;
 		case 'viewSettings':
 			set({ view: message.values });
+			break;
+		case 'toast':
+			notify(message.message, message.error);
 			break;
 	}
 }
