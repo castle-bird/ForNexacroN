@@ -89,19 +89,22 @@ export function baseLayout(parent: Element) {
 	return parent.querySelector(':scope > Layouts > Layout:not([name]), :scope > Layouts > Layout[name=""]');
 }
 
-export function allocator(layout: Element) {
-	const scope = layout.parentElement!.parentElement!;
-	const used = new Set([...scope.querySelectorAll('[id]')].map(node => node.id));
+export function allocator(layout: Element | null, scope?: Element, preferred: string[] = []) {
+	const owner = scope ?? layout?.parentElement?.parentElement;
+	const ids = scope ? ':scope > Layouts > Layout > [id], :scope > Objects > [id], :scope > Bind > [id]' : '[id]';
+	const used = new Set([...owner?.querySelectorAll(ids) ?? []].map(node => node.id));
+	const reserved = new Set(preferred);
 	let tab = 0;
-	for (const child of layout.children) {
+	for (const child of layout?.children ?? []) {
 		tab = Math.max(tab, (Number(child.getAttribute('taborder')) || 0) + 1);
 	}
-	return (type: string) => {
+	return (type: string, keep?: string) => {
 		let n = 0;
-		while (used.has(type + String(n).padStart(2, '0'))) {
+		const name = () => type + String(n).padStart(2, '0');
+		while (used.has(name()) || reserved.has(name())) {
 			n++;
 		}
-		const id = type + String(n).padStart(2, '0');
+		const id = keep && !used.has(keep) ? keep : name();
 		used.add(id);
 		return { id, taborder: String(tab++) };
 	};
@@ -136,41 +139,84 @@ export function copyItems(text: string, items: Component[]) {
 	});
 }
 
-export function pasteItems(layout: Element, clipboard: ReturnType<typeof copyItems>, repeat: number) {
-	const allocate = allocator(layout);
-	const names = new Map(clipboard.map(item => [item.id, allocate(item.type)]));
+type CopiedItem = ReturnType<typeof copyItems>[number];
+type Identity = ReturnType<ReturnType<typeof allocator>>;
+
+export function pasteItems(parent: Element, layout: Element | null, clipboard: CopiedItem[], repeat: number, sameParent: boolean) {
+	const allocate = allocator(layout, parent);
+	const delta = 12 * (repeat + 1);
+	const x = sameParent ? 0 : Math.min(...clipboard.map(item => item.rect.x));
+	const y = sameParent ? 0 : Math.min(...clipboard.map(item => item.rect.y));
+	return placeItems(clipboard, clipboard.map(({ rect }) => ({ ...rect, x: rect.x + delta - x, y: rect.y + delta - y })), type => allocate(type), sameParent);
+}
+
+/** Rewrites only the opening tags of copied fragments, leaving their contents intact. */
+export function placeItems(items: CopiedItem[], rects: Rect[], allocate: (type: string, id: string) => Identity, sameParent: boolean) {
+	const names = new Map(items.map(item => [item.id, allocate(item.type, item.id)]));
 	const moving = new Set(names.keys());
-	return clipboard.map(item => {
+	const positions = new Map(items.map((item, index) => [item.id, { before: item.rect, after: rects[index] }]));
+	return items.map((item, index) => {
 		const identity = names.get(item.id)!;
-		const delta = 12 * (repeat + 1);
-		const shifted = { ...item.rect, x: item.rect.x + delta, y: item.rect.y + delta };
-		const offset = positionChanges(item.attrs, item.rect, shifted, item.parent, item.siblings, moving);
-		if (!offset) {
-			throw new Error('상대좌표를 확인해 주세요.');
+		const rect = rects[index];
+		if (![rect.x, rect.y, rect.width, rect.height].every(Number.isFinite)) {
+			throw new Error('위치나 크기를 계산할 수 없습니다. Source에서 좌표를 확인해 주세요.');
 		}
-		const values: Record<string, string> = { ...identity, ...offset };
-		for (const key of coordinates) {
-			const raw = item.attrs[key];
-			if (!raw) {
+		const offset = sameParent && positionChanges(item.attrs, item.rect, rect, item.parent, item.siblings, moving);
+		const values: Record<string, string | undefined> = offset || {
+			left: String(rect.x), top: String(rect.y), width: String(rect.width), height: String(rect.height), right: undefined, bottom: undefined,
+		};
+		for (const key of offset ? coordinates : coordinates.slice(0, 4)) {
+			const raw = item.attrs[key] ?? '';
+			const reference = referenceOf(raw);
+			const target = reference && positions.get(reference);
+			if (!target) {
 				continue;
 			}
+			const id = names.get(reference)!.id;
+			const axis = key === 'left' ? 'x' : key === 'top' ? 'y' : undefined;
+			const difference = axis ? rect[axis] - item.rect[axis] - (target.after[axis] - target.before[axis]) : 0;
+			const amount = raw.slice(raw.indexOf(':') + 1);
+			if (!difference) {
+				values[key] = id + ':' + amount;
+			} else {
+				const [, number, unit = ''] = /^([+-]?(?:\d+(?:\.\d*)?|\.\d+))(px|%)?$/.exec(amount) ?? [];
+				const extent = axis === 'x' ? target.after.width : target.after.height;
+				if (number && (unit !== '%' || extent)) {
+					values[key] = id + ':' + Number((Number(number) + (unit === '%' ? difference * 100 / extent : difference)).toFixed(8)) + unit;
+				}
+			}
+		}
+		for (const key of sizeLimits) {
+			const raw = item.attrs[key]?.trim();
 			const reference = referenceOf(raw);
 			const target = reference && names.get(reference);
 			if (target) {
 				values[key] = raw.replace(reference, () => target.id);
+			} else if (!sameParent && raw && (reference || raw.endsWith('%'))) {
+				const axis = key.endsWith('width') ? 'width' : 'height';
+				const extent = reference ? item.siblings.get(reference)?.[axis] : item.parent[axis];
+				const amount = raw.slice(raw.indexOf(':') + 1);
+				const pixels = amount.endsWith('%') ? Number.parseFloat(amount) * (extent ?? 0) / 100 : Number.parseFloat(amount);
+				values[key] = Number.isFinite(pixels) && (!reference || extent !== undefined) ? String(pixels) : undefined;
 			}
 		}
-		return { id: identity.id, xml: applyPlans(item.xml, planAttributes(item.xml, [], item.type, values)) };
+		const edits = planAttributes(item.xml, [], item.type, { ...identity, ...values });
+		if (!edits.length) {
+			throw new Error('컴포넌트의 원문을 수정할 수 없습니다. Source에서 확인해 주세요.');
+		}
+		return { id: identity.id, xml: applyPlans(item.xml, edits) };
 	});
 }
 
-export function deletionBlock(items: Component[]) {
+const sizeLimits = ['minwidth', 'maxwidth', 'minheight', 'maxheight'];
+
+export function deletionBlock(items: Component[], moving = false) {
 	const layout = items[0].element.parentElement!;
 	const ids = new Set(items.map(item => item.element.id));
 	const scope = layout.parentElement!.parentElement!;
 	const form = scope.closest('Form')!;
 	const uses = (value: string | null) => items.some(({ path }) => value === path || value?.startsWith(path + '.'));
-	if ([...form.querySelectorAll(':scope > Bind > BindItem')].some(node => uses(node.getAttribute('compid')))) {
+	if (!moving && [...form.querySelectorAll(':scope > Bind > BindItem')].some(node => uses(node.getAttribute('compid')))) {
 		return 'Bind 탭에서 이 컴포넌트와 내부 요소의 바인딩을 먼저 삭제해 주세요.';
 	}
 	const user = [...form.querySelectorAll('AnimationItem')].find(node => uses(node.getAttribute('componentid')))
@@ -183,7 +229,7 @@ export function deletionBlock(items: Component[]) {
 		if (node.parentElement === layout && ids.has(node.id)) {
 			continue;
 		}
-		const linked = coordinates.some(key => {
+		const linked = [...coordinates, ...sizeLimits].some(key => {
 			const reference = referenceOf(node.getAttribute(key));
 			return reference !== undefined && ids.has(reference);
 		});

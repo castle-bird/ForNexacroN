@@ -50,11 +50,11 @@ export function useDesignShortcuts(design: Design) {
 			}
 		}
 		// Elsewhere these keys belong to a value or to selected text.
-		if (!keyIn(event, '.fnx-design, .fnx-outline') || (mod && 'cx'.includes(key) && String(getSelection()))) {
+		if (!keyIn(event, '.fnx-design, .fnx-outline') || (mod && 'cx'.includes(key) && !keyIn(event, '.fnx-outline') && String(getSelection()))) {
 			return false;
 		}
 		const command = key === 'delete' ? design.remove
-			: mod ? { a: design.selectAll, c: design.copy, x: design.cut, v: design.paste }[key] : undefined;
+			: mod ? { a: design.selectAll, c: design.copy, d: design.duplicate, x: design.cut, v: design.paste }[key] : undefined;
 		if (!command) {
 			return false;
 		}

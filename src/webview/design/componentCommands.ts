@@ -6,10 +6,11 @@ import { allocator, baseLayout, captionProperty, copyItems, defaults, deletionBl
 import { dropColumn, insertInto } from './datasetTools';
 import { findItem, siblingsOf } from './formModel';
 import { renameComponent, renameProblem } from './renameComponent';
+import { asContainer, canReparent, drawingOrder, insertIntoContainer, isContainer, moveBetweenContainers, parentContainer, parentKey, reparentBlock, type ContainerTarget, type DropAnchor } from './reparent';
 import type { DesignModel } from './useDesignModel';
 
 // Each editor webview has its own component clipboard, retained across tab changes.
-let clipboard: { items: ReturnType<typeof copyItems>; parent: string; repeat: number } | undefined;
+let clipboard: { items: ReturnType<typeof copyItems>; parent: string; repeats: Map<string, number> } | undefined;
 
 /** Shape of a Grid placed from the Palette. */
 const newGrid = { columns: 3, headRows: 1, bodyRows: 1, summaryRows: 0 };
@@ -78,14 +79,14 @@ export function componentCommands(model: DesignModel) {
 		}
 	}
 
+	const canCopy = Boolean(active && selection.every(item => defaults.has(item.element.tagName) && item.element.parentElement === active.element.parentElement));
+
 	function copy() {
-		if (!active || !selection.every(item => defaults.has(item.element.tagName))) {
+		if (!active || !canCopy) {
 			return false;
 		}
 		try {
-			const ordered = [...selection].sort((a, b) =>
-				a.element.compareDocumentPosition(b.element) & Node.DOCUMENT_POSITION_FOLLOWING ? -1 : 1);
-			clipboard = { items: copyItems(xml, ordered), parent: active.key.slice(0, active.key.lastIndexOf('/')), repeat: 0 };
+			clipboard = { items: copyItems(xml, drawingOrder(selection)), parent: parentKey(active.key), repeats: new Map() };
 			return true;
 		} catch (error) {
 			notifyError(error, '복사할 수 없습니다.');
@@ -97,18 +98,63 @@ export function componentCommands(model: DesignModel) {
 		if (!form || !clipboard) {
 			return;
 		}
-		const parent = clipboard.parent === form.id ? form.element : findItem(form.items, clipboard.parent)?.element;
-		const layout = parent && baseLayout(parent);
-		if (!parent || !layout) {
-			notify('복사한 요소의 원래 Layout을 찾을 수 없습니다.', true);
+		const intoSelection = !active || isContainer(active) || active.element.tagName === 'Tab';
+		const target = intoSelection ? asContainer(form, active, model.selected, pages) : parentContainer(form, active);
+		if (!target) {
+			notify('외부 화면(url)이 연결되었거나 편집할 수 없는 영역에는 붙여 넣을 수 없습니다.', true);
 			return;
 		}
 		try {
-			if (insert(parent, clipboard.parent, pasteItems(layout, clipboard.items, clipboard.repeat).map(({ id, xml }) => ({ id, lines: [xml] })))) {
-				clipboard.repeat++;
+			const repeat = clipboard.repeats.get(target.key) ?? 0;
+			if (pasteInto(target, clipboard.items, repeat, target.key === clipboard.parent)) {
+				clipboard.repeats.set(target.key, repeat + 1);
 			}
 		} catch (error) {
 			notifyError(error, '붙여 넣을 수 없습니다.');
+		}
+	}
+
+	function pasteInto(target: ContainerTarget, items: ReturnType<typeof copyItems>, repeat: number, sameParent: boolean) {
+		const entries = pasteItems(target.element, target.layout ?? baseLayout(target.element), items, repeat, sameParent);
+		if (!apply(insertIntoContainer(xml, target, entries.map(entry => entry.xml)))) {
+			return false;
+		}
+		select(entries.map(({ id }) => target.key + '/' + id));
+		return true;
+	}
+
+	function duplicate() {
+		const target = form && active && parentContainer(form, active);
+		if (!canCopy || !target) {
+			return;
+		}
+		try {
+			pasteInto(target, copyItems(xml, drawingOrder(selection)), 0, true);
+		} catch (error) {
+			notifyError(error, '복제할 수 없습니다.');
+		}
+	}
+
+	function reparent(items: Component[], target: ContainerTarget, offset?: { dx: number; dy: number }, anchor?: DropAnchor) {
+		if (!form || !form.element.contains(target.element) || !items.every(item => form.element.contains(item.element))
+			|| !canReparent(items, target) || parentKey(items[0].key) === target.key) {
+			return;
+		}
+		const reason = reparentBlock(items);
+		if (reason) {
+			notify(reason, true);
+			return;
+		}
+		try {
+			const { edits, paths } = moveBetweenContainers(xml, form, items, target, offset, anchor);
+			if (apply(edits)) {
+				const keys = new Map(paths.map(({ key, id }) => [key, target.key + '/' + id]));
+				remapState(keys);
+				select(items.map(item => keys.get(item.key)!));
+				return true;
+			}
+		} catch (error) {
+			notifyError(error, '다른 영역으로 이동할 수 없습니다.');
 		}
 	}
 
@@ -182,17 +228,28 @@ export function componentCommands(model: DesignModel) {
 			const { edits, notice } = renameComponent(xml, form.element, item, to);
 			if (apply(edits)) {
 				const next = item.key.slice(0, item.key.lastIndexOf('/') + 1) + to;
-				const move = (key: string) => key === item.key || key.startsWith(item.key + '/') ? next + key.slice(item.key.length) : key;
-				setPages(Object.fromEntries(Object.entries(pages).map(([tab, page]) => [move(tab), move(page)])));
-				useEditorStore.setState(({ gridFormats }) => ({
-					gridFormats: Object.fromEntries(Object.entries(gridFormats).map(([grid, format]) => [move(grid), format])),
-				}));
+				remapState(new Map([[item.key, next]]));
 				select([next]);
 				notify(notice);
 			}
 		} catch (error) {
 			notifyError(error, 'ID를 바꿀 수 없습니다.');
 		}
+	}
+
+	function remapState(keys: Map<string, string>) {
+		function move(key: string) {
+			for (const [from, to] of keys) {
+				if (key === from || key.startsWith(from + '/')) {
+					return to + key.slice(from.length);
+				}
+			}
+			return key;
+		}
+		setPages(Object.fromEntries(Object.entries(pages).map(([tab, page]) => [move(tab), move(page)])));
+		useEditorStore.setState(({ gridFormats }) => ({
+			gridFormats: Object.fromEntries(Object.entries(gridFormats).map(([grid, format]) => [move(grid), format])),
+		}));
 	}
 
 	/** Changes the drawing order, which is the order of the tags in the Layout. */
@@ -242,5 +299,5 @@ export function componentCommands(model: DesignModel) {
 		return true;
 	}
 
-	return { place, writeCaption, selectAll, selectParent, canPaste: Boolean(clipboard), copy, cut, paste, remove, rename, reorder, layer, addPage, bindColumn };
+	return { place, writeCaption, selectAll, selectParent, canPaste: Boolean(clipboard), canCopy, copy, cut, paste, duplicate, reparent, remove, rename, reorder, layer, addPage, bindColumn };
 }

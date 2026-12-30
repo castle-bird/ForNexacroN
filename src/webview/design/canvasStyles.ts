@@ -26,7 +26,9 @@ export const baseStyles = [
 export const canvasStyles = [
 	'#nexacontainer { position:relative; box-sizing:border-box }',
 	'#nexacontainer [data-component] { position:absolute; box-sizing:border-box; overflow:hidden; cursor:default; white-space:pre }',
-	'#nexacontainer, #nexacontainer [data-container] { overflow:visible !important }',
+	'#nexacontainer { overflow:visible !important }',
+	// Revealing a clipped child scrolls the workspace without scrolling the container itself.
+	'#nexacontainer [data-container] { overflow:clip !important }',
 	'[data-component]:focus { outline:none }',
 	'[data-component] > .marks { position:absolute; left:2px; top:2px; display:flex; gap:2px; z-index:1; pointer-events:none }',
 	'.marks > b { width:5px; height:5px; border-radius:50%; box-shadow:0 0 0 1px #fff; background:#8fd19e }',
@@ -84,12 +86,19 @@ export const canvasStyles = [
 	'.overlay .frame { position:absolute; overflow:visible; box-sizing:border-box }',
 	'.frame.hover { outline:calc(1px*var(--px)) solid #56a1ec }',
 	'.frame.selected { outline:calc(1px*var(--px)) solid #0078d4 }',
+	'.frame.selected[data-moving] { background:#0078d420 }',
+	'.frame.drop-container { outline:calc(2px*var(--px)) solid #1687e7; outline-offset:calc(-2px*var(--px)) }',
 	'.frame[data-primary] { outline-width:calc(2px*var(--px)) }',
 	'.frame > .chip { position:absolute; left:calc(-2px*var(--px)); bottom:calc(100% + 2px*var(--px)); overflow:visible; padding:0 calc(8px*var(--px)); border-radius:calc(4px*var(--px)) calc(4px*var(--px)) 0 0; font:calc(13px*var(--px))/calc(20px*var(--px)) var(--vscode-editor-font-family,Consolas,monospace); white-space:nowrap; color:white; background:#0078d4 }',
 	'.frame.hover > .chip { background:#56a1ec }',
-	// Its cells take the pointer, so a selected Grid is moved by its name.
-	'.chip[data-grab] { pointer-events:auto; touch-action:none; cursor:move }',
-	'#nexacontainer[data-placing] .chip { pointer-events:none }',
+	'.drop-container > .chip { left:0; top:0; bottom:auto; border-radius:0; background:#1687e7 }',
+	'.frame [data-grab] { pointer-events:auto; touch-action:none; cursor:move; user-select:none }',
+	'#nexacontainer[data-placing] .frame [data-grab] { pointer-events:none }',
+	'[data-frame-edge] { position:absolute; --edge:calc(4px*var(--px)) }',
+	'[data-frame-edge=n], [data-frame-edge=s] { left:0; width:100%; height:var(--edge) }',
+	'[data-frame-edge=w], [data-frame-edge=e] { top:0; height:100%; width:var(--edge) }',
+	'[data-frame-edge=n] { bottom:100% } [data-frame-edge=s] { top:100% }',
+	'[data-frame-edge=w] { right:100% } [data-frame-edge=e] { left:100% }',
 	'.chip > small { margin-left:calc(6px*var(--px)); font-size:inherit; opacity:.8 }',
 	'#nexacontainer [data-handle] { position:absolute; width:calc(8px*var(--px)); height:calc(8px*var(--px)); margin:calc(-4px*var(--px)); box-sizing:border-box; border:calc(1px*var(--px)) solid #0078d4; border-radius:calc(2px*var(--px)); background:white; pointer-events:auto; touch-action:none }',
 	...[['n', '50%', '0'], ['s', '50%', '100%'], ['w', '0', '50%'], ['e', '100%', '50%'], ['nw', '0', '0'], ['ne', '100%', '0'], ['sw', '0', '100%'], ['se', '100%', '100%']]

@@ -4,6 +4,7 @@ import type { Rect } from '../../core/layout';
 import { resize, type Component } from './components';
 import type { Design } from './designContext';
 import { boundsOf, siblingsOf } from './formModel';
+import { containerAt, parentKey, type ContainerTarget } from './reparent';
 
 const reach = 5;
 
@@ -16,6 +17,7 @@ interface Drag {
 	dx: number;
 	dy: number;
 	guides: Guide[];
+	dropContainer?: ContainerTarget;
 }
 
 /** Moves and resizes the selection with the pointer. The document changes once, on release. */
@@ -67,9 +69,18 @@ export function useCanvasDrag(design: Design, zoom: number) {
 		if (event.shiftKey && !current.handle) {
 			[dx, dy] = Math.abs(dx) >= Math.abs(dy) ? [dx, 0] : [0, dy];
 		}
-		const next = { ...current, dx, dy, guides: [] };
+		let dropContainer: ContainerTarget | undefined;
+		if (form && !current.handle && (dx || dy)) {
+			const box = event.currentTarget.getBoundingClientRect();
+			const target = containerAt(form, (event.clientX - box.left) * 100 / zoom, (event.clientY - box.top) * 100 / zoom,
+				selection, design.selected, design.pages);
+			if (target.key !== parentKey(current.item.key)) {
+				dropContainer = target;
+			}
+		}
+		const next = { ...current, dx, dy, guides: [], dropContainer };
 		// A click must not move a component that is almost aligned.
-		return dx || dy ? event.ctrlKey || event.metaKey ? next : snap(next) : next;
+		return (dx || dy) && !dropContainer && !event.ctrlKey && !event.metaKey ? snap(next) : next;
 	}
 
 	function move(event: PointerEvent<HTMLElement>) {
@@ -82,7 +93,9 @@ export function useCanvasDrag(design: Design, zoom: number) {
 	function end(event: PointerEvent<HTMLElement>) {
 		const next = follow(event);
 		setDrag(undefined);
-		if (next && (next.dx || next.dy)) {
+		if (next?.dropContainer) {
+			design.reparent(selection, next.dropContainer, next);
+		} else if (next && (next.dx || next.dy)) {
 			design.moveTo(targets(next));
 		} else if (next && selection.length > 1) {
 			// A click without a drag picks one component out of the group.
@@ -92,6 +105,8 @@ export function useCanvasDrag(design: Design, zoom: number) {
 
 	return {
 		dragging: Boolean(current),
+		moving: Boolean(current && !current.handle && (current.dx || current.dy)),
+		dropContainer: current?.dropContainer,
 		handle: current?.handle,
 		guides: current?.guides ?? [],
 		preview: current && new Map([...targets(current)].map(([item, rect]): [string, Rect] => [item.key, rect])),

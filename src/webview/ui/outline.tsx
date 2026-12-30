@@ -4,10 +4,11 @@ import { DndContext, useDraggable } from '@dnd-kit/core';
 import { clsx } from 'clsx';
 import { componentIcon } from '../../core/icons';
 import { filterTree, treeRows, type TreeRow } from '../../core/treeFilter';
-import type { Component } from '../design/components';
+import { movable, type Component } from '../design/components';
 import { useDesign } from '../design/designContext';
 import { ancestorKeys, type FormModel } from '../design/formModel';
 import { layoutOf, outlineTree, type OutlineNode } from '../design/outlineTree';
+import { parentKey } from '../design/reparent';
 import { EmptyState } from './emptyState';
 import { useOutlineDrag } from './outlineDrag';
 import { useFoldRename, type Fold } from './treeFold';
@@ -17,7 +18,7 @@ import { TreeSearch } from './treeSearch';
 
 /** The components of the Form as a tree. */
 export function Outline({ form, fold }: { form: FormModel; fold: Fold }) {
-	const { selected, active, select, reveal, rename, reorder, openDefaultEvent, openMenu } = useDesign();
+	const { selected, active, select, reveal, rename, reorder, reparent, pages, openDefaultEvent, openMenu } = useDesign();
 	const [query, setQuery] = useState('');
 	const [renaming, setRenaming] = useState<string>();
 	const tree = useRef<HTMLDivElement>(null);
@@ -25,7 +26,15 @@ export function Outline({ form, fold }: { form: FormModel; fold: Fold }) {
 	useFoldRename(fold, tops);
 	const filter = useMemo(() => filterTree(tops, node => node.children, node => [node.id, node.type, node.classes], query), [tops, query]);
 	const rows = useMemo(() => treeRows(tops, fold.isOpen, filter), [tops, fold, filter]);
-	const { drop, handlers } = useOutlineDrag(tree, rows, reorder);
+	const { drop, handlers } = useOutlineDrag(tree, rows, form, selected, pages, (item, destination) => {
+		const { target, position } = destination;
+		const anchor = position === 'between' ? destination.anchor : undefined;
+		if (target.key === parentKey(item.key) && anchor) {
+			reorder(item, anchor.item, anchor.position);
+		} else if (reparent([item], target, undefined, anchor)) {
+			fold.reveal([...ancestorKeys(target.key), target.key]);
+		}
+	});
 	const primary = active?.key;
 	const current = primary ?? form.id;
 
@@ -56,6 +65,10 @@ export function Outline({ form, fold }: { form: FormModel; fold: Fold }) {
 
 	/** Ctrl adds or removes one component. Shift takes the rows between. Both stay in one Layout, like on the canvas. */
 	function pick({ node: { item } }: TreeRow<OutlineNode>, event: MouseEvent) {
+		if ((event.target as Element).closest('.tree-rename')) {
+			return;
+		}
+		tree.current?.focus({ preventScroll: true });
 		const together = (other?: Component) => Boolean(other && layoutOf(other) && layoutOf(other) === layoutOf(active));
 		if (!item || !active || !(event.shiftKey || event.ctrlKey || event.metaKey)) {
 			reveal(item);
@@ -84,11 +97,12 @@ export function Outline({ form, fold }: { form: FormModel; fold: Fold }) {
 						const { item } = node;
 						return (
 							<DraggableRow key={key} row={row} filter={filter} icon={componentIcon(node.type)} name={node.id} title={key} data-outline={key}
-								item={!filter && renaming !== key && layoutOf(item) ? item : undefined}
+								item={!filter && renaming !== key && item && !node.locked && layoutOf(item) && movable(item) ? item : undefined}
 								current={current === key} selected={item ? selected.includes(key) : key === form.id && !selected.length}
 								className={clsx({
 									'tree-hidden': node.hidden,
-									'drop-parent': drop && ancestorKeys(drop.target.key).at(-1) === key,
+									'drop-parent': drop?.position === 'between' && drop.target.key === key,
+									'drop-inside': drop?.position === 'inside' && drop.row === key,
 								})}
 								toggle={() => {
 									// The selection must not disappear into a folded row.
@@ -111,7 +125,7 @@ export function Outline({ form, fold }: { form: FormModel; fold: Fold }) {
 							</DraggableRow>
 						);
 					})}
-					{drop && <div className="tree-drop-line" style={{ top: drop.y - 1, left: rowInset(drop.depth) + 16 }} />}
+					{drop?.position === 'between' && <div className="tree-drop-line" style={{ top: drop.y - 1, left: rowInset(drop.depth) + 16 }} />}
 				</div>
 			</DndContext>
 		</div>

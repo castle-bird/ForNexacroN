@@ -14,6 +14,7 @@
 .tree-row .tree-rename { box-sizing: border-box; flex: 0 1 180px; min-width: 60px; height: 20px; padding: 0 4px; font: inherit; line-height: 18px; user-select: text; cursor: text; border-radius: 2px;
 	color: var(--vscode-input-foreground); background: var(--vscode-input-background); border: 1px solid var(--vscode-focusBorder); outline: none; }
 .tree-row.drop-inside { background: var(--vscode-list-dropBackground, var(--vscode-list-hoverBackground)); outline: 1px solid var(--vscode-focusBorder); outline-offset: -1px; }
+.fnx-outline .tree-row.drop-inside { background: color-mix(in srgb, var(--vscode-focusBorder, #0078d4) 22%, transparent); }
 /* Outline 끌기: 놓일 곳의 부모 그릇(점선), 줄 사이 선(놓일 깊이만큼 들여씀, 앞 점) */
 .tree-row.drop-parent { outline: 1px dashed var(--vscode-focusBorder); outline-offset: -1px; }
 [role="tree"] { position: relative; width: max-content; min-width: 100%; }

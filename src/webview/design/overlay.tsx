@@ -4,6 +4,7 @@ import type { Rect } from '../../core/layout';
 import { movable, type Component } from './components';
 import { distanceLines } from './distance';
 import { boundsOf, findItem, type FormModel } from './formModel';
+import { containerBounds, type ContainerTarget } from './reparent';
 
 export function formatPixel(value: number): number {
 	return Number(value.toFixed(2));
@@ -47,13 +48,23 @@ export function HoverFrame({ form, root, selected, off }: { form: FormModel; roo
 }
 
 const handles = ['nw', 'n', 'ne', 'e', 'se', 's', 'sw', 'w'];
+const edges = ['n', 'e', 's', 'w'];
 
-export function SelectionFrames({ form, selection, preview, handle, begin, openMenu }: {
+export function DropContainerFrame({ form, target }: { form: FormModel; target: ContainerTarget }) {
+	return (
+		<div className="frame drop-container" data-drop-container={target.key} style={place(containerBounds(form, target))}>
+			<div className="chip">{target.key === form.id ? 'Form' : target.element.id}</div>
+		</div>
+	);
+}
+
+export function SelectionFrames({ form, selection, preview, handle, moving, begin, openMenu }: {
 	form: FormModel;
 	selection: Component[];
 	preview?: ReadonlyMap<string, Rect>;
 	/** Handle that is being dragged, or empty while moving. */
 	handle?: string;
+	moving: boolean;
 	begin: (event: PointerEvent<HTMLElement>, item: Component, handle?: string) => void;
 	openMenu: (event: MouseEvent, item: Component) => void;
 }) {
@@ -64,17 +75,21 @@ export function SelectionFrames({ form, selection, preview, handle, begin, openM
 		}
 		const rect = preview?.get(item.key);
 		const detail = !rect ? undefined : handle ? formatPixel(rect.width) + ' × ' + formatPixel(rect.height) : formatPixel(rect.x) + ', ' + formatPixel(rect.y);
+		const canMove = movable(item);
+		const grab = canMove ? {
+			'data-grab': true,
+			onPointerDown: (event: PointerEvent<HTMLElement>) => begin(event, item),
+			onContextMenu: (event: MouseEvent) => {
+				event.stopPropagation();
+				openMenu(event, item);
+			},
+		} : {};
 		return (
-			<div key={item.key} className="frame selected" data-primary={index === 0 || undefined} style={place(box)}>
-				{index === 0 && <Chip item={item} detail={detail} {...item.element.tagName === 'Grid' && {
-					'data-grab': true,
-					onPointerDown: event => begin(event, item),
-					onContextMenu: event => {
-						event.stopPropagation();
-						openMenu(event, item);
-					},
-				}} />}
-				{selection.length === 1 && movable(item) && handles.map(name => (
+			<div key={item.key} className="frame selected" data-frame={item.key}
+				data-primary={index === 0 || undefined} data-moving={moving || undefined} style={place(box)}>
+				{index === 0 && <Chip item={item} detail={detail} {...grab} />}
+				{canMove && edges.map(name => <i key={name} data-frame-edge={name} {...grab} />)}
+				{selection.length === 1 && canMove && handles.map(name => (
 					<i key={name} data-handle={name} onPointerDown={event => begin(event, item, name)} />
 				))}
 			</div>

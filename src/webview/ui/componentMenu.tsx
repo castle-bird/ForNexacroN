@@ -48,6 +48,7 @@ export function ComponentMenu() {
 			{/* These act on the whole Grid even while cells are selected. */}
 			{active && !page && <MenuItem label={cells ? 'Grid 잘라내기' : '잘라내기'} shortcut={cells ? undefined : 'Ctrl+X'} action={design.cut} />}
 			{active && !page && <MenuItem label={cells ? 'Grid 복사' : '복사'} shortcut="Ctrl+C" action={design.copy} />}
+			{design.canCopy && <MenuItem label="복제" shortcut="Ctrl+D" action={design.duplicate} />}
 			<MenuItem label="붙여넣기" shortcut="Ctrl+V" disabled={!design.canPaste} action={design.paste} />
 			{page ? null : active
 				? <MenuItem label={cells ? 'Grid 삭제' : '삭제'} shortcut={cells ? undefined : 'Delete'} action={design.remove} />

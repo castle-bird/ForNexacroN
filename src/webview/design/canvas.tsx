@@ -11,7 +11,7 @@ import { movable, type Component } from './components';
 import { useDesign } from './designContext';
 import { GridBar } from './gridBar';
 import { findItem } from './formModel';
-import { Distances, formatPixel, Guides, HoverFrame, Marquee, SelectionFrames } from './overlay';
+import { Distances, DropContainerFrame, formatPixel, Guides, HoverFrame, Marquee, SelectionFrames } from './overlay';
 import { useCanvasDrag } from './useCanvasDrag';
 import { useCanvasDrop } from './useCanvasDrop';
 import { useGridPointer } from './useGridPointer';
@@ -115,7 +115,7 @@ export function DesignCanvas() {
 
 	function itemAt(target: EventTarget, selector = '[data-component]') {
 		const node = (target as HTMLElement).closest<HTMLElement>(selector);
-		return node ? findItem(form?.items ?? [], node.dataset.path) : undefined;
+		return node ? findItem(form?.items ?? [], node.dataset.path ?? node.dataset.frame) : undefined;
 	}
 	const drop = useCanvasDrop(design, itemAt, placeAt);
 
@@ -163,8 +163,8 @@ export function DesignCanvas() {
 	}
 
 	function openDefault(event: MouseEvent) {
-		const item = itemAt(event.target);
-		if (item && !(event.target as HTMLElement).closest('[data-handle], [role="tab"]') && !(item.element.tagName === 'Grid' && cells.doubleOnCell())) {
+		const item = itemAt(event.target, '[data-component], [data-frame]');
+		if (item && !(event.target as HTMLElement).closest('[data-handle], [role="tab"]')) {
 			// The second click may have picked a cell.
 			design.clearGridCells();
 			design.openDefaultEvent(item);
@@ -278,7 +278,8 @@ export function DesignCanvas() {
 								begin={begin} over={drop.over} pages={pages} openPage={openPage} grid={{ resizing: cells.resizing, overCell: drop.overCell }} />
 							<div className="overlay" style={{ '--px': 100 / zoom } as CSSProperties}>
 								<HoverFrame form={form} root={root} selected={selected} off={drag.dragging || Boolean(tool || marquee.bounds)} />
-								<SelectionFrames form={form} selection={selection} preview={drag.preview} handle={drag.handle} begin={begin} openMenu={design.openMenu} />
+								{drag.dropContainer && <DropContainerFrame form={form} target={drag.dropContainer} />}
+								<SelectionFrames form={form} selection={selection} preview={drag.preview} handle={drag.handle} moving={drag.moving} begin={begin} openMenu={design.openMenu} />
 								{typing && <CaptionInput key={typing.key} form={form} item={typing} done={value => {
 									design.setWriting(undefined);
 									if (value !== undefined) {
