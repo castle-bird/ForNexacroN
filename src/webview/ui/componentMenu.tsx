@@ -24,6 +24,8 @@ export function ComponentMenu() {
 	const shownPage = page ?? (tab && activePage(tab, design.selected, design.pages));
 	const siblings = single && layoutOf(single) ? siblingsOf(form, single.key) : [];
 	const cells = design.selectedGridCells();
+	const holder = single?.panelParent ? findItem(form.items, single.panelParent) : undefined;
+	const panels = single && !form.isAuxiliaryLayout ? design.panelsFor(single) : [];
 	return (
 		<Menu key={menu.x + ',' + menu.y} x={menu.x} y={menu.y} onClose={() => setMenu(undefined)}>
 			{single?.element.tagName === 'Grid' && <GridMenu grid={single} />}
@@ -53,6 +55,16 @@ export function ComponentMenu() {
 			{page ? null : active
 				? <MenuItem label={cells ? 'Grid 삭제' : '삭제'} shortcut={cells ? undefined : 'Delete'} action={design.remove} />
 				: <MenuItem label="모두 선택" shortcut="Ctrl+A" action={design.selectAll} />}
+			{single && !form.isAuxiliaryLayout && (holder || panels.length > 0) && (
+				<>
+					<MenuSeparator />
+					{holder ? <MenuItem label="Panel에서 빼기" detail={holder.element.id} action={() => design.removeFromPanel(holder, single)} /> : (
+						<Submenu label="Panel에 추가">
+							{panels.map(panel => <MenuItem key={panel.key} label={panel.element.id} action={() => design.addToPanel(panel, single)} />)}
+						</Submenu>
+					)}
+				</>
+			)}
 			{siblings.length > 1 && (
 				<>
 					<MenuSeparator />

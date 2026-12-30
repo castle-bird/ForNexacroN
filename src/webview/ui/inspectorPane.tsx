@@ -2,8 +2,9 @@ import { useState, type ReactNode } from 'react';
 import { clsx } from 'clsx';
 import { inspectable, type Component } from '../design/components';
 import { useDesign, type Design } from '../design/designContext';
-import type { FormModel } from '../design/formModel';
-import type { Target } from '../design/propertyModel';
+import { attributesOf, type FormModel } from '../design/formModel';
+import { layoutTarget, type Values } from '../design/layoutCommands';
+import { layoutProperties, type Target } from '../design/propertyModel';
 import { useEditorStore, type InspectorTab } from '../store';
 import { BindPanel } from './bindPanel';
 import { EmptyState } from './emptyState';
@@ -15,21 +16,25 @@ import { StylePanel } from './stylePanel';
 import { Tabs, type Maximize } from './tabs';
 
 /** What the panel edits: the selected components, or the Form while nothing is selected. */
-function inspected({ selection, objectFor, changeAll, changeForm }: Design, { element, id, width, height }: FormModel) {
+function inspected({ form, selection, objectFor, objectForTag, changeAll, changeForm, updateLayout }: Design, { element, id, width, height }: FormModel) {
+	const node = layoutTarget({ form, selection });
+	const layout = node && { attrs: attributesOf(node), object: objectForTag('Layout') };
+	/** The properties of the Layout are listed with its owner, but they belong to another tag. */
+	const change = (values: Values) => layout && Object.keys(values).every(name => layoutProperties.includes(name)) ? updateLayout(values)
+		: selection.length ? changeAll(values) : changeForm(values);
 	if (selection.length) {
 		return {
 			target: selection.map(item => item.key).join(),
-			targets: selection.map((item): Target => ({ tag: item.element.tagName, attrs: item.attrs, object: objectFor(item.element) })),
-			change: changeAll,
+			targets: selection.map((item): Target => ({ tag: item.element.tagName, attrs: item.attrs, object: objectFor(item.element), layout })),
+			change,
 			// Events of a single component.
 			owner: selection.length === 1 ? selection[0] : undefined,
 		};
 	}
-	const attrs = Object.fromEntries([...element.attributes].map(attr => [attr.name, attr.value]));
 	return {
 		target: id,
-		targets: [{ tag: 'Form', attrs: { ...attrs, width: String(width), height: String(height) }, object: objectFor(element) }],
-		change: changeForm,
+		targets: [{ tag: 'Form', attrs: { ...attributesOf(element), width: String(width), height: String(height) }, object: objectFor(element), layout }],
+		change,
 		owner: { element, path: id },
 	};
 }

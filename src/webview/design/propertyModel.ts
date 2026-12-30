@@ -4,6 +4,7 @@ import { cellPositionAttributes, type GridBand } from '../../core/gridModel';
 import type { MetaEnumValue, MetaObject, MetaProperty } from '../../core/metainfoTypes';
 import type { DatasetSummary } from '../../core/protocol';
 import { classesFor, type XcssFile } from '../../core/xcss';
+import { parseTableTemplate } from '../../core/fluidLayout';
 import { listFields, valueProperty } from './components';
 
 type Attributes = Record<string, string>;
@@ -21,6 +22,8 @@ export interface Target {
 	tag: string;
 	attrs: Attributes;
 	object?: MetaObject;
+	/** The Layout inside a Form or a container. Its own properties are listed with it. */
+	layout?: { attrs: Attributes; object?: MetaObject };
 }
 
 export interface PropertyField {
@@ -64,6 +67,21 @@ const styleGroups: [string, string[]][] = [
 ];
 /** Style attributes that are offered while the SDK metadata is missing. */
 const commonStyles = ['color', 'font', 'textAlign', 'verticalAlign', 'background', 'border', 'borderRadius', 'padding', 'opacity'];
+
+/** What can be edited on a Layout, with the values that it takes while the SDK metadata is missing. */
+const layoutOptions: Record<string, string[] | undefined> = {
+	type: ['default', 'horizontal', 'vertical', 'table'], stepcount: undefined, horizontalgap: undefined, verticalgap: undefined, spacing: undefined,
+	flexmainaxisalign: ['start', 'center', 'end', 'spacebetween', 'spacearound', 'spaceevenly'], flexcrossaxisalign: ['start', 'center', 'end'],
+	flexwrap: ['nowrap', 'wrap'], tabletemplate: undefined, tabledirection: ['horizontal', 'vertical'],
+};
+export const layoutProperties = Object.keys(layoutOptions);
+
+function layoutGroup({ attrs, object }: NonNullable<Target['layout']>, enums?: Enums): PropertyGroup {
+	return { name: 'Layout', fields: layoutProperties.map(name => {
+		const field = fieldOf(name, [{ tag: 'Layout', attrs, object }], enums);
+		return { ...field, options: field.options?.length ? field.options : layoutOptions[name] };
+	}) };
+}
 
 const isCoordinate = (name: string) => coordinates.some(key => key === name);
 export const isEditableProperty = (property: MetaProperty) => !property.unused && !property.hidden && !property.deprecated && !property.readonly;
@@ -175,11 +193,25 @@ export function propertyGroups(targets: Target[], enums?: Enums, cell?: CellCont
 	}
 	const rank = (name: string) => groupOrder.includes(name) ? groupOrder.indexOf(name)
 		: groupOrder.length + 1 + lastGroups.indexOf(name);
-	return [...byGroup].sort(([a], [b]) => rank(a) - rank(b)).map(([name, members]) => ({
+	const result = [...byGroup].sort(([a], [b]) => rank(a) - rank(b)).map(([name, members]) => ({
 		name,
 		fields: (name === basic ? members : members.sort((a, b) => a.localeCompare(b)))
 			.map(member => fieldOf(member, targets, enums, cell)),
 	}));
+	if (first.layout && !others.length) {
+		result.splice(1, 0, layoutGroup(first.layout, enums));
+	}
+	return result;
+}
+
+function layoutProblem(name: string, value: string) {
+	if (name === 'type') {
+		return !value || layoutOptions.type!.includes(value) ? undefined : '목록에 있는 값을 골라 주세요.';
+	}
+	if (name === 'stepcount') {
+		return /^\d*$/.test(value) ? undefined : '숫자를 입력해 주세요.';
+	}
+	return name === 'tabletemplate' && value && !parseTableTemplate(value) ? '행과 열의 크기를 입력해 주세요. 예: 1* 40px / 50% 1*' : undefined;
 }
 
 /** Rows of the Style tab. */
@@ -245,6 +277,9 @@ export function sharedClasses(files: readonly XcssFile[], targets: Target[]) {
 export function propertyProblem(name: string, value: string, targets: Target[]): string | undefined {
 	if (targets[0].tag === 'Form' && (name === 'width' || name === 'height')) {
 		return Number(value) > 0 && Number.isFinite(Number(value)) ? undefined : '0보다 큰 숫자를 입력해 주세요.';
+	}
+	if (targets[0].layout && layoutProperties.includes(name)) {
+		return layoutProblem(name, value);
 	}
 	if (name === 'taborder') {
 		return /^\d*$/.test(value) ? undefined : '숫자를 입력해 주세요.';

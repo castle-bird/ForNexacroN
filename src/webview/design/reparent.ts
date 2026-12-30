@@ -134,7 +134,8 @@ export function moveBetweenContainers(
 		return fits ? rect : { ...rect, x: 12, y: 12 };
 	});
 	const allocate = allocator(target.layout ?? baseLayout(target.element), target.element, ordered.map(item => item.element.id));
-	const entries = placeItems(copyItems(xml, ordered), rects, allocate, false);
+	const entries = placeItems(copyItems(xml, ordered), rects, allocate, false,
+		form.stepCount > 1 && target.element === form.element ? form.stepIndex : undefined);
 	const owner = findItem(form.items, target.key);
 	const prefix = owner ? owner.path + '.form.' : '';
 	const paths = ordered.map((item, index) => ({

@@ -1,3 +1,5 @@
+import { cardTypes } from './components';
+
 export const baseStyles = [
 	':host { display:block; color-scheme:light; color:#25292f; font:13px "Malgun Gothic",sans-serif }',
 	'.Form { position:relative; background:white }',
@@ -20,6 +22,8 @@ export const baseStyles = [
 	'.Radio > span::before { border-radius:50% }',
 	'.CheckBox[data-checked=true] > span::before { background:#0078d4; box-shadow:inset 0 0 0 2px white }',
 	'.Div,.PopupDiv { outline:1px dashed #9ea8b4; outline-offset:-1px }',
+	'.Panel { outline:1px dashed #7f93ab; outline-offset:-1px }',
+	cardTypes.map(type => '.' + type).join() + ' { background:#f4f7fa; border:1px solid #c3cdd8; border-radius:4px; color:#4a5a6c }',
 	'.placeholder { background:#eef3f8; color:#556579; border:1px dashed #8094ab }',
 ].join('\n');
 
@@ -36,6 +40,10 @@ export const canvasStyles = [
 	'[data-component] > span { display:flex; align-items:center; height:100%; overflow:hidden }',
 	'.Button > span,.FileDownload > span,.placeholder > span,.ImageViewer > span,.WebBrowser > span { justify-content:center }',
 	'.GroupBox > span { position:absolute; left:10px; top:0; height:auto !important; padding:0 6px; background:white }',
+	'.Panel > span { justify-content:center; color:#66778b }',
+	'[data-component] > .panel-type { position:absolute; right:0; top:0; padding:0 5px; border-radius:0 0 0 4px; font:normal 10px/14px "Segoe UI",sans-serif; color:#51657c; background:#dfe7f0; pointer-events:none }',
+	'[data-component] > .card { flex-direction:column; justify-content:center; gap:2px }',
+	'.card > small { max-width:100%; overflow:hidden; text-overflow:ellipsis; opacity:.75 }',
 	// A theme can paint the bar in any color.
 	'.Menu > span { color:white; mix-blend-mode:difference; gap:20px; padding:0 8px !important }',
 	'.ProgressBar > span { position:relative; z-index:0 }',

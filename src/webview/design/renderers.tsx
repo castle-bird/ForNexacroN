@@ -1,5 +1,5 @@
 import type { CSSProperties } from 'react';
-import { listFields, type Component } from './components';
+import { cardTypes, listFields, type Component } from './components';
 import { GridBody, type GridOverlay } from './gridRenderer';
 
 const itemLimit = 50;
@@ -18,11 +18,17 @@ function listItems(element: Element) {
 }
 
 export function ComponentBody({ item, style, grid }: { item: Component; style: CSSProperties; grid: GridOverlay }) {
-	const { element } = item;
+	const { element, attrs } = item;
 	const type = element.tagName;
-	const get = (name: string) => element.getAttribute(name) ?? '';
+	const get = (name: string) => attrs[name] ?? '';
 	if (type === 'Grid') {
 		return <GridBody item={item} {...grid} />;
+	}
+	if (cardTypes.includes(type)) {
+		return <span className="card" style={style}><b>{type}</b><small>{element.id}</small></span>;
+	}
+	if (type === 'Panel') {
+		return item.children.length ? null : <span style={style}>{element.id}</span>;
 	}
 	if (type === 'ProgressBar') {
 		const min = Number(get('min')) || 0;

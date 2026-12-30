@@ -10,6 +10,7 @@ import { CaptionInput } from './captionInput';
 import { movable, type Component } from './components';
 import { useDesign } from './designContext';
 import { GridBar } from './gridBar';
+import { AuxiliaryBanner, LayoutBar } from './layoutBar';
 import { findItem } from './formModel';
 import { Distances, DropContainerFrame, formatPixel, Guides, HoverFrame, Marquee, PositionLinks, SelectionFrames } from './overlay';
 import { PositionLinkBar } from './positionLinkBar';
@@ -32,8 +33,13 @@ function saveInput() {
 }
 
 export function DesignCanvas() {
-	const design = useDesign();
-	const { form, selection, selected, active, tool, pages, revealed, writing } = design;
+	const model = useDesign();
+	// Components of the other steps cannot be seen, hit or snapped to.
+	const form = useMemo(() => model.form && (model.form.stepCount > 1 ? { ...model.form, items: model.form.shown } : model.form), [model.form]);
+	const selection = model.selection.filter(item => findItem(form?.items ?? [], item.key));
+	const design = { ...model, form, selection, selected: selection.map(item => item.key), active: selection.at(0) };
+	const auxiliary = form?.isAuxiliaryLayout;
+	const { selected, active, tool, pages, revealed, writing } = design;
 	const theme = useEditorStore(state => state.theme);
 	const [root, setRoot] = useState<ShadowRoot>();
 	const placementHint = useRef<HTMLSpanElement>(null);
@@ -42,7 +48,8 @@ export function DesignCanvas() {
 	const surface = useRef<HTMLDivElement>(null);
 	const { zoom, zoomTo, zoomStep, fitWidth } = useCanvasView(scroller, !!form);
 	const drag = useCanvasDrag(design, zoom);
-	const links = usePositionLink(design, root, zoom);
+	// Linking writes to the tag of the default Layout.
+	const links = usePositionLink(auxiliary ? { ...design, selection: [] } : design, root, zoom);
 	const cells = useGridPointer(design, zoom, root);
 	const marquee = useMarquee(design, zoom, surface);
 	const bound = useMemo(() => new Set([...form?.element.querySelectorAll(':scope > Bind > BindItem') ?? []]
@@ -234,10 +241,12 @@ export function DesignCanvas() {
 				{rect && <span>X {formatPixel(rect.x)}　Y {formatPixel(rect.y)}</span>}
 				<span>{formatPixel(rect?.width ?? form.width)} × {formatPixel(rect?.height ?? form.height)}</span>
 				{tool && <span className="design-hint" role="status">{tool} · 원하는 위치를 클릭해 추가 · Esc 취소</span>}
+				<LayoutBar />
 				<GridBar />
 				<AlignButtons />
 				{!theme && <span className="design-no-theme codicon codicon-info" title="QuickView를 한 번 실행하면 프로젝트 테마가 캔버스에 적용됩니다" />}
 			</div>
+			<AuxiliaryBanner />
 			{form.warnings.size > 0 && <div className="fnx-banner fnx-banner-warn">{[...form.warnings].join(' ')}</div>}
 			{tool && (
 				<span ref={placementHint} className="fnx-placement-hint" hidden aria-hidden="true">
@@ -318,7 +327,7 @@ export function DesignCanvas() {
 								{active && selection.length === 1 && !drag.dragging && !tool && !typing &&
 									<PositionLinks form={form} item={active} links={links} zoom={zoom} />}
 								<SelectionFrames form={form} selection={selection} preview={drag.preview} handle={drag.handle} moving={drag.moving}
-									begin={begin} openMenu={design.openMenu} linkHandle={tool || typing || drag.dragging ? undefined : links.handle} />
+									begin={begin} openMenu={design.openMenu} linkHandle={tool || typing || drag.dragging || auxiliary ? undefined : links.handle} />
 								{typing && <CaptionInput key={typing.key} form={form} item={typing} done={value => {
 									design.setWriting(undefined);
 									if (value !== undefined) {

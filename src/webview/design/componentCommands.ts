@@ -1,11 +1,12 @@
-import { elementRange, insertChildren, moveElement, planAttributes, removeElement } from '../../core/designEdit';
+import { applyPlans, elementRange, insertChildren, moveElement, planAttributes, removeElement } from '../../core/designEdit';
 import { buildGridXml } from '../../core/gridCreate';
 import { zOrderViolation } from '../../core/positionBase';
 import type { TextEditPlan } from '../../core/xfdl';
-import { notify, notifyError, useEditorStore } from '../store';
+import { notify, notifyError } from '../store';
 import { allocator, baseLayout, captionProperty, copyItems, defaults, deletionBlock, indices, inspectable, newComponent, newPage, pasteItems, type Component } from './components';
 import { dropColumn, insertInto } from './datasetTools';
-import { findItem, siblingsOf } from './formModel';
+import { findItem, layoutMembers, panelRoot, siblingsOf } from './formModel';
+import { auxiliaryBlocked, layoutCommands } from './layoutCommands';
 import { renameComponent, renameProblem } from './renameComponent';
 import { asContainer, canReparent, drawingOrder, insertIntoContainer, isContainer, moveBetweenContainers, parentContainer, parentKey, reparentBlock, type ContainerTarget, type DropAnchor } from './reparent';
 import type { DesignModel } from './useDesignModel';
@@ -20,7 +21,10 @@ const noLayout = '기본 Layout이 있는 영역에만 추가할 수 있습니�
 
 /** Edits that add, remove or rename whole components. */
 export function componentCommands(model: DesignModel) {
-	const { xml, form, selection, active, apply, select, setTool, pages, setPages } = model;
+	const { xml, form, selection, active, apply, select, setTool, pages, remap } = model;
+	const { movePanelItem } = layoutCommands(model);
+	/** Step that has to show what is added to the Form. */
+	const stepFor = (target: Element) => form && form.stepCount > 1 && target === form.element ? form.stepIndex : undefined;
 
 	/** Adds components given as source lines, which are indented. Copied ones are one entry, because their line breaks can belong to CDATA. */
 	function insert(parent: Element, path: string, entries: { id: string; lines: string[] }[]) {
@@ -69,25 +73,35 @@ export function componentCommands(model: DesignModel) {
 
 	/** Adds a new component at a point of the Form or of a container. */
 	function place(type: string, x: number, y: number, container?: Component) {
+		if (!form || auxiliaryBlocked(form)) {
+			return;
+		}
 		const [width, height] = defaults.get(type)!;
 		const rect = { x, y, width, height };
-		add(type, container, (id, taborder) => type === 'Grid' ? buildGridXml(id, taborder, rect, newGrid) : newComponent(type, id, taborder, rect));
+		const step = stepFor(container?.element ?? form.element);
+		add(type, container, (id, taborder) => {
+			const xml = type === 'Grid' ? buildGridXml(id, taborder, rect, newGrid) : newComponent(type, id, taborder, rect);
+			return step ? applyPlans(xml, planAttributes(xml, [], type, { positionstep: String(step) })) : xml;
+		});
 	}
 
 	function selectAll() {
 		if (form) {
-			select(form.items.filter(item => defaults.has(item.element.tagName) && item.attrs.visible !== 'false').map(item => item.key));
+			select(form.shown.filter(item => defaults.has(item.element.tagName) && item.attrs.visible !== 'false').map(item => item.key));
 		}
 	}
 
 	const canCopy = Boolean(active && selection.every(item => defaults.has(item.element.tagName) && item.element.parentElement === active.element.parentElement));
+
+	/** A component inside a Panel is copied and pasted beside that Panel. */
+	const outermost = (item: Component) => form ? panelRoot(form, item) : item;
 
 	function copy() {
 		if (!active || !canCopy) {
 			return false;
 		}
 		try {
-			clipboard = { items: copyItems(xml, drawingOrder(selection)), parent: parentKey(active.key), repeats: new Map() };
+			clipboard = { items: copyItems(xml, drawingOrder(selection)), parent: parentKey(outermost(active).key), repeats: new Map() };
 			return true;
 		} catch (error) {
 			notifyError(error, '복사할 수 없습니다.');
@@ -96,11 +110,11 @@ export function componentCommands(model: DesignModel) {
 	}
 
 	function paste() {
-		if (!form || !clipboard) {
+		if (!form || !clipboard || auxiliaryBlocked(form)) {
 			return;
 		}
 		const intoSelection = !active || isContainer(active) || active.element.tagName === 'Tab';
-		const target = intoSelection ? asContainer(form, active, model.selected, pages) : parentContainer(form, active);
+		const target = intoSelection ? asContainer(form, active, model.selected, pages) : parentContainer(form, outermost(active));
 		if (!target) {
 			notify('외부 화면(url)이 연결되었거나 편집할 수 없는 영역에는 붙여 넣을 수 없습니다.', true);
 			return;
@@ -116,7 +130,7 @@ export function componentCommands(model: DesignModel) {
 	}
 
 	function pasteInto(target: ContainerTarget, items: ReturnType<typeof copyItems>, repeat: number, sameParent: boolean) {
-		const entries = pasteItems(target.element, target.layout ?? baseLayout(target.element), items, repeat, sameParent);
+		const entries = pasteItems(target.element, target.layout ?? baseLayout(target.element), items, repeat, sameParent, stepFor(target.element));
 		if (!apply(insertIntoContainer(xml, target, entries.map(entry => entry.xml)))) {
 			return false;
 		}
@@ -125,8 +139,8 @@ export function componentCommands(model: DesignModel) {
 	}
 
 	function duplicate() {
-		const target = form && active && parentContainer(form, active);
-		if (!canCopy || !target) {
+		const target = form && active && parentContainer(form, outermost(active));
+		if (!canCopy || !target || auxiliaryBlocked(form)) {
 			return;
 		}
 		try {
@@ -138,10 +152,11 @@ export function componentCommands(model: DesignModel) {
 
 	function reparent(items: Component[], target: ContainerTarget, offset?: { dx: number; dy: number }, anchor?: DropAnchor) {
 		if (!form || !form.element.contains(target.element) || !items.every(item => form.element.contains(item.element))
-			|| !canReparent(items, target) || parentKey(items[0].key) === target.key) {
+			|| !canReparent(items, target) || parentKey(items[0].key) === target.key || auxiliaryBlocked(form)) {
 			return;
 		}
-		const reason = reparentBlock(items);
+		const reason = items.some(item => item.element.tagName === 'Panel' && item.children.length)
+			? '컴포넌트가 들어 있는 Panel은 다른 영역으로 옮길 수 없습니다. 메뉴의 Panel에서 빼기를 먼저 실행해 주세요.' : reparentBlock(items);
 		if (reason) {
 			notify(reason, true);
 			return;
@@ -150,7 +165,7 @@ export function componentCommands(model: DesignModel) {
 			const { edits, paths } = moveBetweenContainers(xml, form, items, target, offset, anchor);
 			if (apply(edits)) {
 				const keys = new Map(paths.map(({ key, id }) => [key, target.key + '/' + id]));
-				remapState(keys);
+				remap(keys);
 				select(items.map(item => keys.get(item.key)!));
 				return true;
 			}
@@ -174,7 +189,7 @@ export function componentCommands(model: DesignModel) {
 	}
 
 	function remove(targets = selection) {
-		if (!targets.length || !targets.every(item => inspectable(item.element.tagName))) {
+		if (!targets.length || !targets.every(item => inspectable(item.element.tagName)) || auxiliaryBlocked(form)) {
 			return;
 		}
 		const reason = deletionBlock(targets);
@@ -192,7 +207,7 @@ export function componentCommands(model: DesignModel) {
 
 	function cut() {
 		// Components that cannot be deleted must not replace the clipboard. `remove` explains why.
-		if (selection.length && (deletionBlock(selection) || copy())) {
+		if (selection.length && !auxiliaryBlocked(form) && (deletionBlock(selection) || copy())) {
 			remove();
 		}
 	}
@@ -229,7 +244,7 @@ export function componentCommands(model: DesignModel) {
 			const { edits, notice } = renameComponent(xml, form.element, item, to);
 			if (apply(edits)) {
 				const next = item.key.slice(0, item.key.lastIndexOf('/') + 1) + to;
-				remapState(new Map([[item.key, next]]));
+				remap(new Map([[item.key, next]]));
 				select([next]);
 				notify(notice);
 			}
@@ -238,28 +253,21 @@ export function componentCommands(model: DesignModel) {
 		}
 	}
 
-	function remapState(keys: Map<string, string>) {
-		function move(key: string) {
-			for (const [from, to] of keys) {
-				if (key === from || key.startsWith(from + '/')) {
-					return to + key.slice(from.length);
-				}
-			}
-			return key;
-		}
-		setPages(Object.fromEntries(Object.entries(pages).map(([tab, page]) => [move(tab), move(page)])));
-		useEditorStore.setState(({ gridFormats }) => ({
-			gridFormats: Object.fromEntries(Object.entries(gridFormats).map(([grid, format]) => [move(grid), format])),
-		}));
-	}
-
-	/** Changes the drawing order, which is the order of the tags in the Layout. */
+	/** Changes the drawing order, which is the order of the tags in the Layout. A Panel has its own list. */
 	function reorder(item: Component, target: Component | undefined, position: 'before' | 'after') {
-		const edits = target ? moveElement(xml, indices(item.element), indices(target.element), position) : [];
-		if (!edits.length || !form || !target) {
+		if (!form || !target || auxiliaryBlocked(form)) {
 			return;
 		}
-		const siblings = siblingsOf(form, item.key);
+		const panel = item.panelParent && item.panelParent === target.panelParent ? findItem(form.items, item.panelParent) : undefined;
+		if (panel) {
+			movePanelItem(panel, item.element.id, target.element.id, position);
+			return;
+		}
+		const edits = moveElement(xml, indices(item.element), indices(target.element), position);
+		if (!edits.length) {
+			return;
+		}
+		const siblings = layoutMembers(form, item);
 		const nodes = siblings.map(({ element, attrs }) => ({ id: element.id, attrs }));
 		const reason = zOrderViolation(nodes, siblings.indexOf(item), siblings.indexOf(target), position);
 		if (reason) {
@@ -280,6 +288,9 @@ export function componentCommands(model: DesignModel) {
 	}
 
 	function addPage(tab: Component) {
+		if (auxiliaryBlocked(form)) {
+			return;
+		}
 		const used = new Set(tab.children.map(page => page.element.id));
 		let n = 1;
 		while (used.has('Tabpage' + n)) {

@@ -1,11 +1,13 @@
 import { useDeferredValue, useMemo, useState } from 'react';
 import { planAttributes } from '../../core/designEdit';
+import { planUpdateLayout } from '../../core/layoutEdit';
 import type { TextEditPlan } from '../../core/xfdl';
 import { sourceEditor } from '../editor/handles';
-import { currentText, notify, useEditorStore } from '../store';
+import { currentText, notify, notifyError, useEditorStore } from '../store';
 import { indices, type Component } from './components';
 import { datasetsOf } from './datasetTools';
 import { ancestorKeys, findItem, parseForm } from './formModel';
+import { planComponentChanges, type Values } from './layoutCommands';
 import { gridControls } from './propertyModel';
 import { useOpenDataset } from './useOpenDataset';
 
@@ -21,11 +23,14 @@ export function useDesignModel() {
 	const setGridCells = useEditorStore(state => state.setGridCells);
 	const gridFormats = useEditorStore(state => state.gridFormats);
 	const setGridFormat = useEditorStore(state => state.setGridFormat);
+	const layoutName = useEditorStore(state => state.activeLayout);
+	const stepIndex = useEditorStore(state => state.activeStep);
+	const setActiveStep = useEditorStore(state => state.setActiveStep);
 	const latest = useMemo(() => text.replace(/\r\n/g, '\n'), [text]);
 	// Typing in Source must not wait for the panels to parse the form.
 	const deferred = useDeferredValue(latest);
 	const xml = visible ? latest : deferred;
-	const form = useMemo(() => parseForm(xml), [xml]);
+	const form = useMemo(() => parseForm(xml, { layoutName, stepIndex }), [xml, layoutName, stepIndex]);
 	const globals = project?.globalDatasets;
 	const datasets = useMemo(() => form ? datasetsOf(form.element, globals) : [], [form, globals]);
 
@@ -60,26 +65,35 @@ export function useDesignModel() {
 		return ok;
 	}
 
-	function change(item: Component, values: Record<string, string | undefined>) {
-		return apply(planAttributes(xml, indices(item.element), item.element.tagName, values));
-	}
-
-	/** Sets the same attributes on every selected component in one Undo step. */
-	function changeAll(values: Record<string, string | undefined>) {
-		return apply(selection.flatMap(({ element }) => planAttributes(xml, indices(element), element.tagName, values)));
-	}
-
-	/** Changes the Form itself. Its size can be written on the Form, on the Layout, or on both. */
-	function changeForm(values: Record<string, string | undefined>) {
+	/** Changes attributes of components in one Undo step, in the Layout that is shown. */
+	function changeItems(changes: ReadonlyMap<Component, Values>, join = false) {
 		if (!form) {
 			return false;
 		}
-		const layout = form.element.querySelector(':scope > Layouts > Layout');
-		const sizes = Object.entries(values).filter(([name]) => ['width', 'height'].includes(name) && layout?.hasAttribute(name));
-		const own = Object.entries(values).filter(([name]) => form.element.hasAttribute(name) || !sizes.some(([size]) => size === name));
+		try {
+			return apply(planComponentChanges(xml, form, changes), join);
+		} catch (error) {
+			notifyError(error, '컴포넌트를 수정할 수 없습니다.');
+			return false;
+		}
+	}
+
+	const change = (item: Component, values: Values) => changeItems(new Map([[item, values]]));
+
+	/** Sets the same attributes on every selected component. */
+	const changeAll = (values: Values) => changeItems(new Map(selection.map(item => [item, values])));
+
+	/** Changes the Form itself. Its size can be written on the Form, on the Layout, or on both. An auxiliary Layout has its own size. */
+	function changeForm(values: Values) {
+		if (!form) {
+			return false;
+		}
+		const layout = form.activeLayout?.element;
+		const sizes = Object.entries(values).filter(([name]) => ['width', 'height'].includes(name) && (form.isAuxiliaryLayout || layout?.hasAttribute(name)));
+		const own = Object.entries(values).filter(([name]) => (!form.isAuxiliaryLayout && form.element.hasAttribute(name)) || !sizes.some(([size]) => size === name));
 		return apply([
 			...planAttributes(xml, indices(form.element), 'Form', Object.fromEntries(own)),
-			...layout && sizes.length ? planAttributes(xml, indices(layout), 'Layout', Object.fromEntries(sizes)) : [],
+			...layout && sizes.length ? planUpdateLayout(xml, indices(layout), Object.fromEntries(sizes)) : [],
 		]);
 	}
 
@@ -91,8 +105,28 @@ export function useDesignModel() {
 		if (item) {
 			const keys = [...ancestorKeys(item.key), item.key];
 			setPages({ ...pages, ...Object.fromEntries(keys.slice(1).map((key, index) => [keys[index], key])) });
+			const step = form?.items.find(({ key }) => keys.includes(key))?.step ?? -1;
+			if (form && step !== -1 && step !== form.stepIndex) {
+				setActiveStep(step);
+			}
 		}
 		setRevealed({ key: item?.key });
+	}
+
+	/** Follows components whose key changed, so that their open pages and Grid formats stay. */
+	function remap(keys: Map<string, string>) {
+		function move(key: string) {
+			for (const [from, to] of keys) {
+				if (key === from || key.startsWith(from + '/')) {
+					return to + key.slice(from.length);
+				}
+			}
+			return key;
+		}
+		setPages(Object.fromEntries(Object.entries(pages).map(([tab, page]) => [move(tab), move(page)])));
+		useEditorStore.setState(({ gridFormats }) => ({
+			gridFormats: Object.fromEntries(Object.entries(gridFormats).map(([grid, format]) => [move(grid), format])),
+		}));
 	}
 
 	/** Opens the component menu, for the selection when it includes the item. `cells` keeps the selected Grid cells. */
@@ -124,7 +158,7 @@ export function useDesignModel() {
 		select, reveal, revealed,
 		tool, setTool, pages, setPages, opened, openDataset, dropped, setDropped, writing, setWriting, menu, setMenu, openMenu,
 		gridCells, setGridCells, gridFormats, setGridFormat, cellsEditor, setCellsEditor, contentsEditor, setContentsEditor,
-		apply, change, changeAll, changeForm, objectFor, objectForTag,
+		apply, change, changeAll, changeItems, changeForm, remap, objectFor, objectForTag,
 	};
 }
 

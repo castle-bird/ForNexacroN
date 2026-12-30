@@ -1,6 +1,7 @@
 import type { PointerEvent } from 'react';
 import type { Rect } from '../../core/layout';
 import { isEventName } from '../../core/eventHandler';
+import { isFluidType } from '../../core/fluidLayout';
 import { classNames } from '../../core/xcss';
 import { defaults, listFields, movable, type Component } from './components';
 import { inlineStyle } from './componentStyle';
@@ -24,14 +25,14 @@ export function CanvasItems({ items, ...shared }: {
 }) {
 	const { selected, select, preview, bound, begin, over, pages, openPage, grid } = shared;
 	return items.map(item => {
-		const { element, children } = item;
+		const { element, children, attrs } = item;
 		const rect = preview?.get(item.key) ?? item.rect;
-		if (element.getAttribute('visible') === 'false') {
+		if (attrs.visible === 'false') {
 			return null;
 		}
 		const type = element.tagName;
 		const supported = defaults.has(type);
-		const style = inlineStyle(item.attrs);
+		const style = inlineStyle(attrs);
 		const list = listFields[type];
 		return (
 			<div
@@ -39,11 +40,11 @@ export function CanvasItems({ items, ...shared }: {
 				data-component={element.id}
 				data-path={item.key}
 				data-container={type === 'Div' || type === 'PopupDiv' || undefined}
-				data-checked={type === 'CheckBox' && ['true', '1'].includes(item.attrs.value)}
+				data-checked={type === 'CheckBox' && ['true', '1'].includes(attrs.value)}
 				data-movable={movable(item)}
 				onPointerDown={event => begin(event, item)}
-				data-status={element.getAttribute('enable') === 'false' ? 'disabled' : 'enabled'}
-				className={[supported ? type : 'placeholder', ...classNames(item.attrs.cssclass)].join(' ')}
+				data-status={attrs.enable === 'false' ? 'disabled' : 'enabled'}
+				className={[supported ? type : 'placeholder', ...classNames(attrs.cssclass)].join(' ')}
 				role="button"
 				aria-label={element.id}
 				aria-pressed={selected.includes(item.key)}
@@ -67,7 +68,8 @@ export function CanvasItems({ items, ...shared }: {
 				{supported ? <ComponentBody item={item} style={style.text} grid={grid} /> : <span>{type + ' · ' + element.id}</span>}
 				{type === 'Tab' ? <TabPages tab={item} page={activePage(item, selected, pages)} {...shared} />
 					: children.length > 0 && <CanvasItems items={children} {...shared} />}
-				<Marks bound={bound.has(item.path) || list !== undefined && Boolean(item.attrs[list.dataset])} attrs={item.attrs} />
+				{type === 'Panel' && <em className="panel-type">{isFluidType(attrs.type) ? attrs.type : 'horizontal'}</em>}
+				<Marks bound={bound.has(item.path) || list !== undefined && Boolean(attrs[list.dataset])} attrs={attrs} />
 			</div>
 		);
 	});

@@ -39,6 +39,10 @@ interface EditorState {
 	selected: string[];
 	/** Selected cells of the selected Grid. The first one is the anchor of a range. */
 	gridCells: GridCellRef[];
+	/** Name of the Layout that the canvas shows. Empty for the default one. */
+	activeLayout: string;
+	/** Step of that Layout. */
+	activeStep: number;
 	/** Format shown on the canvas for each Grid. Without an entry it is the one that the runtime shows first. */
 	gridFormats: Record<string, string>;
 	activeTab: EditorTab;
@@ -52,6 +56,8 @@ interface EditorState {
 	setSelected: (keys: string[]) => void;
 	setGridCells: (cells: GridCellRef[]) => void;
 	setGridFormat: (gridKey: string, formatId: string) => void;
+	setActiveLayout: (name: string) => void;
+	setActiveStep: (step: number) => void;
 	setActiveTab: (tab: EditorTab) => void;
 	setErrorBanner: (message?: string) => void;
 	setView: (values: Partial<ViewSettings>) => void;
@@ -67,6 +73,8 @@ export const useEditorStore = create<EditorState>(set => ({
 	view: defaultViewSettings,
 	selected: [],
 	gridCells: [],
+	activeLayout: '',
+	activeStep: 0,
 	gridFormats: {},
 	activeTab: 'source',
 	inspectorTab: 'Property',
@@ -81,6 +89,8 @@ export const useEditorStore = create<EditorState>(set => ({
 		gridFormats: { ...gridFormats, [gridKey]: formatId },
 		gridCells: gridCells.some(cell => cell.gridKey === gridKey && cell.formatId !== formatId) ? [] : gridCells,
 	})),
+	setActiveLayout: activeLayout => set({ activeLayout, activeStep: 0, gridCells: [] }),
+	setActiveStep: activeStep => set({ activeStep, gridCells: [] }),
 	setActiveTab: activeTab => set({ activeTab }),
 	setErrorBanner: errorBanner => set({ errorBanner }),
 	setView: values => {
@@ -105,6 +115,9 @@ export function currentText({ doc, draft }: EditorState) {
 	return draft && (draft.version === undefined || draft.version > (doc?.version ?? 0)) ? draft.text : doc?.text;
 }
 
+/** A document keeps the ID of its Form while it is edited. */
+const formId = (doc?: DocumentPayload) => /<Form\b[^>]*?\sid\s*=\s*(["'])(.*?)\1/.exec(doc?.text ?? '')?.[2];
+
 function receive(message: ToWebview) {
 	const set = useEditorStore.setState;
 	switch (message.type) {
@@ -112,6 +125,7 @@ function receive(message: ToWebview) {
 			set(state => ({
 				doc: message,
 				activeTab: state.doc ? state.activeTab : message.isFdl ? 'design' : message.hasScriptBlock ? 'script' : 'source',
+				...formId(state.doc) !== formId(message) && { activeLayout: '', activeStep: 0 },
 			}));
 			break;
 		case 'codeAck':

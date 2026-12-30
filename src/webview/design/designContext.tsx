@@ -6,6 +6,7 @@ import { indices } from './components';
 import { datasetCommands } from './datasetCommands';
 import { eventCommands } from './eventCommands';
 import { gridCommands } from './gridCommands';
+import { layoutCommands } from './layoutCommands';
 import { positionCommands } from './positionCommands';
 import { useDesignModel, type DesignModel } from './useDesignModel';
 import { useDesignShortcuts } from './useDesignShortcuts';
@@ -26,6 +27,7 @@ function createDesign(model: DesignModel) {
 		...eventCommands(model),
 		...grid,
 		...positionCommands(model),
+		...layoutCommands(model),
 		openSource,
 		/** Shows the tag of the selected Grid cell or component. */
 		openSelectedSource: () => openSource(grid.sourceElement()),

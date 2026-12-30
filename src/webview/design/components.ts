@@ -1,5 +1,6 @@
-import { applyPlans, coordinates, elementRange, planAttributes, positionChanges, referenceOf, validPosition } from '../../core/designEdit';
+import { applyPlans, coordinates, elementRange, planAttributes, positionChanges, referenceOf, removeElement, validPosition } from '../../core/designEdit';
 import type { Rect } from '../../core/layout';
+import { parsePanelItems } from '../../core/layoutEdit';
 
 export const defaults = new Map<string, [number, number]>([
 	['Button', [100, 32]], ['Static', [100, 28]], ['Edit', [140, 28]], ['MaskEdit', [140, 28]],
@@ -9,7 +10,13 @@ export const defaults = new Map<string, [number, number]>([
 	['ImageViewer', [100, 100]], ['ProgressBar', [200, 16]], ['Menu', [400, 28]], ['FileUpload', [280, 28]], ['FileDownload', [120, 32]],
 	['WebBrowser', [300, 200]], ['TextField', [250, 60]], ['MultiLineTextField', [250, 90]], ['DateField', [250, 60]],
 	['SpinField', [250, 60]], ['SelectField', [250, 60]],
+	['Panel', [300, 120]], ['ListView', [320, 180]], ['DateRangePicker', [260, 60]],
+	['BasicChart', [360, 240]], ['BubbleChart', [360, 240]], ['GaugeChart', [240, 200]], ['PieChart', [280, 240]], ['RadarChart', [280, 240]],
+	['VideoPlayer', [320, 200]], ['Sketch', [240, 180]], ['GoogleMap', [320, 220]],
 ]);
+
+/** Components that the canvas shows as a card with their type and ID. */
+export const cardTypes = ['ListView', 'DateRangePicker', 'BasicChart', 'BubbleChart', 'GaugeChart', 'PieChart', 'RadarChart', 'VideoPlayer', 'Sketch', 'GoogleMap'];
 
 // Attributes that connect a component to a list Dataset.
 const items = { dataset: 'innerdataset', columns: ['codecolumn', 'datacolumn'] };
@@ -45,7 +52,16 @@ export interface Component {
 	children: Component[];
 	parent: { width: number; height: number };
 	siblings: Map<string, Rect>;
+	/** What the shown Layout gives it: the default attributes with the overrides of an auxiliary Layout on top. */
 	attrs: Record<string, string>;
+	/** The tag in the auxiliary Layout, when that one is shown and overrides this component. */
+	overrideElement?: Element;
+	/** Step that shows a component of the Form, or -1 for every step. */
+	step?: number;
+	/** A Fluid Layout or a Panel decides the position. */
+	fluidChild?: boolean;
+	/** Key of the Panel that shows it. Its tag and its runtime path stay beside the Panel. */
+	panelParent?: string;
 }
 
 /** The attribute that holds the caption of a component, if it has one. */
@@ -55,7 +71,7 @@ export function captionProperty(type: string) {
 
 export function movable(item: Component) {
 	const { attrs } = item;
-	return defaults.has(item.element.tagName)
+	return !item.fluidChild && defaults.has(item.element.tagName)
 		&& [attrs.left, attrs.width, attrs.right].filter(Boolean).length === 2
 		&& [attrs.top, attrs.height, attrs.bottom].filter(Boolean).length === 2
 		&& coordinates.every(key => !attrs[key] || validPosition(attrs[key]));
@@ -86,7 +102,7 @@ export function indices(node: Element): number[] {
 }
 
 export function baseLayout(parent: Element) {
-	return parent.querySelector(':scope > Layouts > Layout:not([name]), :scope > Layouts > Layout[name=""]');
+	return parent.querySelector(':scope > Layouts > Layout:not([name]), :scope > Layouts > Layout[name=""], :scope > Layouts > Layout[name=default]');
 }
 
 export function allocator(layout: Element | null, scope?: Element, preferred: string[] = []) {
@@ -124,7 +140,19 @@ export function newComponent(type: string, id: string, tab: string, rect: Rect) 
 	if (type === 'Tab') {
 		return start + ' tabindex="0"><Tabpages>' + newPage('Tabpage1') + newPage('Tabpage2') + '</Tabpages></Tab>';
 	}
+	if (type === 'Panel') {
+		return start + ' type="horizontal"><Contents/></Panel>';
+	}
 	return start + '/>';
+}
+
+/** A copied Panel shows the components that were copied with it. The others stay with the first Panel. */
+function relinkPanel(xml: string, names: ReadonlyMap<string, Identity>) {
+	return parsePanelItems(xml, []).reduceRight((text, { componentid, path }) => {
+		const copy = names.get(componentid);
+		const removal = copy ? undefined : removeElement(text, path, 'PanelItem');
+		return applyPlans(text, copy ? planAttributes(text, path, 'PanelItem', { componentid: copy.id }) : removal ? [removal] : []);
+	}, xml);
 }
 
 export function copyItems(text: string, items: Component[]) {
@@ -142,16 +170,16 @@ export function copyItems(text: string, items: Component[]) {
 type CopiedItem = ReturnType<typeof copyItems>[number];
 type Identity = ReturnType<ReturnType<typeof allocator>>;
 
-export function pasteItems(parent: Element, layout: Element | null, clipboard: CopiedItem[], repeat: number, sameParent: boolean) {
+export function pasteItems(parent: Element, layout: Element | null, clipboard: CopiedItem[], repeat: number, sameParent: boolean, step?: number) {
 	const allocate = allocator(layout, parent);
 	const delta = 12 * (repeat + 1);
 	const x = sameParent ? 0 : Math.min(...clipboard.map(item => item.rect.x));
 	const y = sameParent ? 0 : Math.min(...clipboard.map(item => item.rect.y));
-	return placeItems(clipboard, clipboard.map(({ rect }) => ({ ...rect, x: rect.x + delta - x, y: rect.y + delta - y })), type => allocate(type), sameParent);
+	return placeItems(clipboard, clipboard.map(({ rect }) => ({ ...rect, x: rect.x + delta - x, y: rect.y + delta - y })), type => allocate(type), sameParent, step);
 }
 
-/** Rewrites only the opening tags of copied fragments, leaving their contents intact. */
-export function placeItems(items: CopiedItem[], rects: Rect[], allocate: (type: string, id: string) => Identity, sameParent: boolean) {
+/** Rewrites only the opening tags of copied fragments, leaving their contents intact. `step` is the one that has to show them. */
+export function placeItems(items: CopiedItem[], rects: Rect[], allocate: (type: string, id: string) => Identity, sameParent: boolean, step?: number) {
 	const names = new Map(items.map(item => [item.id, allocate(item.type, item.id)]));
 	const moving = new Set(names.keys());
 	const positions = new Map(items.map((item, index) => [item.id, { before: item.rect, after: rects[index] }]));
@@ -200,11 +228,15 @@ export function placeItems(items: CopiedItem[], rects: Rect[], allocate: (type: 
 				values[key] = Number.isFinite(pixels) && (!reference || extent !== undefined) ? String(pixels) : undefined;
 			}
 		}
+		if (step !== undefined && item.attrs.positionstep !== '-1') {
+			values.positionstep = step ? String(step) : undefined;
+		}
 		const edits = planAttributes(item.xml, [], item.type, { ...identity, ...values });
 		if (!edits.length) {
 			throw new Error('컴포넌트의 원문을 수정할 수 없습니다. Source에서 확인해 주세요.');
 		}
-		return { id: identity.id, xml: applyPlans(item.xml, edits) };
+		const xml = applyPlans(item.xml, edits);
+		return { id: identity.id, xml: item.type === 'Panel' ? relinkPanel(xml, names) : xml };
 	});
 }
 
@@ -223,7 +255,8 @@ export function deletionBlock(items: Component[], moving = false) {
 		?? [...scope.querySelectorAll('PanelItem')].find(node => node.closest('Layout')?.parentElement?.parentElement === scope
 			&& ids.has(node.getAttribute('componentid') ?? '') && !items.some(item => item.element.contains(node)));
 	if (user) {
-		return (user.parentElement?.parentElement?.id || user.tagName) + '에서 이 컴포넌트를 사용 중입니다. Source에서 ' + user.tagName + '을 먼저 정리해 주세요.';
+		return (user.parentElement?.parentElement?.id || user.tagName) + '에서 이 컴포넌트를 사용 중입니다. '
+			+ (user.tagName === 'PanelItem' ? '메뉴의 Panel에서 빼기를 먼저 실행해 주세요.' : 'Source에서 ' + user.tagName + '을 먼저 정리해 주세요.');
 	}
 	for (const node of scope.querySelectorAll(':scope > Layouts > Layout > *')) {
 		if (node.parentElement === layout && ids.has(node.id)) {
