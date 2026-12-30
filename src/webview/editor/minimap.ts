@@ -69,8 +69,7 @@ const minimapPlugin = ViewPlugin.fromClass(class {
 	tileRows = 0;
 	/** 그림을 다시 그려야 함(문서·테마·오류·크기가 바뀜) */
 	stale = true;
-	/** 스크롤바 폭·기본 글자색: 크기·테마가 바뀔 때만 잰다(스크롤마다 레이아웃·스타일 계산을 하지 않게) */
-	scrollbar = 0;
+	/** 기본 글자색: 크기·테마가 바뀔 때만 잰다(스크롤마다 레이아웃·스타일 계산을 하지 않게) */
 	textColor = '';
 	/** 입력 중(이 시각까지)에는 그림을 새로 그리지 않고 있던 것을 쓴다: 키마다 높이·화면 범위가 바뀌어 그리기가 불려도 */
 	typingUntil = 0;
@@ -153,10 +152,9 @@ const minimapPlugin = ViewPlugin.fromClass(class {
 			this.dom.style.setProperty('--minimap-surface', getComputedStyle(v.dom).backgroundColor);
 			const css = getComputedStyle(this.dom);
 			for (const kind of ['added', 'modified', 'deleted'] as const) { this.changeColors[kind] = css.getPropertyValue(`--minimap-${kind}`).trim(); }
-			// 스크롤바 왼쪽, 스크롤 영역 높이만(위 검색창 같은 패널을 가리지 않게). 스크롤바 폭은 테마·OS마다 다름
+			// 코드 영역(.cm-scroller) 오른쪽 바깥에 독립 배치해 긴 줄·커서가 미니맵에 가리지 않게 한다
 			const sc = v.scrollDOM;
-			this.scrollbar = sc.offsetWidth - sc.clientWidth;
-			Object.assign(this.dom.style, { right: `${this.scrollbar}px`, top: `${sc.offsetTop}px`, bottom: `${v.dom.clientHeight - sc.offsetTop - sc.offsetHeight}px` });
+			Object.assign(this.dom.style, { right: '0px', top: `${sc.offsetTop}px`, bottom: `${v.dom.clientHeight - sc.offsetTop - sc.offsetHeight}px` });
 		}
 		const { offset, start, rows, sliderTop, sliderHeight, lines } = this.layout();
 		this.offset = offset;
@@ -367,5 +365,5 @@ function problemsOf(state: EditorView['state']) {
 	return sig;
 }
 
-/** 켜면: 미니맵 + 그 폭만큼 내용 오른쪽 여백(줄바꿈도 그 앞에서) */
-export const minimap = [minimapPlugin, EditorView.theme({ '.cm-scroller': { paddingRight: `${MINIMAP_WIDTH}px` } })];
+/** 켜면: 미니맵 + 그 폭만큼 스크롤 영역을 줄여 코드·커서와 미니맵이 겹치지 않게 한다 */
+export const minimap = [minimapPlugin, EditorView.theme({ '.cm-scroller': { marginRight: `${MINIMAP_WIDTH}px` } })];

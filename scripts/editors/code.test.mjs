@@ -112,4 +112,13 @@ export default async function (page) {
 	assert.deepEqual(await formats(), [['inner', 'Format ID']]);
 	await page.keyboard.press('Escape');
 	await complete('this.Grid00.formatid = "', 'default');
+
+	// Minimap must sit outside .cm-scroller so long lines and the cursor are never covered.
+	const layout = await page.evaluate(() => {
+		const scroller = document.querySelector('[data-testid="editor-script"] .cm-scroller').getBoundingClientRect();
+		const map = document.querySelector('[data-testid="editor-script"] .cm-minimap').getBoundingClientRect();
+		return { scrollerRight: Math.round(scroller.right), mapLeft: Math.round(map.left), mapWidth: Math.round(map.width) };
+	});
+	assert.ok(layout.mapWidth > 0, 'minimap should be visible');
+	assert.ok(layout.scrollerRight <= layout.mapLeft + 1, `scroller (${layout.scrollerRight}) overlapped minimap (${layout.mapLeft})`);
 }
