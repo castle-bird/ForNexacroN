@@ -11,19 +11,24 @@ import { useDesignModel, type DesignModel } from './useDesignModel';
 import { useDesignShortcuts } from './useDesignShortcuts';
 
 function createDesign(model: DesignModel) {
+	const grid = gridCommands(model);
+	/** Shows the tag of an element, or of the Form, in Source. */
+	function openSource(element = model.form?.element) {
+		if (element) {
+			const range = elementRange(model.xml, indices(element), element.tagName);
+			showSource(model.xml, range?.start ?? 0, range?.end);
+		}
+	}
 	return {
 		...model,
 		...componentCommands(model),
 		...datasetCommands(model),
 		...eventCommands(model),
-		...gridCommands(model),
+		...grid,
 		...positionCommands(model),
-		/** Shows the tag of an element, or of the Form, in Source. */
-		openSource(element = model.form?.element) {
-			if (element) {
-				showSource(model.xml, elementRange(model.xml, indices(element), element.tagName)?.start ?? 0);
-			}
-		},
+		openSource,
+		/** Shows the tag of the selected Grid cell or component. */
+		openSelectedSource: () => openSource(grid.sourceElement()),
 	};
 }
 

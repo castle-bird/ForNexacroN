@@ -4,6 +4,7 @@ import { isEventName } from '../../core/eventHandler';
 import { classNames } from '../../core/xcss';
 import { defaults, listFields, movable, type Component } from './components';
 import { inlineStyle } from './componentStyle';
+import type { GridOverlay } from './gridRenderer';
 import { ComponentBody } from './renderers';
 
 export function CanvasItems({ items, ...shared }: {
@@ -18,8 +19,10 @@ export function CanvasItems({ items, ...shared }: {
 	over?: string;
 	pages: Record<string, string>;
 	openPage: (tab: Component, page: Component) => void;
+	/** What the pointer is doing inside a Grid. */
+	grid: GridOverlay;
 }) {
-	const { selected, select, preview, bound, begin, over, pages, openPage } = shared;
+	const { selected, select, preview, bound, begin, over, pages, openPage, grid } = shared;
 	return items.map(item => {
 		const { element, children } = item;
 		const rect = preview?.get(item.key) ?? item.rect;
@@ -61,7 +64,7 @@ export function CanvasItems({ items, ...shared }: {
 					}
 				}}
 			>
-				{supported ? <ComponentBody element={element} style={style.text} /> : <span>{type + ' · ' + element.id}</span>}
+				{supported ? <ComponentBody item={item} style={style.text} grid={grid} /> : <span>{type + ' · ' + element.id}</span>}
 				{type === 'Tab' ? <TabPages tab={item} page={activePage(item, selected, pages)} {...shared} />
 					: children.length > 0 && <CanvasItems items={children} {...shared} />}
 				<Marks bound={bound.has(item.path) || list !== undefined && Boolean(item.attrs[list.dataset])} attrs={item.attrs} />

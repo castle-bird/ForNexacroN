@@ -13,9 +13,9 @@ export function GridBindDialog() {
 }
 
 function BindOptions({ grid, dataset }: { grid: Component; dataset: DatasetSummary }) {
-	const { bindGrid, closeGridBind } = useDesign();
+	const { bindGrid, closeGridBind, gridFormats } = useDesign();
 	const count = dataset.columns.length;
-	const content = hasGridContent(grid.element);
+	const content = hasGridContent(grid.element, gridFormats[grid.key]);
 	const [mode, setMode] = useState<GridBindMode>(content || !count ? 'bind' : 'new');
 	const [summary, setSummary] = useState(false);
 	const { titleProps, resizeHandles, popupProps } = usePopupWindow({ onClose: closeGridBind, autoHeight: true });

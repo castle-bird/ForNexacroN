@@ -10,6 +10,7 @@ import './styles/palette.css';
 import './styles/properties.css';
 import './styles/tree.css';
 import './styles/popup.css';
+import './styles/gridPopup.css';
 import './styles/jsapi.css';
 import './styles/links.css';
 import './styles/editor.css';
@@ -26,6 +27,7 @@ import { useEditorStore } from './store';
 import { ComponentMenu } from './ui/componentMenu';
 import { DatasetPopup } from './ui/datasetWindow';
 import { GridBindDialog } from './ui/gridBindDialog';
+import { GridPopups } from './ui/gridPopups';
 import { useLinkKeys } from './ui/linkedFile';
 import { Toast } from './ui/toast';
 
@@ -60,6 +62,7 @@ function App() {
 			</Group>
 			<DatasetPopup />
 			<GridBindDialog />
+			<GridPopups />
 			<ComponentMenu />
 			<Toast />
 		</DesignProvider>

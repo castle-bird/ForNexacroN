@@ -121,11 +121,6 @@ export function newComponent(type: string, id: string, tab: string, rect: Rect) 
 	if (type === 'Tab') {
 		return start + ' tabindex="0"><Tabpages>' + newPage('Tabpage1') + newPage('Tabpage2') + '</Tabpages></Tab>';
 	}
-	if (type === 'Grid') {
-		return start + '><Formats><Format id="default"><Columns><Column size="120"/></Columns>' +
-			'<Rows><Row band="head" size="28"/><Row size="24"/></Rows><Band id="head"><Cell text="Column0"/></Band>' +
-			'<Band id="body"><Cell/></Band></Format></Formats></Grid>';
-	}
 	return start + '/>';
 }
 

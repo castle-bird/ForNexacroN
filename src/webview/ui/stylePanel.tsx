@@ -3,7 +3,7 @@ import { useState, type ReactNode } from 'react';
 import { clsx } from 'clsx';
 import type { MetaEnumValue } from '../../core/metainfoTypes';
 import { classNames, matchStyles, propertyOf, type StyleMatch, type XcssFile } from '../../core/xcss';
-import { mixedValue, sharedClasses, styleFields, type PropertyField, type Target } from '../design/propertyModel';
+import { mixedValue, sharedClasses, styleFields, styleType, type PropertyField, type Target } from '../design/propertyModel';
 import { openFile } from '../navigation';
 import { ValueCell } from './valueCell';
 
@@ -146,7 +146,7 @@ export function StylePanel({ target, targets, enums, files, change }: {
 	const [{ tag, attrs }] = targets;
 	const single = targets.length === 1;
 	const classes = [...new Set(targets.map(target => target.attrs.cssclass ?? ''))];
-	const matches = single ? withOverrides(matchStyles(files, tag, classNames(attrs.cssclass)), attrs) : [];
+	const matches = single ? withOverrides(matchStyles(files, styleType(tag), classNames(attrs.cssclass)), attrs) : [];
 	const theme = new Map<string, string>();
 	for (const [name, value] of matches.filter(match => !match.part && !match.state).flatMap(match => match.values)) {
 		if (!theme.has(propertyOf(name))) {
@@ -172,7 +172,7 @@ export function StylePanel({ target, targets, enums, files, change }: {
 			{single && (
 				<Section title={'적용되는 XCSS 규칙 ' + own.length}>
 					{own.length ? <Rules matches={own} />
-						: <p className="style-css-empty">{files.length ? '이 컴포넌트에 적용되는 규칙이 없습니다.' : '프로젝트의 테마 파일을 찾지 못했습니다.'}</p>}
+						: <p className="style-css-empty">{files.length ? (tag === 'Cell' ? '이 셀' : '이 컴포넌트') + '에 적용되는 규칙이 없습니다.' : '프로젝트의 테마 파일을 찾지 못했습니다.'}</p>}
 				</Section>
 			)}
 			{parts.length > 0 && <Section title={'내부 요소 규칙 ' + parts.length} start={false}><Rules matches={parts} /></Section>}

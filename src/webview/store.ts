@@ -1,4 +1,5 @@
 import { create } from 'zustand';
+import type { GridBand } from '../core/gridModel';
 import type { LinkTarget } from '../core/links';
 import type { SdkMetaIndex } from '../core/metainfoTypes';
 import type { XcssFile } from '../core/xcss';
@@ -8,6 +9,15 @@ import { post } from './host';
 
 export type EditorTab = 'script' | 'source' | 'design' | LinkTarget;
 export type InspectorTab = 'Property' | 'Event' | 'Bind' | 'Style';
+
+/** A Grid cell by its place. The document can change, so it never holds an element or its index. */
+export interface GridCellRef {
+	gridKey: string;
+	formatId: string;
+	band: GridBand;
+	col: number;
+	row: number;
+}
 
 interface EditorState {
 	codeTheme: import('../core/codeTheme').CodeThemeState;
@@ -27,6 +37,10 @@ interface EditorState {
 	view: ViewSettings;
 	/** Selected component keys. Kept here so the selection survives a tab change. */
 	selected: string[];
+	/** Selected cells of the selected Grid. The first one is the anchor of a range. */
+	gridCells: GridCellRef[];
+	/** Format shown on the canvas for each Grid. Without an entry it is the one that the runtime shows first. */
+	gridFormats: Record<string, string>;
 	activeTab: EditorTab;
 	inspectorTab: InspectorTab;
 	paletteOpen: boolean;
@@ -36,6 +50,8 @@ interface EditorState {
 	errorBanner?: string;
 	toast?: { message: string; error: boolean; key: number };
 	setSelected: (keys: string[]) => void;
+	setGridCells: (cells: GridCellRef[]) => void;
+	setGridFormat: (gridKey: string, formatId: string) => void;
 	setActiveTab: (tab: EditorTab) => void;
 	setErrorBanner: (message?: string) => void;
 	setView: (values: Partial<ViewSettings>) => void;
@@ -50,11 +66,21 @@ export const useEditorStore = create<EditorState>(set => ({
 	codeTheme: { theme: 'vscode' },
 	view: defaultViewSettings,
 	selected: [],
+	gridCells: [],
+	gridFormats: {},
 	activeTab: 'source',
 	inspectorTab: 'Property',
 	paletteOpen: false,
 	apiPanelOpen: true,
-	setSelected: selected => set({ selected }),
+	// The cells belong to the Grid that is selected alone.
+	setSelected: selected => set(({ gridCells }) => ({
+		selected, gridCells: selected.length === 1 && selected[0] === gridCells[0]?.gridKey ? gridCells : [],
+	})),
+	setGridCells: gridCells => set({ gridCells }),
+	setGridFormat: (gridKey, formatId) => set(({ gridCells, gridFormats }) => ({
+		gridFormats: { ...gridFormats, [gridKey]: formatId },
+		gridCells: gridCells.some(cell => cell.gridKey === gridKey && cell.formatId !== formatId) ? [] : gridCells,
+	})),
 	setActiveTab: activeTab => set({ activeTab }),
 	setErrorBanner: errorBanner => set({ errorBanner }),
 	setView: values => {
@@ -85,7 +111,7 @@ function receive(message: ToWebview) {
 		case 'document':
 			set(state => ({
 				doc: message,
-				activeTab: state.doc ? state.activeTab : message.hasScriptBlock ? 'script' : 'source',
+				activeTab: state.doc ? state.activeTab : message.isFdl ? 'design' : message.hasScriptBlock ? 'script' : 'source',
 			}));
 			break;
 		case 'codeAck':

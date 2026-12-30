@@ -3,6 +3,7 @@ import { openTab, press } from './ui.mjs';
 
 export default async function (page) {
 	page.setDefaultTimeout(4000);
+	await openTab(page, 'Script');
 	const names = () => page.$$eval('.jsapi-group .jsapi-name', els => els.map(el => el.textContent));
 	const settings = () => page.evaluate(() => window.sent.filter(msg => msg.type === 'setViewSettings').map(msg => msg.values));
 	const search = '[aria-label="JS API 검색"]';

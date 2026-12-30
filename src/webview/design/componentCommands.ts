@@ -1,6 +1,7 @@
 import { elementRange, insertChildren, moveElement, planAttributes, removeElement } from '../../core/designEdit';
+import { buildGridXml } from '../../core/gridCreate';
 import type { TextEditPlan } from '../../core/xfdl';
-import { notify, notifyError } from '../store';
+import { notify, notifyError, useEditorStore } from '../store';
 import { allocator, baseLayout, captionProperty, copyItems, defaults, deletionBlock, indices, inspectable, newComponent, newPage, pasteItems, type Component } from './components';
 import { dropColumn, insertInto } from './datasetTools';
 import { findItem, siblingsOf } from './formModel';
@@ -10,19 +11,23 @@ import type { DesignModel } from './useDesignModel';
 // Each editor webview has its own component clipboard, retained across tab changes.
 let clipboard: { items: ReturnType<typeof copyItems>; parent: string; repeat: number } | undefined;
 
+/** Shape of a Grid placed from the Palette. */
+const newGrid = { columns: 3, headRows: 1, bodyRows: 1, summaryRows: 0 };
+
 const noLayout = '기본 Layout이 있는 영역에만 추가할 수 있습니다.';
 
 /** Edits that add, remove or rename whole components. */
 export function componentCommands(model: DesignModel) {
 	const { xml, form, selection, active, apply, select, setTool, pages, setPages } = model;
 
-	function insert(parent: Element, path: string, entries: { id: string; xml: string }[]) {
+	/** Adds components given as source lines, which are indented. Copied ones are one entry, because their line breaks can belong to CDATA. */
+	function insert(parent: Element, path: string, entries: { id: string; lines: string[] }[]) {
 		const layout = baseLayout(parent);
 		if (!layout) {
 			notify(noLayout, true);
 			return false;
 		}
-		const ok = apply(insertChildren(xml, indices(layout), 'Layout', entries.map(entry => entry.xml)));
+		const ok = apply(insertChildren(xml, indices(layout), 'Layout', entries.flatMap(entry => entry.lines)));
 		if (ok) {
 			select(entries.map(entry => path + '/' + entry.id));
 			setTool(undefined);
@@ -30,32 +35,41 @@ export function componentCommands(model: DesignModel) {
 		return ok;
 	}
 
-	/** Adds a new component at a point of the Form or of a container. */
-	function place(type: string, x: number, y: number, container?: Component) {
+	/** Adds one new component to the Form or to a container, which can still be without a Layout. */
+	function add(type: string, container: Component | undefined, build: (id: string, taborder: string) => string) {
 		if (!form) {
-			return;
+			return false;
 		}
 		const parent = container?.element ?? form.element;
-		const [width, height] = defaults.get(type)!;
 		const layout = baseLayout(parent);
 		if (layout) {
 			const { id, taborder } = allocator(layout)(type);
-			insert(parent, container?.key ?? form.id, [{ id, xml: newComponent(type, id, taborder, { x, y, width, height }) }]);
-			return;
+			return insert(parent, container?.key ?? form.id, [{ id, lines: build(id, taborder).split('\n') }]);
 		}
 		const range = container && !parent.hasAttribute('url') && !parent.children.length
 			? elementRange(xml, indices(parent), parent.tagName) : undefined;
 		if (!container || !range || xml.slice(range.end - 2, range.end) !== '/>') {
 			notify(noLayout, true);
-			return;
+			return false;
 		}
 		const id = type + '00';
-		const child = newComponent(type, id, '0', { x, y, width, height });
+		const indent = /^[\t ]*/.exec(xml.slice(xml.lastIndexOf('\n', range.start) + 1))![0];
+		const lines = build(id, '0').split('\n');
+		const child = lines.length > 1 ? lines.map(line => '\n' + indent + '  ' + line).join('') + '\n' + indent : lines[0];
 		const content = '><Layouts><Layout>' + child + '</Layout></Layouts></' + parent.tagName + '>';
-		if (apply([{ start: range.end - 2, end: range.end, text: content }])) {
+		const ok = apply([{ start: range.end - 2, end: range.end, text: content }]);
+		if (ok) {
 			select([container.key + '/' + id]);
 			setTool(undefined);
 		}
+		return ok;
+	}
+
+	/** Adds a new component at a point of the Form or of a container. */
+	function place(type: string, x: number, y: number, container?: Component) {
+		const [width, height] = defaults.get(type)!;
+		const rect = { x, y, width, height };
+		add(type, container, (id, taborder) => type === 'Grid' ? buildGridXml(id, taborder, rect, newGrid) : newComponent(type, id, taborder, rect));
 	}
 
 	function selectAll() {
@@ -90,7 +104,7 @@ export function componentCommands(model: DesignModel) {
 			return;
 		}
 		try {
-			if (insert(parent, clipboard.parent, pasteItems(layout, clipboard.items, clipboard.repeat))) {
+			if (insert(parent, clipboard.parent, pasteItems(layout, clipboard.items, clipboard.repeat).map(({ id, xml }) => ({ id, lines: [xml] })))) {
 				clipboard.repeat++;
 			}
 		} catch (error) {
@@ -170,6 +184,9 @@ export function componentCommands(model: DesignModel) {
 				const next = item.key.slice(0, item.key.lastIndexOf('/') + 1) + to;
 				const move = (key: string) => key === item.key || key.startsWith(item.key + '/') ? next + key.slice(item.key.length) : key;
 				setPages(Object.fromEntries(Object.entries(pages).map(([tab, page]) => [move(tab), move(page)])));
+				useEditorStore.setState(({ gridFormats }) => ({
+					gridFormats: Object.fromEntries(Object.entries(gridFormats).map(([grid, format]) => [move(grid), format])),
+				}));
 				select([next]);
 				notify(notice);
 			}

@@ -1,0 +1,37 @@
+.grid-cells-editor { width: min(960px, calc(100vw - 32px)); height: min(680px, calc(100vh - 32px)); }
+.grid-cells-id { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.grid-cells-editor .popup-title select {
+	width: auto; min-width: 0; max-width: 150px; height: 23px; margin-left: 4px; padding: 0 6px;
+	border: 1px solid var(--vscode-input-border, var(--vscode-panel-border)); border-radius: 4px;
+	color: var(--vscode-input-foreground); background: var(--vscode-input-background); font-size: 11px; cursor: pointer;
+}
+.grid-cells-sections { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 10px; padding: 12px 12px 8px; }
+.grid-cells-sections section { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+.grid-cells-sections h3 {
+	display: flex; align-items: center; min-height: 24px; margin: 0 0 6px;
+	font-size: 11px; font-weight: 600; color: var(--vscode-descriptionForeground);
+}
+.grid-cells-sections .data-editor-body { margin: 0; }
+.grid-cells-editor .data-editor-table-wrap:focus { outline: none; }
+.grid-cells-editor .data-editor-body th { z-index: 2; text-align: center; }
+.grid-cells-editor :is(th, td):first-child {
+	position: sticky; left: 0; z-index: 1; background: var(--vscode-sideBar-background, var(--vscode-editor-background));
+}
+.grid-cells-editor thead th:first-child { z-index: 3; }
+.grid-cells-editor td + td { border-left: 1px solid var(--vscode-panel-border); }
+.grid-cells-editor td.changed { box-shadow: inset 2px 0 var(--vscode-editorGutter-modifiedBackground, var(--vscode-focusBorder)); }
+.grid-cells-editor td.picked {
+	background: var(--vscode-list-inactiveSelectionBackground, rgba(128, 128, 128, .25));
+	outline: 1px solid var(--vscode-focusBorder); outline-offset: -1px;
+}
+.grid-cells-editor td.picked input { caret-color: transparent; }
+.grid-cells-all { display: inline-flex; align-items: center; gap: 6px; cursor: pointer; }
+.grid-cell-pos { font: 11px var(--vscode-editor-font-family, monospace); white-space: nowrap; }
+.grid-cell-badge {
+	display: inline-block; margin-left: 4px; padding: 0 3px; border-radius: 3px;
+	color: var(--vscode-badge-foreground); background: var(--vscode-badge-background); font-size: 10px;
+}
+/* Bind 탭의 셀 바인딩 목록 */
+.kv .cell-link { display: block; width: 100%; padding: 0; border: 0; text-align: left; white-space: nowrap; color: var(--vscode-textLink-foreground); background: none; cursor: pointer; }
+.kv .cell-link:hover { text-decoration: underline; }
+.grid-cells-editor .popup-title select:focus { outline: 1px solid var(--vscode-focusBorder); outline-offset: -1px; }

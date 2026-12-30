@@ -2,13 +2,13 @@ import { isFileUri } from '../../core/definition';
 import type { MetaEnumValue } from '../../core/metainfoTypes';
 import type { XcssFile } from '../../core/xcss';
 import type { Component } from '../design/components';
-import { mixedValue, propertyGroups, propertyProblem, sharedClasses, type PropertyField, type Target } from '../design/propertyModel';
+import { mixedValue, propertyGroups, propertyProblem, sharedClasses, type CellContext, type PropertyField, type Target } from '../design/propertyModel';
 import { renameProblem } from '../design/renameComponent';
 import { openFile } from '../navigation';
 import { SearchTable, type KvView } from './kvTable';
 import { ValueCell } from './valueCell';
 
-export function PropertyPanel({ target, targets, item, enums, files, view, setView, change, rename }: {
+export function PropertyPanel({ target, targets, item, enums, files, view, setView, change, rename, cellContext }: {
 	target: string;
 	targets: Target[];
 	/** Set while exactly one component is selected. */
@@ -19,6 +19,8 @@ export function PropertyPanel({ target, targets, item, enums, files, view, setVi
 	setView: (view: KvView) => void;
 	change: (values: Record<string, string | undefined>) => void;
 	rename: (item: Component, id: string) => void;
+	/** Set while the targets are Grid cells. */
+	cellContext?: CellContext;
 }) {
 	function cell({ name, value, mixed, fallback, options }: PropertyField) {
 		if (name === 'id' && item) {
@@ -41,7 +43,7 @@ export function PropertyPanel({ target, targets, item, enums, files, view, setVi
 
 	return (
 		<SearchTable hint="속성 검색" target={target} view={view} setView={setView}
-			groups={propertyGroups(targets, enums).map(group => ({
+			groups={propertyGroups(targets, enums, cellContext).map(group => ({
 				name: group.name,
 				rows: group.fields.map(field => ({
 					name: field.name, text: field.value, set: !!field.value || field.mixed, description: field.description, cell: cell(field),

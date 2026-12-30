@@ -7,8 +7,8 @@ import { indices, valueProperty, type Component } from '../design/components';
 import { newBind, remove } from '../design/datasetTools';
 import { datasetFields } from '../design/propertyModel';
 import { EmptyState } from './emptyState';
-import { KvTable, type KvRow, type KvView } from './kvTable';
-import { ValueCell } from './valueCell';
+import { KvTable, type KvGroup, type KvRow, type KvView } from './kvTable';
+import { ListCell } from './listCell';
 import { ToolButton } from './toolButton';
 
 function bindableProperties(type: string) {
@@ -26,25 +26,14 @@ function bindableProperties(type: string) {
 
 type BindValues = Record<'propid' | 'datasetid' | 'columnid', string>;
 
-function ListCell({ label, value, options, optional, commit }: {
-	label: string;
-	value: string;
-	options: string[];
-	optional?: boolean;
-	commit: (value: string) => void;
-}) {
-	return (
-		<ValueCell label={label} value={value} placeholder={optional ? undefined : '선택'} options={options} commit={commit}
-			validate={next => options.includes(next) || (optional && !next) ? undefined : '목록에 있는 값을 골라 주세요.'} />
-	);
-}
-
-export function BindPanel({ xml, form, item, object, datasets, view, setView, apply }: {
+export function BindPanel({ xml, form, item, object, datasets, cells, view, setView, apply }: {
 	xml: string;
 	form: Element;
 	item: Component;
 	object?: MetaObject;
 	datasets: readonly DatasetSummary[];
+	/** Bindings inside a Grid: of its selected cells, or a list of all of them. */
+	cells?: KvGroup;
 	view: KvView;
 	setView: (view: KvView) => void;
 	apply: (edits: TextEditPlan[]) => boolean;
@@ -108,7 +97,7 @@ export function BindPanel({ xml, form, item, object, datasets, view, setView, ap
 		}, () => setDraft(undefined)));
 	}
 
-	const groups = [{ name: 'Dataset', rows: listRows }, { name: 'Bind', rows: bindRows }].filter(group => group.rows.length);
+	const groups = [{ name: 'Dataset', rows: listRows }, ...cells ? [cells] : [], { name: 'Bind', rows: bindRows }].filter(group => group.rows.length);
 	return (
 		<div className="bind-pane">
 			{inner && <EmptyState compact icon="info">컴포넌트 안의 Dataset을 사용 중입니다. 목록은 Source에서 수정해 주세요.</EmptyState>}

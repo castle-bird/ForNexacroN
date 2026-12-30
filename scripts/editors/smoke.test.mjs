@@ -2,7 +2,8 @@ import assert from 'node:assert/strict';
 import { openTab } from './ui.mjs';
 
 export default async function (page) {
-	await page.waitForFunction(() => document.querySelector('[role="tab"]')?.textContent === 'Design');
+	await page.waitForFunction(() => document.querySelector('[role="tab"][aria-selected="true"]')?.textContent === 'Design');
+	await openTab(page, 'Script');
 	await page.waitForSelector('[data-testid="editor-script"] .cm-content');
 	await page.waitForSelector('[data-testid="js-api-pane"]');
 

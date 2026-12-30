@@ -1,4 +1,4 @@
-import { useEffect, useState, type PointerEvent } from 'react';
+import { useEffect, useState, type ComponentProps, type MouseEvent, type PointerEvent } from 'react';
 import { unionOf, type Bounds, type Guide } from '../../core/arrange';
 import type { Rect } from '../../core/layout';
 import { movable, type Component } from './components';
@@ -23,8 +23,8 @@ function liveBounds(form: FormModel, item: Component, preview?: ReadonlyMap<stri
 	return { left, top, right: left + rect.width, bottom: top + rect.height };
 }
 
-function Chip({ item, detail }: { item: Component; detail?: string }) {
-	return <div className="chip">{item.element.id}<small>{detail ?? item.element.tagName}</small></div>;
+function Chip({ item, detail, ...grab }: { item: Component; detail?: string; 'data-grab'?: boolean } & Pick<ComponentProps<'div'>, 'onPointerDown' | 'onContextMenu'>) {
+	return <div className="chip" {...grab}>{item.element.id}<small>{detail ?? item.element.tagName}</small></div>;
 }
 
 /** Frame and name of the component under the pointer. It listens by itself so that the canvas does not render on every move. */
@@ -48,13 +48,14 @@ export function HoverFrame({ form, root, selected, off }: { form: FormModel; roo
 
 const handles = ['nw', 'n', 'ne', 'e', 'se', 's', 'sw', 'w'];
 
-export function SelectionFrames({ form, selection, preview, handle, begin }: {
+export function SelectionFrames({ form, selection, preview, handle, begin, openMenu }: {
 	form: FormModel;
 	selection: Component[];
 	preview?: ReadonlyMap<string, Rect>;
 	/** Handle that is being dragged, or empty while moving. */
 	handle?: string;
-	begin: (event: PointerEvent<HTMLElement>, item: Component, handle: string) => void;
+	begin: (event: PointerEvent<HTMLElement>, item: Component, handle?: string) => void;
+	openMenu: (event: MouseEvent, item: Component) => void;
 }) {
 	return selection.map((item, index) => {
 		const box = liveBounds(form, item, preview);
@@ -65,7 +66,14 @@ export function SelectionFrames({ form, selection, preview, handle, begin }: {
 		const detail = !rect ? undefined : handle ? formatPixel(rect.width) + ' × ' + formatPixel(rect.height) : formatPixel(rect.x) + ', ' + formatPixel(rect.y);
 		return (
 			<div key={item.key} className="frame selected" data-primary={index === 0 || undefined} style={place(box)}>
-				{index === 0 && <Chip item={item} detail={detail} />}
+				{index === 0 && <Chip item={item} detail={detail} {...item.element.tagName === 'Grid' && {
+					'data-grab': true,
+					onPointerDown: event => begin(event, item),
+					onContextMenu: event => {
+						event.stopPropagation();
+						openMenu(event, item);
+					},
+				}} />}
 				{selection.length === 1 && movable(item) && handles.map(name => (
 					<i key={name} data-handle={name} onPointerDown={event => begin(event, item, name)} />
 				))}

@@ -1,12 +1,22 @@
 import { coordinates, referenceOf, validPosition } from '../../core/designEdit';
 import { isEventName } from '../../core/eventHandler';
+import { cellPositionAttributes, type GridBand } from '../../core/gridModel';
 import type { MetaEnumValue, MetaObject, MetaProperty } from '../../core/metainfoTypes';
+import type { DatasetSummary } from '../../core/protocol';
 import { classesFor, type XcssFile } from '../../core/xcss';
 import { listFields, valueProperty } from './components';
 
 type Attributes = Record<string, string>;
 
-/** A selected component, or the Form when nothing is selected. */
+/** Where the selected Grid cells are, for the values that they can take. */
+export interface CellContext {
+	band: GridBand;
+	/** Columns of the Dataset that the Grid shows. */
+	bindColumns: string[];
+	datasets: readonly DatasetSummary[];
+}
+
+/** A selected component or Grid cell, or the Form when nothing is selected. */
 export interface Target {
 	tag: string;
 	attrs: Attributes;
@@ -39,6 +49,7 @@ const basic = '기본';
 const etc = '기타';
 const groupOrder = [basic, 'Action', 'Appearance', 'Position', 'Misc.', 'Information'];
 const lastGroups = ['Accessibility', etc];
+const cellBasics = ['text', 'expr', 'displaytype', 'edittype', 'cssclass', 'combodataset', 'combocodecol', 'combodatacol', 'suppress'];
 const limits = ['minwidth', 'maxwidth', 'minheight', 'maxheight'];
 const horizontal = ['left', 'width', 'right'];
 const vertical = ['top', 'height', 'bottom'];
@@ -53,10 +64,10 @@ const styleGroups: [string, string[]][] = [
 const commonStyles = ['color', 'font', 'textAlign', 'verticalAlign', 'background', 'border', 'borderRadius', 'padding', 'opacity'];
 
 const isCoordinate = (name: string) => coordinates.some(key => key === name);
-const editable = (property: MetaProperty) => !property.unused && !property.hidden && !property.deprecated && !property.readonly;
+export const isEditableProperty = (property: MetaProperty) => !property.unused && !property.hidden && !property.deprecated && !property.readonly;
 
 function stylesOf(object?: MetaObject) {
-	return object?.properties.filter(property => property.group === 'Style' && editable(property)).map(property => property.name) ?? commonStyles;
+	return object?.properties.filter(property => property.group === 'Style' && isEditableProperty(property)).map(property => property.name) ?? commonStyles;
 }
 
 /** Attributes that connect a component to a list Dataset. The Dataset comes first. */
@@ -65,7 +76,7 @@ export function datasetFields(tag: string, object?: MetaObject) {
 	if (!list) {
 		return [];
 	}
-	const columns = object?.properties.filter(property => property.edittype === 'InnerColumnID' && editable(property)).map(property => property.name) ?? [];
+	const columns = object?.properties.filter(property => property.edittype === 'InnerColumnID' && isEditableProperty(property)).map(property => property.name) ?? [];
 	return [...new Set([list.dataset, ...list.columns, ...columns])];
 }
 
@@ -76,7 +87,7 @@ function basicNames({ tag, attrs, object }: Target) {
 	}
 	const page = tag === 'Tabpage';
 	const value = valueProperty(tag);
-	const names = [
+	const names = tag === 'Cell' ? cellBasics : [
 		'id',
 		...page ? [] : [...coordinates, ...limits].filter(name => attrs[name]),
 		...page || tag === 'CheckBox' || tag === 'Combo' ? ['text'] : [],
@@ -85,7 +96,7 @@ function basicNames({ tag, attrs, object }: Target) {
 		'cssclass', 'enable',
 		...page ? [] : ['visible', 'taborder'],
 	];
-	const missing = new Set(object?.properties.filter(property => !editable(property)).map(property => property.name));
+	const missing = new Set(object?.properties.filter(property => !isEditableProperty(property)).map(property => property.name));
 	return names.filter(name => name === 'id' || name in attrs || !missing.has(name));
 }
 
@@ -93,13 +104,14 @@ function basicNames({ tag, attrs, object }: Target) {
 function listed(target: Target) {
 	const { tag, attrs, object } = target;
 	const groups = new Map(basicNames(target).map(name => [name, basic]));
+	const places = tag === 'Cell' ? cellPositionAttributes : [];
 	for (const property of object?.properties ?? []) {
-		if (editable(property) && !groups.has(property.name) && !['Style', 'Binding'].includes(property.group) && property.name !== 'name') {
+		if (isEditableProperty(property) && !groups.has(property.name) && !['Style', 'Binding'].includes(property.group) && ![...places, 'name'].includes(property.name)) {
 			groups.set(property.name, property.group || etc);
 		}
 	}
 	// The other tabs show these, so repeating them here would only be noise.
-	const elsewhere = new Set(['id', 'xmlns', ...stylesOf(object), ...datasetFields(tag, object)]);
+	const elsewhere = new Set(['id', 'xmlns', ...places, ...stylesOf(object), ...datasetFields(tag, object)]);
 	for (const name of Object.keys(attrs)) {
 		if (!groups.has(name) && !elsewhere.has(name) && !isEventName(name)) {
 			groups.set(name, etc);
@@ -119,7 +131,21 @@ function shared(names: Iterable<string>, others: Target[], namesOf: (target: Tar
 	return [...names].filter(name => sets.every(set => set.has(name)));
 }
 
-function fieldOf(name: string, targets: Target[], enums?: Enums): PropertyField {
+function cellOptions(name: string, targets: Target[], { band, bindColumns, datasets }: CellContext) {
+	switch (name) {
+		case 'text':
+			return band === 'body' && bindColumns.length ? bindColumns.map(column => 'bind:' + column) : undefined;
+		case 'combodataset':
+			return datasets.map(({ id }) => id);
+		case 'combocodecol':
+		case 'combodatacol': {
+			const ids = new Set(targets.map(({ attrs }) => attrs.combodataset));
+			return ids.size === 1 ? datasets.find(({ id }) => ids.has(id))?.columns : undefined;
+		}
+	}
+}
+
+function fieldOf(name: string, targets: Target[], enums?: Enums, cell?: CellContext): PropertyField {
 	const property = targets[0].object?.properties.find(entry => entry.name === name);
 	const values = new Set(targets.map(({ attrs }) => attrs[name] ?? ''));
 	const yesNo = property ? property.edittype === 'Boolean' : name === 'enable' || name === 'visible';
@@ -130,13 +156,13 @@ function fieldOf(name: string, targets: Target[], enums?: Enums): PropertyField 
 		fallback: property?.defaultvalue || (name === 'enable' || name === 'visible' ? 'true' : ''),
 		edittype: property?.edittype ?? '',
 		description: property?.description || undefined,
-		options: yesNo ? ['true', 'false']
-			: property?.enuminfo ? enums?.[property.enuminfo]?.map(option => option.name).filter(Boolean) : undefined,
+		options: (cell && cellOptions(name, targets, cell)) ?? (yesNo ? ['true', 'false']
+			: property?.enuminfo ? enums?.[property.enuminfo]?.map(option => option.name).filter(Boolean) : undefined),
 	};
 }
 
 /** Rows of the Property tab. Several targets only show what they have in common. */
-export function propertyGroups(targets: Target[], enums?: Enums): PropertyGroup[] {
+export function propertyGroups(targets: Target[], enums?: Enums, cell?: CellContext): PropertyGroup[] {
 	const [first, ...others] = targets;
 	const groups = listed(first);
 	const names = shared(groups.keys(), others, listed).filter(name => !others.length || shareable(name, targets));
@@ -149,7 +175,8 @@ export function propertyGroups(targets: Target[], enums?: Enums): PropertyGroup[
 		: groupOrder.length + 1 + lastGroups.indexOf(name);
 	return [...byGroup].sort(([a], [b]) => rank(a) - rank(b)).map(([name, members]) => ({
 		name,
-		fields: (name === basic ? members : members.sort((a, b) => a.localeCompare(b))).map(member => fieldOf(member, targets, enums)),
+		fields: (name === basic ? members : members.sort((a, b) => a.localeCompare(b)))
+			.map(member => fieldOf(member, targets, enums, cell)),
 	}));
 }
 
@@ -164,9 +191,12 @@ export function styleFields(targets: Target[], enums?: Enums): PropertyGroup[] {
 	})).filter(group => group.fields.length);
 }
 
+/** Name of a type in XCSS selectors. */
+export const styleType = (tag: string) => tag === 'Cell' ? 'GridCellControl' : tag;
+
 /** Classes that every selected type can use. */
 export function sharedClasses(files: readonly XcssFile[], targets: Target[]) {
-	const [first, ...others] = [...new Set(targets.map(({ tag }) => tag))].map(tag => classesFor(files, tag));
+	const [first, ...others] = [...new Set(targets.map(({ tag }) => styleType(tag)))].map(type => classesFor(files, type));
 	return first.filter(name => others.every(names => names.includes(name)));
 }
 

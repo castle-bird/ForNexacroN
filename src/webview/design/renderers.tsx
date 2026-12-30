@@ -1,39 +1,8 @@
 import type { CSSProperties } from 'react';
-import { listFields } from './components';
-import { activeFormat, bandOf } from './gridBinding';
+import { listFields, type Component } from './components';
+import { GridBody, type GridOverlay } from './gridRenderer';
 
 const itemLimit = 50;
-
-function GridBody({ element }: { element: Element }) {
-	const format = activeFormat(element);
-	if (!format) {
-		return null;
-	}
-	const columns = [...format.querySelectorAll('Columns > Column')];
-	const rows = [...format.querySelectorAll('Rows > Row')];
-	return (
-		<table>
-			<colgroup>
-				{columns.map((col, i) => <col key={i} style={{ width: Number(col.getAttribute('size')) || 80 }} />)}
-			</colgroup>
-			<tbody>
-				{rows.map((row, index) => {
-					const bandId = bandOf(row);
-					const band = [...format.querySelectorAll('Band')].find(node => node.id === bandId);
-					const cells = [...(band?.children ?? [])];
-					return (
-						<tr key={index} style={{ height: Number(row.getAttribute('size')) || 24 }}>
-							{columns.map((_, column) => {
-								const value = cells.find(cell => Number(cell.getAttribute('col')) === column)?.getAttribute('text');
-								return <td key={column}>{value?.startsWith('bind:') ? '' : value}</td>;
-							})}
-						</tr>
-					);
-				})}
-			</tbody>
-		</table>
-	);
-}
 
 // Captions stored in the form, either in the component or in Objects.
 function listItems(element: Element) {
@@ -48,11 +17,12 @@ function listItems(element: Element) {
 		.map(row => [...row.children].find(cell => cell.id === caption)?.textContent ?? '');
 }
 
-export function ComponentBody({ element, style }: { element: Element; style: CSSProperties }) {
+export function ComponentBody({ item, style, grid }: { item: Component; style: CSSProperties; grid: GridOverlay }) {
+	const { element } = item;
 	const type = element.tagName;
 	const get = (name: string) => element.getAttribute(name) ?? '';
 	if (type === 'Grid') {
-		return <GridBody element={element} />;
+		return <GridBody item={item} {...grid} />;
 	}
 	if (type === 'ProgressBar') {
 		const min = Number(get('min')) || 0;

@@ -26,8 +26,12 @@ export function useDesignShortcuts(design: Design) {
 			return false;
 		}
 		if (key === 'f12') {
-			design.openSource(active?.element);
+			design.openSelectedSource();
 			return Boolean(form);
+		}
+		// With cells selected these keys must not move, cut or delete the whole Grid.
+		if (design.gridCells.length && (key === 'delete' || (mod && key === 'x' && !String(getSelection())) || (!mod && key in arrows && keyIn(event, '.fnx-design-scroll')))) {
+			return true;
 		}
 		// The trees use the same keys to move between their rows.
 		if (!mod && active && keyIn(event, '.fnx-design-scroll')) {
@@ -37,7 +41,8 @@ export function useDesignShortcuts(design: Design) {
 				return true;
 			}
 			if (key === 'f2') {
-				design.selectParent();
+				// The parent of a cell is its Grid.
+				(design.gridCells.length ? design.clearGridCells : design.selectParent)();
 				return true;
 			}
 			if (key === 'enter') {
@@ -71,6 +76,9 @@ export function useDesignShortcuts(design: Design) {
 		}
 		const key = event.key.toLowerCase();
 		if (key === 'escape') {
+			if (!design.tool && design.gridCells.length && keyIn(event, '.fnx-design')) {
+				design.clearGridCells();
+			}
 			design.setTool(undefined);
 			notify('');
 		} else if (run(event, key)) {

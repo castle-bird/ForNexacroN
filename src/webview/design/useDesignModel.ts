@@ -16,6 +16,10 @@ export function useDesignModel() {
 	const project = useEditorStore(state => state.project);
 	const stored = useEditorStore(state => state.selected);
 	const setSelected = useEditorStore(state => state.setSelected);
+	const gridCells = useEditorStore(state => state.gridCells);
+	const setGridCells = useEditorStore(state => state.setGridCells);
+	const gridFormats = useEditorStore(state => state.gridFormats);
+	const setGridFormat = useEditorStore(state => state.setGridFormat);
 	const latest = useMemo(() => text.replace(/\r\n/g, '\n'), [text]);
 	// Typing in Source must not wait for the panels to parse the form.
 	const deferred = useDeferredValue(latest);
@@ -35,6 +39,8 @@ export function useDesignModel() {
 	const [dropped, setDropped] = useState<{ grid: string; dataset: string }>();
 	/** Where the component menu is open. */
 	const [menu, setMenu] = useState<{ x: number; y: number }>();
+	/** Component key of the Grid whose cells are open as a table. */
+	const [cellsEditor, setCellsEditor] = useState<string>();
 
 	const selection = form ? stored.map(key => findItem(form.items, key)).filter((item): item is Component => !!item) : [];
 
@@ -78,6 +84,7 @@ export function useDesignModel() {
 	function reveal(item?: Component) {
 		setTool(undefined);
 		select(item ? [item.key] : []);
+		setGridCells([]);
 		if (item) {
 			const keys = [...ancestorKeys(item.key), item.key];
 			setPages({ ...pages, ...Object.fromEntries(keys.slice(1).map((key, index) => [keys[index], key])) });
@@ -85,17 +92,24 @@ export function useDesignModel() {
 		setRevealed({ key: item?.key });
 	}
 
-	/** Opens the component menu, for the selection when it includes the item. */
-	function openMenu(event: { preventDefault: () => void; clientX: number; clientY: number }, item?: Component) {
+	/** Opens the component menu, for the selection when it includes the item. `cells` keeps the selected Grid cells. */
+	function openMenu(event: { preventDefault: () => void; clientX: number; clientY: number }, item?: Component, cells = false) {
 		event.preventDefault();
+		if (!cells) {
+			setGridCells([]);
+		}
 		if (!item || !stored.includes(item.key)) {
 			select(item ? [item.key] : []);
 		}
 		setMenu({ x: event.clientX, y: event.clientY });
 	}
 
+	function objectForTag(tag: string) {
+		return meta?.objects[tag === 'Cell' ? 'nexacro.GridCellControl' : meta.byShortName[tag] ?? 'nexacro.' + tag];
+	}
+
 	function objectFor(element: Element) {
-		return meta?.objects[meta.byShortName[element.tagName] ?? 'nexacro.' + element.tagName];
+		return objectForTag(element.tagName);
 	}
 
 	return {
@@ -106,7 +120,8 @@ export function useDesignModel() {
 		active: selection[0] as Component | undefined,
 		select, reveal, revealed,
 		tool, setTool, pages, setPages, opened, openDataset, dropped, setDropped, writing, setWriting, menu, setMenu, openMenu,
-		apply, change, changeAll, changeForm, objectFor,
+		gridCells, setGridCells, gridFormats, setGridFormat, cellsEditor, setCellsEditor,
+		apply, change, changeAll, changeForm, objectFor, objectForTag,
 	};
 }
 

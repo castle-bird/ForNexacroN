@@ -13,11 +13,11 @@ export default async function (page) {
 	await page.waitForFunction(selector => document.querySelectorAll(selector).length === 8, {}, TABS);
 
 	// Mouse back and forward walk through the tabs that were seen. At the ends nothing happens.
-	for (const label of ['Source', 'Mapper', 'Design']) {
+	for (const label of ['Source', 'Mapper', 'Script']) {
 		await openTab(page, label);
 		await shown(label);
 	}
-	for (const [button, label] of [['back', 'Mapper'], ['back', 'Source'], ['back', 'Script'], ['back', 'Script'], ['forward', 'Source']]) {
+	for (const [button, label] of [['back', 'Mapper'], ['back', 'Source'], ['back', 'Design'], ['back', 'Design'], ['forward', 'Source']]) {
 		await page.mouse.click(500, 400, { button });
 		await shown(label);
 	}
