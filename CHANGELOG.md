@@ -2,8 +2,9 @@
 
 ## Unreleased
 
-- Grid 디자이너와 **Grid Contents Editor**를 추가했습니다. Grid를 더블클릭하거나 도구 줄·우클릭 메뉴의 **Grid 편집**에서 Nexacro Studio 스타일 전용 편집 창을 열어 Format 탭 관리, 열·행·밴드 헤더 선택과 크기 드래그, 빨간 점선 크기 가이드, Cell·Column·Row·Band 속성 편집, 인라인 글자 편집, Dataset으로 채우기, `Design Source`(`<Formats>` XML) 양방향 편집을 한 번의 실행 취소 단위로 적용할 수 있습니다.
-- 캔버스에서도 직접 밴드(Head·Body·하단 Summary)와 병합 구조를 확인하고 셀 범위 선택, 컬럼 너비 조정, Property·Style·Bind 탭 편집(셀별 바인딩·콤보 목록, Grid 바인딩 셀 목록), Dataset 컬럼 드롭을 할 수 있습니다. 우클릭 메뉴에서 `Summary 추가` 등을 하위 메뉴 없이 바로 실행하며, Excel 호환 셀 속성표와 캔버스 상단 Format 막대, Palette 3컬럼 즉시 생성을 지원합니다.
+- **PositionBase(상대좌표) 시각적 연결**을 추가했습니다. 선택한 컴포넌트 중앙의 연결 핸들을 형제 컴포넌트로 끌어 `left`·`right`·`top`·`bottom` 상대좌표를 바로 연결하고, 인라인 간격 조절 바에서 `px`·`%` 값을 수정하거나 원클릭으로 해제할 수 있습니다. 선택한 컴포넌트의 참조(실선)·피참조(점선) 연결선을 표시하며, 기준 컴포넌트가 뒤에 있으면 확인 창 없이 그리는 순서를 자동 앞당겨 단일 실행 취소로 반영합니다.
+- Grid 디자이너와 **Grid Contents Editor**를 추가했습니다. Grid를 더블클릭하거나 도구 줄·우클릭 메뉴의 **Grid 편집**에서 Nexacro Studio 스타일 전용 편집 창(확대 크기·최대화 버튼)을 열어 Format 탭 관리, `Head`·`Body`·`Summary` 다중 행 추가, 열·행 헤더 드래그·`Shift`/`Ctrl` 다중 선택과 일괄 크기·밴드 편집 및 삭제, 빨간 점선 크기 가이드, Cell·Column·Row·Band SDK 속성·설명 패널, 인라인 글자 편집, 화면 내 Dataset 선택 채우기, `Design Source`(`<Formats>` XML) 양방향 편집을 한 번의 실행 취소 단위로 적용할 수 있습니다.
+- 캔버스에서도 `autofittype="col"` 비례 너비, 밴드(Head·Body·하단 Summary), 병합 구조, 라디오·트리 셀 표시, 라이트 스크롤바를 지원하며, 셀 범위 선택, 컬럼 너비 조정, Property·Style·Bind 탭 편집(셀별 바인딩·콤보 목록, Grid 바인딩 셀 목록), Dataset 컬럼 드롭을 할 수 있습니다. 우클릭 메뉴에서 `Summary 추가` 등을 하위 메뉴 없이 바로 실행하며, Excel 호환 셀 속성표와 캔버스 상단 Format 막대, Palette 3컬럼 즉시 생성을 지원합니다.
 - 캔버스와 Outline에서 컴포넌트를 끌어 `Div`·`PopupDiv`·`Tabpage` 안팎으로 자유롭게 이동할 수 있습니다. 이동 시 새 컨테이너 기준 좌표와 `BindItem`의 `compid` 경로를 함께 갱신하며, 컨테이너 밖으로 가려진 자식도 선택·드래그 시 윤곽을 표시합니다.
 - 복사·붙여넣기가 현재 선택한 컨테이너의 하위나 선택한 컴포넌트의 형제 위치로 들어가도록 고치고, Outline 단축키(`Ctrl+C`/`X`/`V`/`D`/`Delete`)와 `Ctrl+D` 즉시 복제를 추가했습니다.
 - 화면 편집 사용성을 개선했습니다. `.xfdl`을 열면 Design 탭이 먼저 열리고, 탐색기에서 `.xfdl`·`.xadl`·`.xprj`에 XML 아이콘을 표시합니다. 캔버스 도구 줄에 앞·뒤 순서 변경 버튼을 추가하고, 선택 이름표를 고정폭 글꼴로 키웠으며, 소스 보기(F12)로 이동할 때 해당 요소 전체를 선택합니다.
