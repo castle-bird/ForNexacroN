@@ -24,6 +24,18 @@ export class DeployError extends Error {
 	}
 }
 
+export interface BuildOptions {
+	/** Browsers that get their own theme CSS. QuickView only needs Chrome. */
+	browsers?: readonly string[];
+	/** The tool generates ES2015 on its own. */
+	es5?: boolean;
+	/**
+	 * The tool counts an `.xjs` with a syntax error as a success and writes it without its script.
+	 * Output that leaves this folder must not contain such a file.
+	 */
+	rejectScriptErrors?: boolean;
+}
+
 export class ProjectBuild {
 	private cache?: string;
 	private signature?: string;
@@ -33,13 +45,13 @@ export class ProjectBuild {
 
 	constructor(private readonly storage: string) {}
 
-	build(project: NexacroProject, executable: string, sdk: DiscoveredSdk, changes?: readonly string[], drafts = new Map<string, string>()): Promise<string> {
-		const task = this.tail.then(() => this.generate(project, executable, sdk, changes, drafts));
+	build(project: NexacroProject, executable: string, sdk: DiscoveredSdk, changes?: readonly string[], drafts = new Map<string, string>(), options: BuildOptions = {}): Promise<string> {
+		const task = this.tail.then(() => this.generate(project, executable, sdk, changes, drafts, options));
 		this.tail = task.then(() => undefined, () => undefined);
 		return task;
 	}
 
-	private async generate(project: NexacroProject, executable: string, sdk: DiscoveredSdk, changes: readonly string[] | undefined, drafts: ReadonlyMap<string, string>): Promise<string> {
+	private async generate(project: NexacroProject, executable: string, sdk: DiscoveredSdk, changes: readonly string[] | undefined, drafts: ReadonlyMap<string, string>, options: BuildOptions): Promise<string> {
 		if (this.closed) {
 			throw new DeployError('빌드 세션이 종료되었습니다.');
 		}
@@ -65,7 +77,8 @@ export class ProjectBuild {
 		const source = path.join(this.cache, 'source');
 		const output = path.join(this.cache, 'output');
 		const log = path.join(this.cache, 'deploy.log');
-		const signature = JSON.stringify([project.xprjPath, executable, sdk.sdkPath, sdk.version]);
+		const browsers = (options.browsers ?? ['Chrome']).join(',');
+		const signature = JSON.stringify([project.xprjPath, executable, sdk.sdkPath, sdk.version, browsers, options.es5 ?? false]);
 		const files = (changes ?? []).map(file => relativeInside(project.rootDir, file) ?? '');
 		const incremental = !drafts.size && this.signature === signature && files.length > 0
 			&& files.every(file => file && !file.includes("'") && incrementalExtensions.has(path.extname(file).toLowerCase()));
@@ -100,7 +113,8 @@ export class ProjectBuild {
 
 		const args = [
 			'-P', path.join(source, path.basename(project.xprjPath)), '-O', output,
-			'-B', sdk.nexacrolibPath, '-GENERATERULE', sdk.generatePath, '-BROWSER', 'Chrome', '-L', log,
+			'-B', sdk.nexacrolibPath, '-GENERATERULE', sdk.generatePath, '-BROWSER', browsers, '-L', log,
+			...(options.es5 ? ['-JSVERSION', 'ECMAScript 5'] : []),
 		];
 		if (incremental) {
 			args.push('-FILE', files.map(file => "'" + path.join(source, file) + "'").join(','));
@@ -109,8 +123,11 @@ export class ProjectBuild {
 		const result = await runDeployCommand(executable, args, source);
 		const logText = await readFile(log, 'utf16le').catch(() => '');
 		const summary = /Success\s+\d+,\s*Fail\s+(\d+)/i.exec(logText || result.stdout);
-		if (result.exitCode || !summary || Number(summary[1])) {
-			throw new DeployError('Nexacro 컴파일에 실패했습니다. 문제 탭에서 확인해 주세요.', parseDiagnostics(logText || result.stdout, source, project));
+		const problems = parseDiagnostics(logText || result.stdout, source, project);
+		if (result.exitCode || !summary || Number(summary[1])
+			|| (options.rejectScriptErrors && problems.some(problem => /\.(?:xjs|xfdl)$/i.test(problem.file)))) {
+			throw new DeployError('Nexacro 컴파일에 실패했습니다. 문제 탭에서 확인해 주세요.',
+				problems.length ? problems : [{ file: project.xprjPath, message: 'Nexacro 빌드에서 오류가 보고되었습니다.' }]);
 		}
 		const artifacts = [
 			'quickview.html', 'nexacrolib/framework/Framework.js', project.environmentFile + '.js',
@@ -174,5 +191,5 @@ function parseDiagnostics(log: string, source: string, project: NexacroProject):
 			diagnostics.push({ file: path.join(project.rootDir, relative), line: Number(match[3]), message: message || 'Nexacro 컴파일 오류' });
 		}
 	}
-	return diagnostics.length ? diagnostics : [{ file: project.xprjPath, message: 'Nexacro 빌드에서 오류가 보고되었습니다.' }];
+	return diagnostics;
 }

@@ -15,6 +15,7 @@ import { findProjectRoots, type ProjectRootInfo } from '../project/xprj';
 
 const STATE_DISCOVERED = 'for-nexacro-n.discoveredInstall';
 const STATE_PROJECT_PICK = 'for-nexacro-n.projectPick:';
+const STATE_PANEL_PROJECT = 'for-nexacro-n.panelProject';
 
 export interface ResolvedInstall {
 	toolsPath?: string;
@@ -96,10 +97,44 @@ export async function resolveInstall(
 	};
 }
 
+/** 작업 영역 안과 `filePath` 위쪽 폴더에서 찾은 모든 `.xprj` */
+export async function listProjectRoots(filePath?: string): Promise<ProjectRootInfo[]> {
+	const [found, own] = await Promise.all([
+		vscode.workspace.findFiles('**/*.xprj', '**/{node_modules,.git}/**', 100),
+		filePath ? findProjectRoots(filePath) : [],
+	]);
+	const roots = new Map(own.map(root => [root.xprjPath.toLowerCase(), root]));
+	for (const { scheme, fsPath } of found) {
+		if (scheme === 'file' && !roots.has(fsPath.toLowerCase())) {
+			roots.set(fsPath.toLowerCase(), { rootDir: path.dirname(fsPath), xprjPath: fsPath });
+		}
+	}
+	return [...roots.values()].sort((a, b) => a.xprjPath.localeCompare(b.xprjPath));
+}
+
+/** 사이드바에서 고른 프로젝트. 고른 적이 없으면 `filePath`가 속한 프로젝트, 그것도 없으면 첫 번째 */
+export async function selectedProjectRoot(
+	context: vscode.ExtensionContext,
+	roots: readonly ProjectRootInfo[],
+	filePath?: string,
+): Promise<ProjectRootInfo | undefined> {
+	const remembered = context.workspaceState.get<string>(STATE_PANEL_PROJECT);
+	return roots.find(root => root.xprjPath === remembered)
+		?? (filePath ? await pickProjectRoot(context, filePath, false) : undefined)
+		?? roots[0];
+}
+
+export async function rememberProjectRoot(context: vscode.ExtensionContext, xprjPath: string): Promise<void> {
+	await context.workspaceState.update(STATE_PANEL_PROJECT, xprjPath);
+	await context.workspaceState.update(STATE_PROJECT_PICK + path.dirname(xprjPath).toLowerCase(), xprjPath);
+}
+
 /** 같은 폴더에 `.xprj`가 여럿일 때 사용자가 고른 프로젝트를 `workspaceState`에 기억한다. */
 export async function pickProjectRoot(
 	context: vscode.ExtensionContext,
 	filePath: string,
+	/** false면 묻지 않고 첫 번째 프로젝트를 쓴다 */
+	ask = true,
 ): Promise<ProjectRootInfo | undefined> {
 	const roots = await findProjectRoots(filePath);
 	if (roots.length === 0) {
@@ -111,8 +146,8 @@ export async function pickProjectRoot(
 	const key = STATE_PROJECT_PICK + roots[0].rootDir.toLowerCase();
 	const remembered = context.workspaceState.get<string>(key);
 	const matched = remembered ? roots.find(r => r.xprjPath === remembered) : undefined;
-	if (matched) {
-		return matched;
+	if (matched || !ask) {
+		return matched ?? roots[0];
 	}
 	const picked = await vscode.window.showQuickPick(
 		roots.map(r => ({ label: path.basename(r.xprjPath), description: r.rootDir, root: r })),

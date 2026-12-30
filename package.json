@@ -48,9 +48,28 @@
     "workspaceContains:**/*.xprj",
     "onLanguage:xfdl",
     "onLanguage:xjs",
-    "onLanguage:xcss"
+    "onLanguage:xcss",
+    "onView:for-nexacro-n.projectPanel"
   ],
   "contributes": {
+    "viewsContainers": {
+      "activitybar": [
+        {
+          "id": "for-nexacro-n",
+          "title": "ForNexacroN",
+          "icon": "media/icons/nexacro-activity.svg"
+        }
+      ]
+    },
+    "views": {
+      "for-nexacro-n": [
+        {
+          "type": "webview",
+          "id": "for-nexacro-n.projectPanel",
+          "name": "프로젝트 설정 · Generate"
+        }
+      ]
+    },
     "languages": [
       {
         "id": "xfdl",
@@ -171,6 +190,21 @@
         "command": "for-nexacro-n.createForm",
         "title": "새 Nexacro N 화면...",
         "category": "ForNexacroN"
+      },
+      {
+        "command": "for-nexacro-n.openProjectPanel",
+        "title": "프로젝트 설정 열기",
+        "category": "ForNexacroN"
+      },
+      {
+        "command": "for-nexacro-n.generateCurrent",
+        "title": "현재 파일 Generate",
+        "category": "ForNexacroN"
+      },
+      {
+        "command": "for-nexacro-n.generateAll",
+        "title": "전체 Generate",
+        "category": "ForNexacroN"
       }
     ],
     "menus": {
@@ -195,6 +229,16 @@
           "default": "",
           "description": "Nexacro N Tools 폴더 경로(nexacrodeploy.exe가 포함된 경로). 비워 두면 자동으로 탐색합니다."
         },
+        "for-nexacro-n.generatePath": {
+          "type": "string",
+          "default": "",
+          "description": "Generate 결과(.js, 테마 CSS)를 넣을 폴더입니다. 상대 경로는 작업 영역 폴더(없으면 .xprj 폴더)를 기준으로 합니다(예: src/main/webapp/nexacro). 폴더에 있던 다른 파일은 지우지 않습니다."
+        },
+        "for-nexacro-n.autoGenerateOnSave": {
+          "type": "boolean",
+          "default": false,
+          "description": "xfdl, xjs, xcss 파일을 저장할 때 그 파일을 generatePath 폴더로 Generate합니다."
+        },
         "for-nexacro-n.metaLanguage": {
           "type": "string",
           "enum": [
@@ -212,7 +256,7 @@
             "es2015"
           ],
           "default": "es2015",
-          "description": "xscript5.1 호환성 검사에 적용할 ECMAScript 버전"
+          "description": "xscript5.1 호환성 검사와 Generate에 적용할 ECMAScript 버전"
         },
         "for-nexacro-n.quickViewProxyOrigins": {
           "type": "array",

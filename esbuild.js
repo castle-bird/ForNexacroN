@@ -56,7 +56,7 @@ async function main() {
 		}),
 		esbuild.context({
 			...common,
-			entryPoints: { webview: 'src/webview/main.tsx' },
+			entryPoints: { webview: 'src/webview/main.tsx', panel: 'src/webview/panel.tsx' },
 			format: 'esm',
 			splitting: true,
 			platform: 'browser',
