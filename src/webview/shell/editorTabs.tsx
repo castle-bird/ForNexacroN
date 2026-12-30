@@ -7,7 +7,7 @@ import { scriptEditor, sourceEditor } from '../editor/handles';
 import { post } from '../host';
 import { useLinkStore } from '../linkStore';
 import { openFile, openFromScript, openFromSource } from '../navigation';
-import { useEditorStore, type EditorTab } from '../store';
+import { currentText, useEditorStore, type EditorTab } from '../store';
 import { EmptyState } from '../ui/emptyState';
 import { JsApiPane } from '../ui/jsApiPane';
 import { useJsApiView } from '../ui/jsApiView';
@@ -42,6 +42,7 @@ function SourceTab() {
 
 function ScriptTab() {
 	const doc = useEditorStore(state => state.doc)!;
+	const formXml = useEditorStore(currentText);
 	const meta = useEditorStore(state => state.meta);
 	const includes = useEditorStore(state => state.includes);
 	const apiPanelOpen = useEditorStore(state => state.apiPanelOpen);
@@ -55,7 +56,7 @@ function ScriptTab() {
 			onLayoutChanged={(_, { isUserInteraction }) => isUserInteraction && setView({ jsApiWidth: Math.round(pixels.current) })}>
 			<Panel id="script-code" minSize={200}>
 				<CodeEditor mode="script" ref={scriptEditor} value={doc.scriptText} version={doc.version} readOnly={readOnly}
-					jsVersion={doc.jsVersion} meta={meta} includes={includes} post={post} onDefinition={openFromScript} />
+					jsVersion={doc.jsVersion} meta={meta} includes={includes} formXml={formXml} post={post} onDefinition={openFromScript} />
 			</Panel>
 			{apiPanelOpen && <Separator className="resizer" />}
 			{apiPanelOpen && (

@@ -1,7 +1,7 @@
 import { insertChildren, planAttributes, planText, removeElement } from '../../core/designEdit';
 import type { DatasetSummary } from '../../core/protocol';
 import { renameInScript } from '../../core/idRename';
-import { extractScriptBlock, type TextEditPlan } from '../../core/xfdl';
+import { extractScriptBlock, scriptOffsetToXml, type TextEditPlan } from '../../core/xfdl';
 import { indices, valueProperty, type Component } from './components';
 
 const identifier = /^[\p{L}_][\p{L}\p{N}_]*$/u;
@@ -221,7 +221,11 @@ export function renameScript(xml: string, form: Element, path: string, to: strin
 		return { edits: [], handlers: new Map<string, string>(),
 			notice: 'Script에 문법 오류가 있거나 자동으로 수정할 수 없는 형식이라 XML만 변경했습니다. Script의 ' + from + ' 참조를 확인해 주세요.' };
 	}
-	const edits = result.edits.map(edit => ({ ...edit, start: block.contentStart + edit.start, end: block.contentStart + edit.end }));
+	const edits = result.edits.map(edit => ({
+		...edit,
+		start: scriptOffsetToXml(xml, block, edit.start),
+		end: scriptOffsetToXml(xml, block, edit.end),
+	}));
 	return { edits, handlers: result.handlers, notice: codeNotice(form, from, result.text) };
 }
 

@@ -3,23 +3,19 @@ import { autocompletion, startCompletion } from '@codemirror/autocomplete';
 import { isolateHistory, redo, undo } from '@codemirror/commands';
 import { baseExtensions } from './baseExtensions';
 import { EditorSymbols } from '../ui/symbolPicker';
-import { scriptSignature } from './scriptSignature';
 import type { TextEditPlan } from '../../core/xfdl';
-import { javascript } from '@codemirror/lang-javascript';
 import { xml } from '@codemirror/lang-xml';
-import { linter, lintGutter, type Diagnostic } from '@codemirror/lint';
 import { Compartment, EditorState, Transaction, type Extension } from '@codemirror/state';
-import { EditorView, hoverTooltip } from '@codemirror/view';
+import { EditorView } from '@codemirror/view';
 import type { SdkMetaIndex } from '../../core/metainfoTypes';
 import type { IncludedScriptInfo, JsVersion, ToExtension, ToWebview } from '../../core/protocol';
 import { planMinimalReplace } from '../../core/xfdl';
-import { lintXscript, preprocessXscript } from '../../core/xscript';
+import { createSourceCompletion } from './completions';
 import { definitionKeys } from './definitions';
-import { createScriptCompletion, createSourceCompletion, resolveScriptHover } from './completions';
-import { transactionLinks } from './transactionLinks';
+import { scriptExtensions } from './scriptExtensions';
 
 export interface CodeEditorHandle {
-	reveal: (text: string, offset: number) => void;
+	reveal: (text: string, offset: number, end?: number) => void;
 	/** With `join`, quick repeated edits such as arrow keys become one undo step. */
 	editDesign: (expected: string, edits: TextEditPlan[], join?: boolean) => boolean;
 	historyStep: (forward: boolean) => void;
@@ -34,6 +30,7 @@ interface CodeEditorProps {
 	jsVersion: JsVersion;
 	meta?: SdkMetaIndex;
 	includes: readonly IncludedScriptInfo[];
+	formXml?: string;
 	post: (msg: ToExtension) => void;
 	onDraft?: (draft: { text: string; version?: number } | undefined) => void;
 	onDefinition: (text: string, position: number) => boolean;
@@ -42,7 +39,7 @@ interface CodeEditorProps {
 let globalRequestId = 0;
 
 export const CodeEditor = forwardRef<CodeEditorHandle, CodeEditorProps>(function CodeEditor(
-	{ mode, value, version, readOnly = false, jsVersion, meta, includes, post, onDefinition, onDraft },
+	{ mode, value, version, readOnly = false, jsVersion, meta, includes, formXml, post, onDefinition, onDraft },
 	ref,
 ) {
 	const hostRef = useRef<HTMLDivElement | null>(null);
@@ -50,6 +47,7 @@ export const CodeEditor = forwardRef<CodeEditorHandle, CodeEditorProps>(function
 	const readOnlyCompartmentRef = useRef(new Compartment());
 	const metaRef = useRef(meta);
 	const includesRef = useRef(includes);
+	const formXmlRef = useRef(formXml);
 	const jsVersionRef = useRef(jsVersion);
 	const postRef = useRef(post);
 	const onDefinitionRef = useRef(onDefinition);
@@ -64,15 +62,19 @@ export const CodeEditor = forwardRef<CodeEditorHandle, CodeEditorProps>(function
 
 	metaRef.current = meta;
 	includesRef.current = includes;
+	formXmlRef.current = formXml;
 	jsVersionRef.current = jsVersion;
 	postRef.current = post;
 	onDefinitionRef.current = onDefinition;
 
 	useImperativeHandle(ref, () => ({
-		reveal(text, offset) {
+		reveal(text, offset, end) {
 			const view = viewRef.current;
 			if (view && view.state.doc.toString() === text) {
-				view.dispatch({ selection: { anchor: offset }, effects: EditorView.scrollIntoView(offset, { y: 'center' }) });
+				view.dispatch({
+					selection: { anchor: offset, head: end !== undefined && end > offset ? end : offset },
+					effects: EditorView.scrollIntoView(offset, { y: 'center' }),
+				});
 				view.focus();
 			}
 		},
@@ -204,51 +206,13 @@ export const CodeEditor = forwardRef<CodeEditorHandle, CodeEditorProps>(function
 				}),
 			);
 		} else {
-			extensions.push(
-				javascript({ typescript: true }),
-				transactionLinks(msg => postRef.current(msg)),
-				lintGutter(),
-				scriptSignature(() => metaRef.current, () => includesRef.current),
-				linter((view) => {
-					const code = view.state.doc.toString();
-					const pre = preprocessXscript(code);
-					const issues = lintXscript(code, jsVersionRef.current, pre);
-					const diags: Diagnostic[] = issues.map(issue => ({
-						from: issue.from,
-						to: Math.max(issue.to, issue.from),
-						severity: issue.severity,
-						message: issue.message,
-					}));
-					const includeMap = new Map(includesRef.current.map(i => [i.specifier, i]));
-					for (const inc of pre.includes) {
-						const info = includeMap.get(inc.specifier);
-						if (info && !info.resolvedPath) {
-							diags.push({
-								from: inc.specStart,
-								to: inc.specEnd,
-								severity: 'warning',
-								message: `include 대상 파일을 프로젝트에서 찾지 못했습니다: ${inc.specifier}`,
-							});
-						}
-					}
-					return diags;
-				}, { delay: 250 }),
-				autocompletion({
-					activateOnTyping: true,
-					activateOnTypingDelay: 0,
-					override: [createScriptCompletion(() => metaRef.current, () => includesRef.current)],
-				}),
-				hoverTooltip((view, pos) => {
-					const line = view.state.doc.lineAt(pos);
-					return resolveScriptHover(
-						line.text,
-						line.from,
-						pos,
-						metaRef.current,
-						includesRef.current,
-					);
-				}),
-			);
+			extensions.push(...scriptExtensions(
+				() => metaRef.current,
+				() => includesRef.current,
+				() => formXmlRef.current,
+				() => jsVersionRef.current,
+				msg => postRef.current(msg),
+			));
 		}
 		// After the mode's own handlers, which know more about their calls.
 		extensions.push(definitionKeys((text, position) => onDefinitionRef.current(text, position)));
@@ -272,7 +236,7 @@ export const CodeEditor = forwardRef<CodeEditorHandle, CodeEditorProps>(function
 			s.inFlightId = null;
 
 			if (!data.ok && data.reason === 'validation') {
-				// 입력 검증 실패(예: `]]>`): 문서 버전은 그대로이므로 base를 유지하고 다음 수정이 바로 통과하게 둔다.
+				// 입력 검증에 실패해도 문서 버전은 그대로이므로 다음 수정에 같은 base를 쓴다.
 				s.base = data.version;
 				const { queued } = s;
 				s.queued = undefined;

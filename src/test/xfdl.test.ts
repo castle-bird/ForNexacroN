@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import path from 'node:path';
-import { extractScriptBlock, isXfdl, planMinimalReplace, planScriptEdit, planSourceEdit } from '../core/xfdl';
+import { extractScriptBlock, isXfdl, planMinimalReplace, planScriptEdit, planSourceEdit, scriptOffsetToXml, xmlOffsetToScript } from '../core/xfdl';
 import { pickPreferredSdk } from '../project/discover';
 import { inspectXmlEncoding } from '../project/encoding';
 import { parseMetaInfoXml } from '../project/metainfo';
@@ -30,8 +30,23 @@ suite('Phase 1a core & project', () => {
 		assert.match(block.text, /gfnAlert/);
 		assert.equal(xjsRaw.slice(block.contentStart, block.contentEnd), block.text);
 
-		const bad = planScriptEdit(xjsRaw, 'var s = "]]>";');
-		assert.ok(bad.error);
+		// 스크립트 내 `]]>`는 표준 XML CDATA 분할(`]]]]><![CDATA[>`)로 인코딩·복원되어야 한다
+		const escapedPlan = planScriptEdit(xjsRaw, 'var a = "<![CDATA[";\nvar b = "]]></Script>";\nvar c = 1;');
+		assert.ok(escapedPlan.edit);
+		const afterEscape = xjsRaw.slice(0, escapedPlan.edit.start) + escapedPlan.edit.text + xjsRaw.slice(escapedPlan.edit.end);
+		assert.match(afterEscape, /]]]]><!\[CDATA\[><\/Script>/);
+		const splitBlock = extractScriptBlock(afterEscape);
+		assert.ok(splitBlock);
+		assert.equal(splitBlock.readonlyReason, undefined);
+		assert.equal(splitBlock.text, 'var a = "<![CDATA[";\nvar b = "]]></Script>";\nvar c = 1;');
+		const cIdx = splitBlock.text.indexOf('var c = 1;');
+		const cXml = scriptOffsetToXml(afterEscape, splitBlock, cIdx);
+		assert.equal(afterEscape.slice(cXml, cXml + 10), 'var c = 1;');
+		assert.equal(xmlOffsetToScript(afterEscape, splitBlock, cXml), cIdx);
+
+		// CDATA 사이에 주석이나 공백으로 진짜 분리된 복수 CDATA는 여전히 읽기 전용 보호
+		const separatedCdata = '<FDL><Form id="F"><Script type="xscript5.1"><![CDATA[var a = 1;]]><!-- split --><![CDATA[var b = 2;]]></Script></Form></FDL>';
+		assert.ok(extractScriptBlock(separatedCdata)?.readonlyReason);
 
 		// 실제 Form 뒤 주석 안의 `</Form>`에 삽입되지 않고 실제 `</Form>` 직전에 삽입되어야 한다
 		const withComment = '<FDL><Form id="F"><Layouts/></Form><!-- </Form> --></FDL>';

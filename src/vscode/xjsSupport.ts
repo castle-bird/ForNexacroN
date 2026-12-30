@@ -1,5 +1,5 @@
 import * as vscode from 'vscode';
-import { extractScriptBlock } from '../core/xfdl';
+import { extractScriptBlock, scriptOffsetToXml, xmlOffsetToScript } from '../core/xfdl';
 import { lintXscript, preprocessXscript } from '../core/xscript';
 import { loadNexacroProject, resolveServiceUriSafe } from '../project/xprj';
 import { getEditorSettings, pickProjectRoot } from './setup';
@@ -40,8 +40,8 @@ export function registerXjsSupport(context: vscode.ExtensionContext): void {
 		const { jsVersion } = getEditorSettings(doc.uri);
 		const issues = lintXscript(block.text, jsVersion);
 		const diagnostics = issues.map((issue) => {
-			const start = doc.positionAt(block.contentStart + issue.from);
-			const end = doc.positionAt(block.contentStart + Math.max(issue.to, issue.from + 1));
+			const start = doc.positionAt(scriptOffsetToXml(text, block, issue.from));
+			const end = doc.positionAt(scriptOffsetToXml(text, block, Math.max(issue.to, issue.from + 1)));
 			const diag = new vscode.Diagnostic(
 				new vscode.Range(start, end),
 				issue.message,
@@ -75,11 +75,16 @@ export function registerXjsSupport(context: vscode.ExtensionContext): void {
 			{ language: 'xjs', scheme: 'file' },
 			{
 				async provideDefinition(doc, position): Promise<vscode.Location | undefined> {
-					const block = extractScriptBlock(doc.getText());
+					const text = doc.getText();
+					const block = extractScriptBlock(text);
 					if (!block || block.readonlyReason) {
 						return undefined;
 					}
-					const offset = doc.offsetAt(position) - block.contentStart;
+					const xmlOffset = doc.offsetAt(position);
+					if (xmlOffset < block.contentStart || xmlOffset > block.contentEnd) {
+						return undefined;
+					}
+					const offset = xmlOffsetToScript(text, block, xmlOffset);
 					if (offset < 0 || offset > block.text.length) {
 						return undefined;
 					}

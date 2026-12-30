@@ -1,5 +1,8 @@
 import { DomHandler, type ChildNode, type Element, isTag } from 'domhandler';
 import { Parser } from 'htmlparser2';
+import { encodeCdata, extractCdataScript } from './scriptCdata';
+
+export { scriptOffsetToXml, xmlOffsetToScript } from './scriptCdata';
 
 export interface TextEditPlan {
 	start: number;
@@ -117,45 +120,9 @@ export function extractScriptBlock(text: string): ScriptBlock | undefined {
 	}
 	const inner = text.slice(innerStart, innerEnd);
 
-	const cdataMatches = [...inner.matchAll(/<!\[CDATA\[([\s\S]*?)\]\]>/g)];
-	if (cdataMatches.length === 1) {
-		const match = cdataMatches[0];
-		const matchOffset = match.index ?? 0;
-		const before = inner.slice(0, matchOffset);
-		const after = inner.slice(matchOffset + match[0].length);
-		if (before.trim().length > 0 || after.trim().length > 0) {
-			return {
-				tagStart,
-				tagEnd,
-				contentStart: innerStart,
-				contentEnd: innerEnd,
-				text: match[1],
-				isCdata: true,
-				readonlyReason: 'CDATA 앞뒤에 다른 텍스트나 주석이 섞여 있어 Script 탭에서는 읽기 전용입니다.',
-			};
-		}
-		const contentStart = innerStart + matchOffset + '<![CDATA['.length;
-		const contentEnd = contentStart + match[1].length;
-		return {
-			tagStart,
-			tagEnd,
-			contentStart,
-			contentEnd,
-			text: match[1],
-			isCdata: true,
-		};
-	}
-
-	if (cdataMatches.length > 1) {
-		return {
-			tagStart,
-			tagEnd,
-			contentStart: innerStart,
-			contentEnd: innerEnd,
-			text: cdataMatches.map(m => m[1]).join(''),
-			isCdata: true,
-			readonlyReason: 'Script 태그 안에 여러 CDATA 블록이 나뉘어 있어 읽기 전용입니다.',
-		};
+	const cdata = extractCdataScript(inner, innerStart, innerEnd, tagStart, tagEnd);
+	if (cdata) {
+		return cdata;
 	}
 
 	// 비-CDATA Script에 XML 주석·자식 태그·문자 참조가 섞여 있으면 원문 보존을 위해 읽기 전용으로 보호한다.
@@ -192,11 +159,9 @@ export function planScriptEdit(sourceText: string, nextScriptRaw: string): { edi
 	if (hasDoctypeNode(dom)) {
 		return { error: 'DOCTYPE 선언이 있는 문서는 Source 탭에서 직접 수정해 주세요.' };
 	}
-	if (nextScriptRaw.includes(']]>')) {
-		return { error: '스크립트 본문에 CDATA 종료 문자열("]]>")을 포함할 수 없습니다.' };
-	}
 	const eol = sourceText.includes('\r\n') ? '\r\n' : '\n';
 	const nextScript = normalizeEol(nextScriptRaw, eol);
+	const encoded = encodeCdata(nextScript);
 
 	const block = extractScriptBlock(sourceText);
 	if (block) {
@@ -204,7 +169,7 @@ export function planScriptEdit(sourceText: string, nextScriptRaw: string): { edi
 			return { error: block.readonlyReason };
 		}
 		if (block.isCdata) {
-			const minimal = planMinimalReplace(sourceText.slice(block.contentStart, block.contentEnd), nextScript);
+			const minimal = planMinimalReplace(sourceText.slice(block.contentStart, block.contentEnd), encoded);
 			if (!minimal) {
 				return {};
 			}
@@ -223,7 +188,7 @@ export function planScriptEdit(sourceText: string, nextScriptRaw: string): { edi
 				edit: {
 					start: block.tagStart,
 					end: block.tagEnd,
-					text: `${openAttrs}><![CDATA[${nextScript}]]></Script>`,
+					text: `${openAttrs}><![CDATA[${encoded}]]></Script>`,
 				},
 			};
 		}
@@ -231,7 +196,7 @@ export function planScriptEdit(sourceText: string, nextScriptRaw: string): { edi
 			edit: {
 				start: block.contentStart,
 				end: block.contentEnd,
-				text: `<![CDATA[${nextScript}]]>`,
+				text: `<![CDATA[${encoded}]]>`,
 			},
 		};
 	}
@@ -252,7 +217,7 @@ export function planScriptEdit(sourceText: string, nextScriptRaw: string): { edi
 		edit: {
 			start: formClose,
 			end: formClose,
-			text: `${indent}<Script type="xscript5.1"><![CDATA[${nextScript}]]></Script>${eol}`,
+			text: `${indent}<Script type="xscript5.1"><![CDATA[${encoded}]]></Script>${eol}`,
 		},
 	};
 }

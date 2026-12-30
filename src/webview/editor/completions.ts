@@ -1,109 +1,63 @@
 import type { Completion, CompletionContext, CompletionResult } from '@codemirror/autocomplete';
 import type { Tooltip } from '@codemirror/view';
 import { analyzeFormCalls } from '../../core/calls';
-import type { MetaObject, SdkMetaIndex } from '../../core/metainfoTypes';
+import type { MetaMethod, MetaObject, SdkMetaIndex } from '../../core/metainfoTypes';
 import type { IncludedScriptInfo } from '../../core/protocol';
+import { extractFormMembers, type FormMember } from '../../core/scriptMembers';
 import { preprocessXscript } from '../../core/xscript';
+import { classOption, isRegisteredObject, resolveMetaObject } from './completionMeta';
 
-/** Source 탭(`.xfdl` XML)용 SDK `.info` 기반 태그·속성·열거형 자동완성 */
-export function createSourceCompletion(getMeta: () => SdkMetaIndex | undefined) {
-	return (context: CompletionContext): CompletionResult | null => {
-		const meta = getMeta();
-		if (!meta) {
-			return null;
-		}
-		const before = context.state.sliceDoc(Math.max(0, context.pos - 320), context.pos);
-		if (isInsideXmlComment(before)) {
-			return null;
-		}
+export { createSourceCompletion } from './sourceCompletion';
 
-		// 1. 태그명 완성: `<` 또는 `<But`
-		const tagMatch = before.match(/<([A-Za-z_][\w]*)?$/);
-		if (tagMatch) {
-			const typed = tagMatch[1] ?? '';
-			const from = context.pos - typed.length;
-			const options: Completion[] = Object.values(meta.objects)
-				.filter(obj => obj.registration === 'allow' || obj.registration === 'system')
-				.map(obj => ({
-					label: obj.shortName,
-					type: 'class',
-					detail: obj.id,
-					info: obj.description || undefined,
-				}));
-			return options.length > 0 ? { from, options, validFor: /^\w*$/ } : null;
-		}
+const scriptMember = /(?:^|[^.\w$])([A-Za-z_$][\w$]*(?:\.[A-Za-z_$][\w$]*)*)\.([A-Za-z_$][\w$]*)?$/;
 
-		// 2. 속성값 열거형 완성: `<Button textalign="ce`
-		const valMatch = before.match(/<([A-Za-z_][\w]*)[^>]*\s([A-Za-z_][\w]*)=["']([^"']*)$/);
-		if (valMatch) {
-			const [, tagName, attrName, typed] = valMatch;
-			const obj = resolveMetaObject(meta, tagName);
-			const prop = obj?.properties.find(p => p.name === attrName);
-			if (prop?.enuminfo && meta.enums[prop.enuminfo]) {
-				const from = context.pos - typed.length;
-				const options: Completion[] = meta.enums[prop.enuminfo].map(ev => ({
-					label: ev.name,
-					type: 'enum',
-					info: ev.description || undefined,
-				}));
-				return { from, options, validFor: /^[^"']*$/ };
-			}
-			if (prop?.edittype === 'Boolean') {
-				const from = context.pos - typed.length;
-				return {
-					from,
-					options: [{ label: 'true', type: 'keyword' }, { label: 'false', type: 'keyword' }],
-					validFor: /^[^"']*$/,
-				};
-			}
-			return null;
-		}
+function formMemberOptions(members: FormMember[] = []): Completion[] {
+	return members.map(({ id, tag, kind }) => ({ label: id, type: kind === 'object' ? 'variable' : 'property', detail: tag, boost: 20 }));
+}
 
-		// 3. 속성·이벤트명 완성: `<Button ` 또는 `<Button te`
-		const attrMatch = before.match(/<([A-Za-z_][\w]*)(?:\s+[^>]*?)?\s+([A-Za-z_][\w]*)?$/);
-		if (attrMatch) {
-			const [, tagName, typed = ''] = attrMatch;
-			const obj = resolveMetaObject(meta, tagName);
-			if (!obj) {
-				return null;
-			}
-			const from = context.pos - typed.length;
-			const options: Completion[] = [
-				...obj.properties
-					.filter(p => !p.hidden && !p.unused)
-					.map(p => ({
-						label: p.name,
-						type: 'property' as const,
-						detail: p.edittype || p.group,
-						info: p.description || undefined,
-						apply: `${p.name}=""`,
-					})),
-				...obj.events.map(ev => ({
-					label: ev.name,
-					type: 'function' as const,
-					detail: 'event',
-					info: ev.description || ev.syntax || undefined,
-					apply: `${ev.name}=""`,
-				})),
-			];
-			return options.length > 0 ? { from, options, validFor: /^\w*$/ } : null;
-		}
+const nexacroApi = (meta: SdkMetaIndex) => meta.objects['nexacro.NexacroAPI'] ?? resolveMetaObject(meta, 'NexacroAPI');
 
-		return null;
+function methodOption(method: MetaMethod, owner: string): Completion {
+	return {
+		label: method.name, type: 'method', detail: method.returnType || owner,
+		info: formatMethodDoc(method.syntax, method.description),
 	};
 }
 
-/** Script 탭(`xscript5.1`)용 `this.` · `nexacro.` · 함수 스코프 내 타입 파라미터(`e.`/`obj.`) 자동완성 */
+function sdkMemberOptions(obj: MetaObject | undefined): Completion[] {
+	if (!obj) {
+		return [];
+	}
+	return [
+		...obj.properties.filter(p => !p.hidden && !p.unused).map(p => ({
+			label: p.name, type: 'property', detail: p.edittype || obj.shortName,
+			info: p.description || undefined, boost: 0,
+		})),
+		...obj.methods.map(m => ({ ...methodOption(m, obj.shortName), boost: 0 })),
+	];
+}
+
+function uniqueLabels(options: Completion[]): Completion[] {
+	const unique = new Map<string, Completion>();
+	for (const option of options) {
+		if (!unique.has(option.label)) {
+			unique.set(option.label, option);
+		}
+	}
+	return [...unique.values()];
+}
+
+/** Script 탭(`xscript5.1`)용 Form 멤버 · `nexacro.` · 함수 스코프 내 타입 파라미터 자동완성 */
 export function createScriptCompletion(
 	getMeta: () => SdkMetaIndex | undefined,
 	getIncludes: () => readonly IncludedScriptInfo[],
+	getFormXml: () => string | undefined,
 ) {
 	return (context: CompletionContext): CompletionResult | null => {
 		const line = context.state.doc.lineAt(context.pos);
 		const lineBefore = context.state.sliceDoc(line.from, context.pos);
 
-		// 앞에 `.`이 붙은 체인(`this.e.`)은 제외하고 독립 receiver만 매칭한다
-		const memberMatch = lineBefore.match(/(?:^|[^.\w$])([A-Za-z_$][\w$]*)\.([A-Za-z_$][\w$]*)?$/);
+		const memberMatch = lineBefore.match(scriptMember);
 		if (!memberMatch) {
 			return null;
 		}
@@ -111,75 +65,35 @@ export function createScriptCompletion(
 		const typed = memberMatch[2] ?? '';
 		const from = context.pos - typed.length;
 		const meta = getMeta();
-		const includes = getIncludes();
 
-		if (target === 'this') {
-			const options: Completion[] = [];
-			const formObj = meta ? resolveMetaObject(meta, 'Form') : undefined;
-			if (formObj) {
-				for (const method of formObj.methods) {
-					options.push({
-						label: method.name,
-						type: 'method',
-						detail: method.returnType || 'Form',
-						info: formatMethodDoc(method.syntax, method.description),
-					});
+		if (target === 'this' || target.startsWith('this.')) {
+			const members = extractFormMembers(getFormXml() ?? '');
+			const memberPath = target.slice(5);
+			const options = formMemberOptions(target === 'this' ? members.root : members.byScope.get(memberPath));
+			if (target === 'this') {
+				const local = analyzeFormCalls(context.state.doc.toString());
+				options.push(...local.symbols.map(sym => ({
+					label: sym.name, type: 'function', detail: `this (${sym.params.join(', ')})`,
+					info: sym.doc || undefined, boost: 10,
+				})));
+				for (const inc of getIncludes()) {
+					options.push(...inc.symbols.map(sym => ({
+						label: sym.name, type: 'function', detail: inc.specifier, info: sym.doc || undefined, boost: 5,
+					})));
 				}
-				for (const prop of formObj.properties) {
-					if (!prop.hidden && !prop.unused) {
-						options.push({
-							label: prop.name,
-							type: 'property',
-							detail: prop.edittype || 'Form',
-							info: prop.description || undefined,
-						});
-					}
-				}
+			} else if (members.typeByPath.has(`${memberPath}.form`)) {
+				options.push({ label: 'form', type: 'property', detail: 'Form', boost: 20 });
 			}
-			const fullDoc = context.state.doc.toString();
-			const local = analyzeFormCalls(fullDoc);
-			for (const sym of local.symbols) {
-				options.push({
-					label: sym.name,
-					type: 'function',
-					detail: `this (${sym.params.join(', ')})`,
-					info: sym.doc || undefined,
-				});
-			}
-			for (const inc of includes) {
-				for (const sym of inc.symbols) {
-					options.push({
-						label: sym.name,
-						type: 'function',
-						detail: inc.specifier,
-						info: sym.doc || undefined,
-					});
-				}
-			}
-			return options.length > 0 ? { from, options, validFor: /^\w*$/ } : null;
+			const typeName = target === 'this' ? 'Form' : members.typeByPath.get(memberPath);
+			options.push(...sdkMemberOptions(meta && typeName ? resolveMetaObject(meta, typeName) : undefined));
+			return options.length > 0 ? { from, options: uniqueLabels(options), validFor: /^[\w$]*$/ } : null;
 		}
 
 		if (target === 'nexacro' && meta) {
-			const options: Completion[] = [];
-			const apiObj = meta.objects['nexacro.NexacroAPI'] ?? resolveMetaObject(meta, 'NexacroAPI');
-			if (apiObj) {
-				for (const method of apiObj.methods) {
-					options.push({
-						label: method.name,
-						type: 'method',
-						detail: method.returnType || 'nexacro',
-						info: formatMethodDoc(method.syntax, method.description),
-					});
-				}
-			}
+			const options = nexacroApi(meta)?.methods.map(method => methodOption(method, 'nexacro')) ?? [];
 			for (const obj of Object.values(meta.objects)) {
-				if (obj.shortName && obj.id.startsWith('nexacro.') && (obj.registration === 'allow' || obj.registration === 'system')) {
-					options.push({
-						label: obj.shortName,
-						type: 'class',
-						detail: obj.id,
-						info: obj.description || undefined,
-					});
+				if (obj.shortName && obj.id.startsWith('nexacro.') && isRegisteredObject(obj)) {
+					options.push(classOption(obj));
 				}
 			}
 			return options.length > 0 ? { from, options, validFor: /^\w*$/ } : null;
@@ -192,26 +106,8 @@ export function createScriptCompletion(
 				.filter(pt => pt.name === target && context.pos >= pt.scopeFrom && context.pos <= pt.scopeTo)
 				.sort((a, b) => (a.scopeTo - a.scopeFrom) - (b.scopeTo - b.scopeFrom))[0];
 			if (matchedParam) {
-				const typeObj = resolveMetaObject(meta, matchedParam.typeName);
-				if (typeObj) {
-					const options: Completion[] = [
-						...typeObj.properties
-							.filter(p => !p.hidden && !p.unused)
-							.map(p => ({
-								label: p.name,
-								type: 'property' as const,
-								detail: p.edittype || typeObj.shortName,
-								info: p.description || undefined,
-							})),
-						...typeObj.methods.map(m => ({
-							label: m.name,
-							type: 'method' as const,
-							detail: m.returnType || typeObj.shortName,
-							info: formatMethodDoc(m.syntax, m.description),
-						})),
-					];
-					return options.length > 0 ? { from, options, validFor: /^\w*$/ } : null;
-				}
+				const options = sdkMemberOptions(resolveMetaObject(meta, matchedParam.typeName));
+				return options.length > 0 ? { from, options, validFor: /^\w*$/ } : null;
 			}
 		}
 
@@ -226,6 +122,7 @@ export function resolveScriptHover(
 	pos: number,
 	meta: SdkMetaIndex | undefined,
 	includes: readonly IncludedScriptInfo[],
+	formXml?: string,
 ): Tooltip | null {
 	const relPos = pos - lineFrom;
 	const wordRange = findWordAround(lineText, relPos);
@@ -233,15 +130,18 @@ export function resolveScriptHover(
 		return null;
 	}
 	const word = lineText.slice(wordRange.from, wordRange.to);
-	const beforeDot = lineText.slice(Math.max(0, wordRange.from - 32), wordRange.from);
-	const owner = beforeDot.match(/(?:^|[^.\w$])([A-Za-z_$][\w$]*)\.$/)?.[1];
+	const beforeDot = lineText.slice(0, wordRange.from);
+	const owner = beforeDot.endsWith('.') ? beforeDot.match(scriptMember)?.[1] : undefined;
+	const path = owner === 'this' ? word : owner?.startsWith('this.') ? `${owner.slice(5)}.${word}` : undefined;
+	const memberType = path && formXml ? extractFormMembers(formXml).typeByPath.get(path) : undefined;
 
 	let title = '';
 	let body = '';
 
-	if (owner === 'nexacro' && meta) {
-		const apiObj = meta.objects['nexacro.NexacroAPI'] ?? resolveMetaObject(meta, 'NexacroAPI');
-		const m = apiObj?.methods.find(item => item.name === word);
+	if (memberType) {
+		title = `${word} : ${memberType}`;
+	} else if (owner === 'nexacro' && meta) {
+		const m = nexacroApi(meta)?.methods.find(item => item.name === word);
 		if (m) {
 			title = m.syntax || `nexacro.${m.name}()`;
 			body = m.description;
@@ -287,29 +187,6 @@ export function resolveScriptHover(
 			return { dom };
 		},
 	};
-}
-
-function isInsideXmlComment(before: string): boolean {
-	const openIdx = before.lastIndexOf('<!--');
-	if (openIdx < 0) {
-		return false;
-	}
-	const closeIdx = before.lastIndexOf('-->');
-	return closeIdx < openIdx;
-}
-
-function resolveMetaObject(meta: SdkMetaIndex, nameOrId: string): MetaObject | undefined {
-	const direct = meta.objects[nameOrId];
-	if (direct) {
-		return direct;
-	}
-	const mapped = meta.byShortName[nameOrId];
-	if (mapped) {
-		return meta.objects[mapped];
-	}
-	const short = nameOrId.replace(/^nexacro\./, '');
-	const byShort = meta.byShortName[short];
-	return byShort ? meta.objects[byShort] : undefined;
 }
 
 function formatMethodDoc(syntax: string, description: string): string | undefined {

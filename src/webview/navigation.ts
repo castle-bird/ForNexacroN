@@ -10,10 +10,10 @@ export function openFile(specifier: string, line?: number) {
 	post({ type: 'openInclude', specifier, line });
 }
 
-export function showSource(xml: string, offset: number) {
+export function showSource(xml: string, offset: number, end?: number) {
 	useEditorStore.getState().setActiveTab('source');
 	// The editor can only scroll once its panel is visible.
-	requestAnimationFrame(() => sourceEditor.current?.reveal(xml, offset));
+	requestAnimationFrame(() => sourceEditor.current?.reveal(xml, offset, end));
 }
 
 /** Opens Script at the cursor once the editor has received the new code. */

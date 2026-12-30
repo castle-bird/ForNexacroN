@@ -1,5 +1,5 @@
 import { isTag, type Element } from 'domhandler';
-import { extractScriptBlock, parseXmlDom } from './xfdl';
+import { extractScriptBlock, parseXmlDom, xmlOffsetToScript } from './xfdl';
 
 /** What F12 points at: a project file, or a Form member path such as `Div00.form.Edit00` or `fnSearch`. */
 export type Definition = { uri: string } | { path: string };
@@ -44,7 +44,7 @@ function pathOf(node: Element | null): string | undefined {
 export function sourceDefinition(xml: string, position: number): Definition | undefined {
 	const block = extractScriptBlock(xml);
 	if (block && position >= block.contentStart && position <= block.contentEnd) {
-		return scriptDefinition(block.text, position - block.contentStart);
+		return scriptDefinition(block.text, xmlOffsetToScript(xml, block, position));
 	}
 	let node: Element | undefined;
 	const visit = (nodes: Element[]) => {
