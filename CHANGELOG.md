@@ -2,10 +2,12 @@
 
 ## Unreleased
 
-- Grid 디자이너를 추가했습니다. 캔버스에서 밴드(Head·Body·하단 Summary)와 병합 구조를 확인하고, 셀 범위 선택과 컬럼 너비 조정을 할 수 있습니다. Property·Style에서 여러 셀을 한 번에 편집하고, Bind 탭에서 셀별 바인딩·콤보 목록과 Grid의 바인딩 셀 목록을 확인·편집하며, Dataset 컬럼을 셀에 끌어 놓을 수 있습니다.
-- Grid 우클릭 메뉴에 병합·해제, 행과 컬럼 편집, 밴드 추가를 넣었습니다. Excel과 복사·붙여넣기가 가능한 셀 속성표(Head·Body·Summary)와 캔버스 상단 Format 관리 막대를 제공합니다. Palette에서 Grid를 배치하면 기본 3컬럼 Grid가 바로 만들어집니다.
+- Grid 디자이너와 **Grid Contents Editor**를 추가했습니다. Grid를 더블클릭하거나 도구 줄·우클릭 메뉴의 **Grid 편집**에서 Nexacro Studio 스타일 전용 편집 창을 열어 Format 탭 관리, 열·행·밴드 헤더 선택과 크기 드래그, 빨간 점선 크기 가이드, Cell·Column·Row·Band 속성 편집, 인라인 글자 편집, Dataset으로 채우기, `Design Source`(`<Formats>` XML) 양방향 편집을 한 번의 실행 취소 단위로 적용할 수 있습니다.
+- 캔버스에서도 직접 밴드(Head·Body·하단 Summary)와 병합 구조를 확인하고 셀 범위 선택, 컬럼 너비 조정, Property·Style·Bind 탭 편집(셀별 바인딩·콤보 목록, Grid 바인딩 셀 목록), Dataset 컬럼 드롭을 할 수 있습니다. 우클릭 메뉴에서 `Summary 추가` 등을 하위 메뉴 없이 바로 실행하며, Excel 호환 셀 속성표와 캔버스 상단 Format 막대, Palette 3컬럼 즉시 생성을 지원합니다.
+- 캔버스와 Outline에서 컴포넌트를 끌어 `Div`·`PopupDiv`·`Tabpage` 안팎으로 자유롭게 이동할 수 있습니다. 이동 시 새 컨테이너 기준 좌표와 `BindItem`의 `compid` 경로를 함께 갱신하며, 컨테이너 밖으로 가려진 자식도 선택·드래그 시 윤곽을 표시합니다.
+- 복사·붙여넣기가 현재 선택한 컨테이너의 하위나 선택한 컴포넌트의 형제 위치로 들어가도록 고치고, Outline 단축키(`Ctrl+C`/`X`/`V`/`D`/`Delete`)와 `Ctrl+D` 즉시 복제를 추가했습니다.
 - 화면 편집 사용성을 개선했습니다. `.xfdl`을 열면 Design 탭이 먼저 열리고, 탐색기에서 `.xfdl`·`.xadl`·`.xprj`에 XML 아이콘을 표시합니다. 캔버스 도구 줄에 앞·뒤 순서 변경 버튼을 추가하고, 선택 이름표를 고정폭 글꼴로 키웠으며, 소스 보기(F12)로 이동할 때 해당 요소 전체를 선택합니다.
-- Script 탭에서 `this.` 뒤에 화면 컴포넌트·Dataset ID와 중첩 경로(`this.Grid00.`, `this.Div00.form.`) 자동완성 및 타입 호버를 지원합니다. Script 본문에 `]]>`가 포함돼 CDATA가 분할된 파일(`]]]]><![CDATA[>`)도 읽기 전용으로 잠기지 않고 편집할 수 있도록 수정했습니다.
+- Script 탭에서 `this.` 뒤에 화면 컴포넌트·Dataset ID와 중첩 경로(`this.Grid00.`, `this.Div00.form.`), `set_formatid`/`formatid`의 Format ID 자동완성과 호버를 지원합니다. Script 본문에 `]]>`가 포함돼 CDATA가 분할된 파일(`]]]]><![CDATA[>`)의 편집을 지원하고, 블록 주석 들여쓰기나 따옴표 차이로 Script 포맷(`Ctrl+Alt+L`)이 거절되던 문제를 수정했습니다.
 
 - 편집 화면을 새로 구성했습니다. 패널 크기를 끌어서 바꾸고 접거나 최대화할 수 있으며, 아이콘, 우클릭 메뉴, 알림, 설정 메뉴를 추가했습니다. 연결 탭은 추가하고 이름과 순서를 바꿀 수 있습니다.
 
