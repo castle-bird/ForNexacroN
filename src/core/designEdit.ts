@@ -125,9 +125,11 @@ export function planAttributes(text: string, indices: number[], tag: string, cha
 	return edits;
 }
 
-/** Applies edits that belong to the same text. */
+/** Applies edits that belong to the same text, keeping earlier inserts before later ones at the same offset. */
 export function applyPlans(text: string, edits: TextEditPlan[]) {
-	return [...edits].sort((a, b) => b.start - a.start).reduce((result, edit) => result.slice(0, edit.start) + edit.text + result.slice(edit.end), text);
+	return edits.map((edit, index) => ({ edit, index }))
+		.sort((a, b) => b.edit.start - a.edit.start || b.edit.end - a.edit.end || b.index - a.index)
+		.reduce((result, { edit }) => result.slice(0, edit.start) + edit.text + result.slice(edit.end), text);
 }
 
 export function elementRange(text: string, indices: number[], tag: string) {

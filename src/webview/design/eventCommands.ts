@@ -6,7 +6,7 @@ import { defaultEvent } from './eventMenu';
 import { handlerPrefix } from './renameComponent';
 import type { DesignModel } from './useDesignModel';
 
-export function eventCommands({ xml, apply, objectFor }: DesignModel) {
+export function eventCommands({ xml, apply, objectFor, setContentsEditor }: DesignModel) {
 	/** Opens the event function, or creates and connects it first. The Form uses its ID as the path. */
 	function openEvent({ element, path }: Pick<Component, 'element' | 'path'>, name: string) {
 		const bound = element.getAttribute(name)?.trim();
@@ -34,8 +34,12 @@ export function eventCommands({ xml, apply, objectFor }: DesignModel) {
 		}
 	}
 
-	/** Double click opens the event Studio would. Without one, the Event tab lists them all. */
+	/** Double click opens what Studio would: the contents of a Grid, or else the default event. Without one, the Event tab lists them all. */
 	function openDefaultEvent(item: Component) {
+		if (item.element.tagName === 'Grid') {
+			setContentsEditor(item.key);
+			return;
+		}
 		if (!defaults.has(item.element.tagName)) {
 			return;
 		}

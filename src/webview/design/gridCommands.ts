@@ -3,6 +3,7 @@ import {
 	planAddBand, planAddFormat, planCellDropBind, planColumnResize, planDeleteColumn, planDeleteFormat, planDeleteRow,
 	planInsertColumn, planInsertRow, planMoveColumn, planSetFormatId,
 } from '../../core/gridEdit';
+import { planReplaceFormats } from '../../core/gridFormats';
 import { planMergeCells, planUnmergeCells } from '../../core/gridMerge';
 import { findCellAt, parseGridModel, resolveFormat, type GridBand, type GridCell, type GridCellPos } from '../../core/gridModel';
 import type { TextEditPlan } from '../../core/xfdl';
@@ -193,6 +194,17 @@ export function gridCommands(model: DesignModel) {
 		return unchanged || Boolean(done);
 	}
 
+	/** Writes what the Grid Contents Editor changed in one Undo step. An empty `formatid` removes the attribute. */
+	function applyGridFormats(gridKey: string, formatsXml: string, formatid?: string): boolean {
+		return Boolean(run(() => {
+			const item = gridAt(gridKey);
+			if (!item) {
+				throw new Error('편집하던 Grid를 찾을 수 없습니다.');
+			}
+			return planReplaceFormats(xml, indices(item.element), formatsXml, formatid);
+		}));
+	}
+
 	/** Copies the shown format under a new ID and shows it. */
 	function addGridFormat(item: Component, newId: string) {
 		const done = run(() => planAddFormat(xml, indices(item.element), newId, activeFormatFor(item)?.id));
@@ -223,7 +235,7 @@ export function gridCommands(model: DesignModel) {
 		gridDrop: grid && dataset && { grid, dataset }, askGridBind, bindGrid, closeGridBind: () => setDropped(undefined),
 		gridModelFor, activeFormatFor, selectedGridCells, selectGridCells, clearGridCells, sourceElement,
 		resizeGridColumn, insertGridColumn, deleteGridColumn, moveGridColumn, insertGridRow, deleteGridRow, addGridBand,
-		mergeGridCells, unmergeGridCells, bindGridCell, changeGridCells, applyGridCellsTable,
+		mergeGridCells, unmergeGridCells, bindGridCell, changeGridCells, applyGridCellsTable, applyGridFormats,
 		addGridFormat, deleteGridFormat, setGridDefaultFormat,
 	};
 }

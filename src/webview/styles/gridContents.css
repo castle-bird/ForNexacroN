@@ -1,0 +1,120 @@
+/* Grid Contents Editor (ui/gridContentsEditor.tsx) */
+.grid-contents-editor { width: min(1120px, 94vw); height: min(720px, 90vh); }
+/* A window climbs one step on every press, so its menus have to stay above any of them. */
+body:has(.grid-contents-editor) > .context-menu { z-index: 2147483000; }
+body:has(.grid-contents-editor) .toast { z-index: 2147483001; }
+.grid-contents-editor .icon.codicon:disabled, .gce-tool:disabled { opacity: .35; cursor: default; background: none; }
+
+.gce-formats {
+	flex: none; display: flex; align-items: stretch; height: 30px; padding: 0 8px; overflow-x: auto; overflow-y: hidden; scrollbar-width: none;
+	border-bottom: 1px solid var(--vscode-panel-border); background: var(--vscode-editorGroupHeader-tabsBackground, var(--vscode-sideBar-background));
+}
+.gce-formats > .icon { flex: none; align-self: center; margin-left: 4px; }
+.gce-format, .gce-modes button {
+	flex: none; display: inline-flex; align-items: center; gap: 5px; padding: 0 12px; border: 0; border-bottom: 2px solid transparent; background: none;
+	color: var(--vscode-descriptionForeground); font-size: 12px; white-space: nowrap; cursor: pointer;
+}
+.gce-format .codicon { font-size: 12px; opacity: .8; }
+:is(.gce-format, .gce-modes button):hover { color: var(--vscode-foreground); }
+:is(.gce-format, .gce-modes button)[aria-selected="true"] { color: var(--vscode-foreground); font-weight: 600; border-bottom-color: var(--vscode-focusBorder); }
+:is(.gce-format, .gce-modes button):focus-visible { outline: 1px solid var(--vscode-focusBorder); outline-offset: -2px; }
+.gce-formats .gce-inline { align-self: center; width: 120px; height: 22px; font-size: 12px; }
+
+.gce-tools {
+	flex: none; display: flex; flex-wrap: wrap; align-items: center; gap: 2px; min-height: 34px; box-sizing: border-box; padding: 4px 8px;
+	border-bottom: 1px solid var(--vscode-panel-border); background: var(--vscode-sideBar-background);
+}
+.gce-tool { display: inline-flex; align-items: center; justify-content: center; width: 26px; height: 24px; padding: 0; border: 0; border-radius: 4px; background: none; cursor: pointer; }
+.gce-tool:hover:not(:disabled) { background: var(--vscode-toolbar-hoverBackground); }
+.gce-tool path { fill: none; stroke: currentColor; stroke-width: 1.1; }
+.gce-panel-toggle { margin-left: auto; }
+
+.gce-workspace { flex: 1; min-height: 0; display: flex; }
+.gce-canvas {
+	flex: 1; min-width: 0; overflow: auto; user-select: none; outline: none; cursor: default;
+	background: var(--vscode-editor-background); --gce-line: var(--vscode-panel-border);
+	--gce-head: var(--vscode-sideBarSectionHeader-background, var(--vscode-sideBar-background));
+}
+.gce-canvas[data-resizing="column"] { cursor: col-resize; }
+.gce-canvas[data-resizing="row"] { cursor: row-resize; }
+.gce-sheet { position: relative; }
+/* Separate borders, so that the lines of the sticky headers scroll with them */
+.gce-sheet table { table-layout: fixed; border-collapse: separate; border-spacing: 0; }
+.gce-sheet :is(th, td) { box-sizing: border-box; padding: 0; overflow: hidden; border: 0 solid var(--gce-line); border-width: 0 1px 1px 0; font-size: 12px; }
+.gce-sheet th {
+	position: sticky; font-weight: 400; font-size: 11px; line-height: 14px; text-align: center; cursor: pointer;
+	/* The section color can be translucent, and the cells must not show through. */
+	background: linear-gradient(var(--gce-head), var(--gce-head)) var(--vscode-editor-background); color: var(--vscode-descriptionForeground);
+}
+.gce-sheet thead th { height: 22px; top: 0; }
+.gce-sheet thead .gce-column { top: 22px; }
+.gce-sheet .gce-corner { left: 0; cursor: default; }
+.gce-sheet .gce-group { cursor: default; }
+.gce-sheet tbody th { z-index: 1; vertical-align: middle; }
+.gce-sheet .gce-band { left: 0; }
+.gce-sheet .gce-row { left: 62px; }
+.gce-sheet thead th { z-index: 3; }
+.gce-sheet .gce-corner { z-index: 4; }
+.gce-sheet th > span:first-child { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.gce-sheet th[aria-selected="true"] { background: var(--vscode-focusBorder); color: var(--vscode-button-foreground, #fff); }
+.gce-sheet th:not(.gce-corner, .gce-group, [aria-selected="true"]):hover { color: var(--vscode-foreground); }
+.gce-grip { position: absolute; z-index: 1; touch-action: none; }
+.gce-grip-column { top: 0; right: 0; bottom: 0; width: 6px; cursor: col-resize; }
+.gce-grip-row { left: 0; right: 0; bottom: 0; height: 5px; cursor: row-resize; }
+.gce-grip:hover, .gce-canvas[data-resizing] .gce-grip:active { background: var(--vscode-sash-hoverBorder, var(--vscode-focusBorder)); }
+
+.gce-sheet td { position: relative; vertical-align: middle; text-align: center; scroll-margin: 52px 12px 12px 118px; background: var(--vscode-editor-background); }
+.gce-sheet [data-band="head"] > tr > td { background: color-mix(in srgb, var(--vscode-foreground) 7%, var(--vscode-editor-background)); }
+.gce-sheet [data-band="summary"] > tr > td { background: color-mix(in srgb, #ffd800 16%, var(--vscode-editor-background)); }
+.gce-sheet tbody:not(:last-child) > tr:last-child > :is(td, th), .gce-sheet tbody > tr > .gce-band { border-bottom-color: color-mix(in srgb, var(--vscode-foreground) 45%, transparent); }
+.gce-sheet td.gce-empty { background: repeating-linear-gradient(135deg, transparent 0 4px, color-mix(in srgb, var(--vscode-foreground) 10%, transparent) 4px 5px) !important; }
+.gce-sheet td[data-selected]::after {
+	content: ""; position: absolute; inset: 0; pointer-events: none;
+	background: color-mix(in srgb, var(--vscode-focusBorder) 24%, transparent); box-shadow: inset 0 0 0 1px var(--vscode-focusBorder);
+}
+.gce-sheet td[data-primary]::after { box-shadow: inset 0 0 0 2px var(--vscode-focusBorder); }
+.gce-text { display: flex; align-items: center; gap: 4px; padding: 0 5px; overflow: hidden; line-height: 15px; white-space: nowrap; }
+.gce-text > span { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.gce-text > small { flex: 0 10 auto; min-width: 0; overflow: hidden; padding: 0 4px; border-radius: 3px; font-size: 10px; line-height: 13px; color: var(--vscode-descriptionForeground); background: color-mix(in srgb, var(--vscode-foreground) 9%, transparent); }
+.gce-bind { color: var(--vscode-textLink-foreground); }
+.gce-sheet .gce-inline { position: absolute; inset: 0; z-index: 1; width: 100%; height: 100%; min-height: 18px; padding: 0 5px; border-radius: 0; font-size: 12px; }
+/* The size of the Grid itself, as Studio marks it */
+.gce-size { position: absolute; pointer-events: none; box-sizing: border-box; border: 0 dashed #f14c4c; border-width: 0 1px 1px 0; }
+
+.gce-props {
+	flex: 0 1 290px; min-width: 190px; display: flex; flex-direction: column; overflow: hidden;
+	border-left: 1px solid var(--vscode-panel-border); background: var(--vscode-sideBar-background);
+}
+.gce-props-title { flex: none; padding: 7px 8px 3px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12px; font-weight: 600; }
+.gce-props-tools { flex: none; display: flex; align-items: center; gap: 2px; padding: 3px 8px 6px; }
+.gce-props-tools .icon.active { background: var(--vscode-toolbar-hoverBackground); }
+.gce-props-tools input { flex: 1; min-width: 0; height: 24px; margin-left: 4px; font-size: 12px; }
+.gce-props-body { --key-width: 46%; flex: 1; min-height: 0; overflow: auto; border-top: 1px solid var(--vscode-panel-border); }
+.gce-props .kv tr.active > td:first-child { background: color-mix(in srgb, var(--vscode-focusBorder) 18%, transparent); }
+.gce-props .value.locked { color: var(--vscode-descriptionForeground); }
+.gce-description {
+	flex: none; height: 62px; box-sizing: border-box; padding: 6px 8px; overflow: auto; white-space: pre-line;
+	border-top: 1px solid var(--vscode-panel-border); font-size: 11px; line-height: 1.45; color: var(--vscode-descriptionForeground);
+}
+.gce-description strong { display: block; color: var(--vscode-foreground); }
+
+.gce-source { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+.gce-source .fnx-cm-host { height: auto; }
+.gce-source .cm-editor { flex: 1; min-height: 0; }
+.gce-source .cm-editor.cm-focused { outline: none; }
+.gce-error { flex: none; margin: 0; padding: 6px 12px; font-size: 12px; color: var(--vscode-errorForeground); background: color-mix(in srgb, var(--vscode-errorForeground) 12%, transparent); }
+
+.grid-contents-editor .data-editor-actions { flex: none; padding: 7px 12px; border-top: 1px solid var(--vscode-panel-border); }
+.gce-modes { display: flex; align-self: stretch; margin-right: auto; }
+
+@media (max-width: 760px), (max-height: 440px) {
+	.gce-props { flex-basis: 220px; }
+	.gce-formats { height: 26px; }
+	.gce-tools { gap: 0; min-height: 28px; padding: 1px 6px; }
+	.gce-tools .gce-tool { width: 23px; }
+	.gce-tools .tools-gap { margin: 0 2px; }
+	.gce-tools .btn-tool { gap: 2px; padding: 0 4px; font-size: 11px; }
+	.gce-tools .btn-tool .codicon { font-size: 13px; }
+	.gce-description { height: 34px; }
+	.grid-contents-editor .data-editor-actions { padding: 4px 10px; }
+}

@@ -53,6 +53,7 @@ function FormatControls({ grid, model }: { grid: Component; model: GridModel }) 
 			<button type="button" className={'icon codicon codicon-' + (isDefault ? 'pinned' : 'pin')} title="기본 Format으로 지정" aria-label="기본 Format으로 지정"
 				disabled={isDefault} onClick={() => format && design.setGridDefaultFormat(grid, format.id)} />
 			<ToolButton icon="table" label="셀 속성표" disabled={!format} onClick={() => design.setCellsEditor(grid.key)} />
+			<ToolButton icon="edit" label="Grid 편집" onClick={() => design.setContentsEditor(grid.key)} />
 		</div>
 	);
 }

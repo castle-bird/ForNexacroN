@@ -6,6 +6,7 @@ import { currentText, notify, useEditorStore } from '../store';
 import { indices, type Component } from './components';
 import { datasetsOf } from './datasetTools';
 import { ancestorKeys, findItem, parseForm } from './formModel';
+import { gridControls } from './propertyModel';
 import { useOpenDataset } from './useOpenDataset';
 
 /** The parsed form, the selection, and the single entry point for editing the source. */
@@ -41,6 +42,8 @@ export function useDesignModel() {
 	const [menu, setMenu] = useState<{ x: number; y: number }>();
 	/** Component key of the Grid whose cells are open as a table. */
 	const [cellsEditor, setCellsEditor] = useState<string>();
+	/** Component key of the Grid that is open in the Grid Contents Editor. */
+	const [contentsEditor, setContentsEditor] = useState<string>();
 
 	const selection = form ? stored.map(key => findItem(form.items, key)).filter((item): item is Component => !!item) : [];
 
@@ -105,7 +108,7 @@ export function useDesignModel() {
 	}
 
 	function objectForTag(tag: string) {
-		return meta?.objects[tag === 'Cell' ? 'nexacro.GridCellControl' : meta.byShortName[tag] ?? 'nexacro.' + tag];
+		return meta?.objects[gridControls[tag] ? 'nexacro.' + gridControls[tag] : meta.byShortName[tag] ?? 'nexacro.' + tag];
 	}
 
 	function objectFor(element: Element) {
@@ -120,7 +123,7 @@ export function useDesignModel() {
 		active: selection[0] as Component | undefined,
 		select, reveal, revealed,
 		tool, setTool, pages, setPages, opened, openDataset, dropped, setDropped, writing, setWriting, menu, setMenu, openMenu,
-		gridCells, setGridCells, gridFormats, setGridFormat, cellsEditor, setCellsEditor,
+		gridCells, setGridCells, gridFormats, setGridFormat, cellsEditor, setCellsEditor, contentsEditor, setContentsEditor,
 		apply, change, changeAll, changeForm, objectFor, objectForTag,
 	};
 }

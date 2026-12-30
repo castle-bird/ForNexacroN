@@ -1,10 +1,11 @@
+import { xmlLanguage } from '@codemirror/lang-xml';
 import { isTag, type Element } from 'domhandler';
-import { decodeAttribute, elementAt } from './designEdit';
+import { decodeAttribute, elementAt, elementRange, encodeAttribute } from './designEdit';
 
 export type GridBand = 'head' | 'body' | 'summary';
-type GridColumnBand = 'left' | 'body' | 'right';
-interface GridColumn { index: number; size: number; band: GridColumnBand; path: number[] }
-export interface GridRow { index: number; bandRow: number; size: number; band: GridBand; path: number[] }
+export type GridColumnBand = 'left' | 'body' | 'right';
+export interface GridColumn { index: number; size: number; band: GridColumnBand; path: number[]; attrs: Record<string, string> }
+export interface GridRow { index: number; bandRow: number; size: number; band: GridBand; path: number[]; attrs: Record<string, string> }
 export interface GridCell {
 	index: number;
 	band: GridBand;
@@ -22,6 +23,7 @@ export interface GridFormat {
 	columns: GridColumn[];
 	rows: GridRow[];
 	bands: Record<GridBand, GridCell[]>;
+	bandMeta: Record<GridBand, { path: number[]; attrs: Record<string, string> } | undefined>;
 }
 export interface GridModel { formats: GridFormat[]; formatid: string; binddataset: string; path: number[] }
 export interface GridCellPos { band: GridBand; col: number; row: number }
@@ -67,19 +69,21 @@ function sizeOf(raw: string | undefined, fallback: number): number {
 function parseFormat(node: Element, path: number[]): GridFormat {
 	const columns = sectionChildren(node, path, 'Columns', 'Column').map(({ node, path }, index) => {
 		const attrs = attributes(node);
-		return { index, size: sizeOf(attrs.size, 80), band: normalizeColBand(attrs.band), path };
+		return { index, size: sizeOf(attrs.size, 80), band: normalizeColBand(attrs.band), path, attrs };
 	});
 	const rowCount = { head: 0, body: 0, summary: 0 };
 	const rows = sectionChildren(node, path, 'Rows', 'Row').map(({ node, path }, index) => {
 		const attrs = attributes(node);
 		const band = normalizeRowBand(attrs.band);
-		return { index, bandRow: rowCount[band]++, size: sizeOf(attrs.size, 24), band, path };
+		return { index, bandRow: rowCount[band]++, size: sizeOf(attrs.size, 24), band, path, attrs };
 	});
 	const bands: GridFormat['bands'] = { head: [], body: [], summary: [] };
+	const bandMeta: GridFormat['bandMeta'] = { head: undefined, body: undefined, summary: undefined };
 	const bandNodes = childTags(node, path, 'Band');
 	for (const band of gridBands) {
 		const section = bandNodes.find(({ node }) => decodeAttribute(node.attribs.id ?? '') === band);
 		if (section) {
+			bandMeta[band] = { path: section.path, attrs: attributes(section.node) };
 			bands[band] = childTags(section.node, section.path, 'Cell').map(({ node, path }, index) => {
 				const attrs = attributes(node);
 				return {
@@ -92,7 +96,7 @@ function parseFormat(node: Element, path: number[]): GridFormat {
 			});
 		}
 	}
-	return { id: decodeAttribute(node.attribs.id ?? ''), path, columns, rows, bands };
+	return { id: decodeAttribute(node.attribs.id ?? ''), path, columns, rows, bands, bandMeta };
 }
 
 export function parseGridModel(xml: string, gridPath: number[]): GridModel | undefined {
@@ -104,6 +108,73 @@ export function parseGridModel(xml: string, gridPath: number[]): GridModel | und
 		path: gridPath, formatid: decodeAttribute(grid.attribs.formatid ?? ''), binddataset: decodeAttribute(grid.attribs.binddataset ?? ''),
 		formats: sectionChildren(grid, gridPath, 'Formats', 'Format').map(({ node, path }) => parseFormat(node, path)),
 	};
+}
+
+export function extractFormatsXml(xml: string, gridPath: number[]): string | undefined {
+	const grid = elementAt(xml, gridPath);
+	const formats = grid?.name === 'Grid' && childTags(grid, gridPath, 'Formats')[0];
+	const range = formats && elementRange(xml, formats.path, 'Formats');
+	return range ? xml.slice(range.start, range.end) : undefined;
+}
+
+function validXmlReference(raw: string): boolean {
+	if (/^&(amp|lt|gt|quot|apos);$/.test(raw)) {
+		return true;
+	}
+	if (!/^&#(?:\d+|x[\da-fA-F]+);$/.test(raw)) {
+		return false;
+	}
+	const point = Number(raw.replace(/^&#x/, '0x').replace(/^&#|;$/g, ''));
+	return point === 9 || point === 10 || point === 13 || (point >= 32 && point <= 0xd7ff) ||
+		(point >= 0xe000 && point <= 0xfffd) || (point >= 0x10000 && point <= 0x10ffff);
+}
+
+export function parseFormatsDraft(formatsXml: string, binddataset = '', formatid = ''): GridModel | { error: string } {
+	const source = formatsXml.trim();
+	if (!/^[\u0009\u000a\u000d\u0020-\ud7ff\ue000-\ufffd\u{10000}-\u{10ffff}]*$/u.test(source)) {
+		return { error: 'XML에서 사용할 수 없는 문자가 있습니다.' };
+	}
+	const tree = xmlLanguage.parser.parse(source);
+	const root = tree.topNode.firstChild;
+	const rootName = root?.firstChild?.getChild('TagName');
+	if (!root || !rootName || source.slice(rootName.from, rootName.to) !== 'Formats') {
+		return { error: '<Formats>를 루트 요소로 입력해 주세요.' };
+	}
+	let invalid = root.name !== 'Element' || Boolean(root.nextSibling) || root.to !== source.length;
+	tree.iterate({ enter(node) {
+		const raw = () => source.slice(node.from, node.to);
+		if (node.type.isError || ['MissingCloseTag', 'MismatchedCloseTag', 'DoctypeDecl', 'XMLDecl'].includes(node.name)) {
+			invalid = true;
+		} else if (node.name === 'OpenTag' || node.name === 'SelfClosingTag') {
+			const names = new Set<string>();
+			for (const attribute of node.node.getChildren('Attribute')) {
+				const name = attribute.getChild('AttributeName');
+				const key = name && source.slice(name.from, name.to);
+				if (!key || names.has(key) || !/[\t\n\r ]/.test(source[attribute.from - 1])) {
+					invalid = true;
+				}
+				names.add(key ?? '');
+			}
+		} else if ((node.name === 'AttributeValue' && raw().includes('<')) ||
+			(node.name === 'Text' && raw().includes(']]>')) ||
+			(node.name === 'Comment' && (raw().slice(4, -3).includes('--') || raw().endsWith('--->'))) ||
+			((node.name === 'EntityReference' || node.name === 'CharacterReference') && !validXmlReference(raw()))) {
+			invalid = true;
+		}
+		return !invalid;
+	} });
+	if (invalid) {
+		return { error: '올바른 <Formats> XML을 입력해 주세요.' };
+	}
+	const model = parseGridModel(`<Grid binddataset="${encodeAttribute(binddataset)}" formatid="${encodeAttribute(formatid)}">${source}</Grid>`, [])!;
+	const ids = model.formats.map(format => format.id);
+	if (!ids.length || ids.some(id => !id.trim())) {
+		return { error: 'id가 있는 <Format>이 한 개 이상 필요합니다.' };
+	}
+	if (new Set(ids).size !== ids.length) {
+		return { error: '중복된 Grid 형식 id가 있습니다.' };
+	}
+	return model;
 }
 
 export function resolveFormat(model: GridModel, formatId?: string): GridFormat | undefined {

@@ -33,6 +33,8 @@ export interface PropertyField {
 	edittype: string;
 	description?: string;
 	options?: string[];
+	/** Shown, but changed by another command. */
+	readonly?: boolean;
 }
 
 export interface PropertyGroup {
@@ -191,8 +193,47 @@ export function styleFields(targets: Target[], enums?: Enums): PropertyGroup[] {
 	})).filter(group => group.fields.length);
 }
 
+/** Parts of a Grid are described in the SDK, and named in XCSS, as these controls. */
+export const gridControls: Record<string, string | undefined> = {
+	Cell: 'GridCellControl', Column: 'GridColumnControl', Row: 'GridRowControl', Band: 'GridBandControl',
+};
+
+const contentsOrder = [basic, 'Information', 'Action', 'Appearance', 'Position', 'Misc.', 'Style'];
+const contentsStyles = [...commonStyles, 'wordWrap'];
+/** What each part of a Grid offers while the SDK metadata is missing. */
+const contentsBasics: Record<string, string[]> = {
+	Cell: [...cellBasics, 'tooltiptext', ...contentsStyles], Column: ['band', 'size'], Row: ['size'], Band: ['cssclass', 'tooltiptext', ...contentsStyles],
+};
+const contentsReadonly: Record<string, readonly string[]> = { Cell: cellPositionAttributes, Column: [], Row: ['band'], Band: [] };
+
+/** Rows of the Grid Contents Editor: every SDK group of a Cell, Column, Row or Band in one list, like Studio. */
+export function contentsGroups(targets: Target[], enums?: Enums, cell?: CellContext): PropertyGroup[] {
+	const [{ tag, object }] = targets;
+	const fixed = contentsReadonly[tag];
+	const groupOf = new Map(object?.properties.map(property => [property.name, property.group || etc]));
+	const names = new Set([
+		...object?.properties.filter(isEditableProperty).map(property => property.name) ?? contentsBasics[tag],
+		...fixed, ...targets.flatMap(({ attrs }) => Object.keys(attrs)),
+	]);
+	names.delete('id');
+	const groups = new Map<string, PropertyField[]>();
+	for (const name of [...names].sort((a, b) => a.localeCompare(b))) {
+		const group = tag === 'Column' || tag === 'Row' ? basic : fixed.includes(name) ? 'Position'
+			: groupOf.get(name) ?? (contentsStyles.includes(name) ? 'Style' : contentsBasics[tag].includes(name) ? basic : etc);
+		const field = fieldOf(name, targets, enums, cell);
+		if (tag === 'Column' && name === 'band') {
+			field.options = ['left', 'body', 'right'];
+		}
+		field.readonly = fixed.includes(name) || (tag === 'Row' && name !== 'size');
+		groups.set(group, [...groups.get(group) ?? [], field]);
+	}
+	const rank = (name: string) => contentsOrder.includes(name) ? contentsOrder.indexOf(name)
+		: contentsOrder.length + 1 + lastGroups.indexOf(name);
+	return [...groups].sort(([a], [b]) => rank(a) - rank(b) || a.localeCompare(b)).map(([name, fields]) => ({ name, fields }));
+}
+
 /** Name of a type in XCSS selectors. */
-export const styleType = (tag: string) => tag === 'Cell' ? 'GridCellControl' : tag;
+export const styleType = (tag: string) => gridControls[tag] ?? tag;
 
 /** Classes that every selected type can use. */
 export function sharedClasses(files: readonly XcssFile[], targets: Target[]) {

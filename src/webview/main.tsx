@@ -11,6 +11,7 @@ import './styles/properties.css';
 import './styles/tree.css';
 import './styles/popup.css';
 import './styles/gridPopup.css';
+import './styles/gridContents.css';
 import './styles/jsapi.css';
 import './styles/links.css';
 import './styles/editor.css';

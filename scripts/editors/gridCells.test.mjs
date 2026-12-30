@@ -240,6 +240,10 @@ export default async function (page) {
 	await submenu(cell('body', 0), '행', '행 삭제');
 	await title('Grid · List');
 	await undo(form);
+	await openMenu(page, cell('head', 0));
+	await pickMenu(page, 'Summary 추가');
+	await waitDoc(page, '<Band id="summary">');
+	await undo(form);
 
 	await page.click(cell('body', 0));
 	await page.keyboard.down('Shift');
@@ -263,14 +267,16 @@ export default async function (page) {
 	await page.waitForFunction(() => document.querySelector('[data-testid="editor-source"] .cm-activeLine')?.textContent.includes('text="H1"'));
 	await openTab(page, 'Design');
 
-	// A double click on cells does not open the event of the Grid, but one on an unselected Grid does.
+	// A double click opens the Grid Contents Editor, also on a cell that is already selected.
 	await openTab(page, 'Property');
-	await page.click(cell('head', 1), { count: 2 });
-	await title('List · head (0, 1)');
-	await page.click('pierce/[data-component="Save"]');
-	await page.click(cell('head', 1), { count: 2 });
-	await page.waitForSelector('[data-testid="inspector"] [aria-label="이벤트 검색"]');
-	await title('Grid · List');
+	for (const start of ['pierce/[data-component="Save"]', cell('head', 1)]) {
+		await page.click(start);
+		await page.click(cell('head', 1), { count: 2 });
+		await page.waitForSelector('.grid-contents-editor[open]');
+		await page.keyboard.press('Escape');
+		await page.waitForSelector('.grid-contents-editor', { hidden: true });
+		await title('Grid · List');
+	}
 
 	// The bar shows, adds, chooses and deletes formats.
 	assert.deepEqual(await page.$$eval('[aria-label="Grid Format"] option', nodes => nodes.map(node => node.value)), ['default', 'wide']);
