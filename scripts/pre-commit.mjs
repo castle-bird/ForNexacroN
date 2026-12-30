@@ -37,11 +37,12 @@ const run = (name, command) => new Promise(resolve => {
 		resolve();
 	});
 });
-if (files.some(file => /\.(tsx?|mjs|js|json)$/.test(file))) {
+if (files.some(file => /\.(tsx?|mjs|js|json|css)$/.test(file))) {
 	await Promise.all([
 		run('타입 검사(호스트)', 'npx tsc --noEmit'),
 		run('타입 검사(웹뷰)', 'npx tsc --noEmit -p src/webview'),
 		run('lint', 'npx eslint --cache src scripts'),
+		run('번들 빌드', 'node esbuild.js'),
 		run('knip', 'npx knip'),
 		run('단위 테스트', 'node scripts/test-unit.mjs'),
 	]);

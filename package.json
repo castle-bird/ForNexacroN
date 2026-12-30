@@ -310,7 +310,7 @@
     "check:vsix": "node scripts/check-vsix.mjs",
     "compile-tests": "node -e \"require('fs').rmSync('out', { recursive: true, force: true })\" && tsc -p . --outDir out",
     "check-types": "tsc --noEmit && tsc --noEmit -p src/webview",
-    "lint": "eslint src",
+    "lint": "eslint src scripts",
     "knip": "knip",
     "test": "node scripts/test-unit.mjs",
     "test:editors": "node scripts/test-editors.mjs",
