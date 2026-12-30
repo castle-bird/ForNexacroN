@@ -4,7 +4,7 @@
 
 ## 화면 구성
 
-`.xfdl`을 열면 Design 탭이 먼저 열리며, Design, Script, Source 탭과 서버 파일을 연결하는 탭이 나옵니다. 오른쪽 위에는 Property·Event·Bind·Style이, 오른쪽 아래에는 Outline·Objects가 있습니다.
+`.xfdl`을 열면 Design 탭이 먼저 열리며, Design, Script, Source, API, ERD 탭과 서버 파일을 연결하는 탭이 나옵니다. 오른쪽 위에는 Property·Event·Bind·Style이, 오른쪽 아래에는 Outline·Objects가 있습니다.
 
 - 패널 사이의 선을 끌어 크기를 바꿉니다. 탭 줄 오른쪽 버튼으로 오른쪽 패널을 접고, 각 패널의 최대화 버튼이나 탭 줄의 빈 곳을 더블클릭해 한쪽만 크게 봅니다.
 - 연결 탭은 끌어서 순서를 바꾸고, **+** 버튼으로 추가합니다. 이름 변경과 삭제는 우클릭 메뉴에 있습니다.
@@ -131,6 +131,23 @@ URL의 `서비스::경로`는 `typedefinition.xml`의 서비스 주소로 풀고
 
 Mapper 이동은 연결 탭의 줄 옆 **M** 아이콘과 VS Code 편집기의 CodeLens에서도 사용할 수 있습니다. 파일을 찾을 때 `node_modules`, `target`, `build`, `bin`, `out`, `dist`와 Nexacro 생성 결과 폴더는 제외합니다.
 
+## API
+
+Script의 `transaction`(`transactionWrappers`에 등록한 함수 포함)과 URL이 있는 `DataObject` 호출을 읽어 왼쪽 목록에 요청 초안을 만듭니다. `서비스::경로`는 `typedefinition.xml`의 서비스 주소로 풀고, 입력 Dataset은 본문에 넣습니다.
+
+- **본문**: SSV, Platform XML, Nexacro JSON은 **Dataset** 탭에서 표로 편집하고 **Body** 탭에서 원문을 확인합니다. 형식을 바꾸면 Dataset과 변수를 새 형식으로 옮깁니다. 일반 JSON, XML, 폼, 원문도 보낼 수 있습니다. **화면 Dataset 넣기**에서 현재 화면의 Dataset을 추가합니다.
+- **응답**: Dataset을 표로 보여 주고, HTTP 200이어도 `ErrorCode`가 음수면 `ErrorMsg`와 함께 오류로 표시합니다. 본문은 20MB까지 표시하고, 더 크면 전체를 파일로 엽니다. 압축 형식(`nDataType=1`)은 지원하지 않습니다.
+- **요청 목록**: 요청을 **화면 API**나 같은 작업 영역의 모든 화면이 함께 쓰는 **공용 API**로 저장합니다. 초안을 고친 내용은 따로 기억하며 원래대로 되돌릴 수 있습니다. **cURL 가져오기**로 Bash와 Windows cmd 형식의 명령을 요청으로 바꿉니다.
+- **환경 변수**: 환경마다 변수와 공통 헤더를 두고 `{{baseUrl}}`처럼 씁니다. 환경과 저장한 요청은 프로젝트 파일이 아니라 이 PC의 VS Code 비밀 저장소에 보관합니다. 응답으로 받은 쿠키는 VS Code를 켜 둔 동안만 유지하고 다음 요청에 보냅니다.
+
+## ERD
+
+화면이 쓰는 DB 테이블과 메모, 그룹, 도형을 그림 위에 놓고 선으로 잇습니다. 숫자 키나 도구 줄에서 종류를 고른 뒤 빈 곳을 클릭해 놓고, 글자를 더블클릭해 고칩니다. 옆 점에서 끌면 연결되고, 색·화살표·삭제는 우클릭 메뉴에 있습니다. 전체 조작은 도구 줄의 **도움말**에서 볼 수 있습니다.
+
+- **매퍼에서 추출**: Mybatis 탭에 연결한 매퍼 XML의 SQL에서 테이블, 컬럼, CRUD, 조인을 읽어 그립니다.
+- **데이터 흐름**: 화면의 요청 Dataset, `transaction`·`DataObject`, 응답 Dataset을 순서대로 그립니다. Controller 도형의 우클릭 메뉴에서 해당 메서드로 이동합니다.
+- **저장**: 화면마다 JSON 파일 하나로 이 PC의 고른 폴더에 저장하며 화면의 `.xfdl`은 바꾸지 않습니다. JSON을 밖에서 고치면 그림에 반영합니다. ERD의 Ctrl+Z는 그림만 되돌립니다. **PNG 저장**으로 그림 전체를 이미지로 저장합니다.
+
 ## 화면 생성과 미리보기
 
 탐색기에서 폴더를 우클릭하고 **새 Nexacro N 화면...**을 선택하면 빈 `.xfdl`을 만듭니다. 명령 팔레트에서도 실행할 수 있습니다. `typedefinition.xml`에 form 서비스로 등록되지 않은 폴더에서는 QuickView를 사용할 수 없으므로 안내를 표시합니다.
@@ -141,14 +158,30 @@ Mapper 이동은 연결 탭의 줄 옆 **M** 아이콘과 VS Code 편집기의 C
 
 Nexacro Studio에서 같은 화면을 열어 두면 파일 잠금(`EBUSY`)으로 저장이 실패할 수 있습니다. Studio에서 해당 화면을 닫은 뒤 VS Code에서 다시 저장해 주세요.
 
+## 프로젝트 설정과 Generate
+
+왼쪽 활동 막대의 **ForNexacroN** 아이콘을 누르면 사이드바가 열립니다. **경로**에서 Tools, SDK, `.xprj`, Generate 출력 경로가 실제로 어디로 인식됐는지 확인하고 바꿉니다. 한 작업 영역에 `.xprj`가 여럿이면 목록에서 고릅니다.
+
+- **현재 파일 Generate**: 편집기에 열린 `.xfdl`, `.xjs`, `.xcss`를 저장한 뒤 그 파일의 결과만 출력 폴더에 넣습니다. VS Code를 켠 뒤 첫 실행은 전체 프로젝트를 빌드하므로 더 오래 걸립니다.
+- **전체 Generate**: 프로젝트 전체 결과를 출력 폴더에 넣습니다. 저장하지 않은 편집은 포함하지 않습니다.
+- **저장 시 자동 Generate**: 세 종류의 파일을 저장할 때마다 현재 파일 Generate를 실행합니다.
+
+빌드는 복사본에서 하므로 프로젝트의 `$Geninfo$.geninfo`를 바꾸지 않습니다. 출력 폴더에서는 같은 이름의 파일만 덮어쓰고 다른 파일은 지우지 않습니다. Generate한 적 없는 폴더에 `index.html` 같은 파일이 이미 있으면 덮어쓸지 묻습니다. 드라이브 최상위와 `.xprj`가 있는 폴더는 출력 경로로 쓸 수 없습니다. 컴파일 오류가 있으면 출력 폴더를 바꾸지 않고 문제 탭에 표시합니다. 이때 오류는 현재 파일이 아닌 프로젝트의 다른 파일에 있을 수도 있습니다.
+
+프로젝트 안의 `output`, `outputs`, `dist`, `node_modules`와 점으로 시작하는 폴더는 빌드에서 제외합니다. 신뢰할 수 있는 로컬 Windows 작업 영역에서만 사용할 수 있습니다.
+
 ## 설정
+
+사이드바에서 `codeThemeCustomizations`를 뺀 모든 설정을 바꿀 수 있습니다. `sdkPath`, `toolsPath`, `quickViewProxyOrigins`는 사용자 설정에, 나머지는 작업 영역 설정에 저장합니다. 톱니바퀴 메뉴의 SQL 방언은 사용자 설정에 저장하므로, 사이드바에서 정한 작업 영역 값이 있으면 그 값이 먼저 적용됩니다.
 
 | 설정 | 설명 |
 | --- | --- |
 | `for-nexacro-n.sdkPath` | `nexacrolib`과 `generate`가 있는 SDK 폴더. 비워 두면 자동으로 찾습니다. |
 | `for-nexacro-n.toolsPath` | `nexacrodeploy.exe`가 있는 Tools 폴더. 비워 두면 자동으로 찾습니다. |
+| `for-nexacro-n.generatePath` | Generate 결과를 넣을 폴더. 상대 경로는 작업 영역 폴더(없으면 `.xprj` 폴더)를 기준으로 합니다. |
+| `for-nexacro-n.autoGenerateOnSave` | `.xfdl`, `.xjs`, `.xcss`를 저장할 때 자동으로 Generate |
 | `for-nexacro-n.metaLanguage` | SDK 설명 언어(`KOR`, `ENG`, `JPN`) |
-| `for-nexacro-n.jsVersion` | Script 호환성 검사 기준(`es5`, `es2015`) |
+| `for-nexacro-n.jsVersion` | Script 호환성 검사와 Generate의 기준(`es5`, `es2015`) |
 | `for-nexacro-n.transactionWrappers` | 공통 호출 함수의 이름과 서비스 ID, URL, 입력·출력 Dataset의 인자 위치(0부터 시작) |
 | `for-nexacro-n.backendRoots` | 작업 영역 밖에 있는 서버 소스 폴더 목록 |
 | `for-nexacro-n.sqlDialect` | 연결 탭의 SQL 색상과 키워드 자동완성 방언(`standard`, `oracle`, `mysql`, `mariadb`, `postgresql`, `mssql`, `sqlite`) |

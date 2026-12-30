@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- **프로젝트 설정 · Generate 사이드바**를 추가했습니다. 왼쪽 활동 막대의 ForNexacroN 아이콘에서 Tools·SDK·프로젝트·출력 경로가 제대로 인식됐는지 확인하고, `for-nexacro-n.*` 설정을 `settings.json`을 열지 않고 바꿀 수 있습니다. 현재 파일이나 전체 프로젝트를 `for-nexacro-n.generatePath` 폴더로 Generate하고, 저장할 때 자동으로 실행할 수도 있습니다. 출력 폴더의 다른 파일은 지우지 않으며, 스크립트에 문법 오류가 있으면 이전 결과를 그대로 둡니다.
+- **API 탭**을 추가했습니다. Script의 `transaction`(등록한 래퍼 포함)과 `DataObject` 호출에서 요청 초안을 만들고, SSV·Platform XML·Nexacro JSON 본문의 Dataset을 표로 편집해 보냅니다. HTTP 200으로 온 응답도 `ErrorCode`가 음수면 오류로 표시합니다. 환경 변수, 쿠키, cURL 가져오기, 공용 API를 지원합니다.
+- **ERD 탭**을 추가했습니다. 화면이 쓰는 테이블, 메모, 도형을 그림으로 잇고, 연결한 MyBatis 매퍼의 SQL에서 테이블·컬럼·조인을 읽어 오거나 화면의 데이터 흐름(요청 Dataset, Transaction, 응답 Dataset)을 그립니다. PNG로 저장할 수 있습니다.
+- 미니맵이 긴 줄과 커서를 가리던 문제를 수정했습니다.
 - **고급 레이아웃(Multi-Layout · Step · Panel · Fluid Layout)과 확장 컴포넌트**를 추가했습니다. 캔버스 위 Layout·Step 막대에서 보조 레이아웃을 추가·전환하고 위치·속성 오버라이드를 편집(신규 삽입 차단 안내 배너 포함)하며, `stepcount`가 2 이상인 화면에서 Step을 전환하고 `positionstep="-1"` 고정 컴포넌트를 표시합니다. `Panel`의 비소유 `PanelItem` 배치와 `horizontal`·`vertical`·`table` Fluid Layout(`spacing`·`horizontalgap`·`verticalgap`·정렬·래핑·`tabletemplate`·`tablecellarea`)을 캔버스에 반영하며, Palette와 캔버스에 `Panel`·`ListView`·`DateRangePicker`·차트 5종·`VideoPlayer`·`Sketch`·`GoogleMap` 등 11종(총 40종)을 추가했습니다.
 - **화면 점검(Screen Check)**을 추가했습니다. Outline 검색 줄의 점검 배지와 행별 오류·경고 아이콘으로 중복 ID, 예약어 ID, 깨진 상대좌표·순환 참조·Z-order 역전, 없는 Dataset·컬럼·바인딩 대상, 끊어진 `PanelItem`, 기본 Layout에 없는 보조 Layout ID, Script 미정의 이벤트 핸들러를 실시간 검사하며, 점검 창에서 심각도 필터와 Design 선택·Source 이동을 지원합니다.
 - **PositionBase(상대좌표) 시각적 연결**을 추가했습니다. 선택한 컴포넌트 중앙의 연결 핸들을 형제 컴포넌트로 끌어 `left`·`right`·`top`·`bottom` 상대좌표를 바로 연결하고, Codicon 아이콘과 고정폭 칩으로 구성한 인라인 간격 조절 바에서 `px`·`%` 값을 수정하거나 원클릭으로 해제할 수 있습니다. 선택한 컴포넌트의 참조(실선)·피참조(점선) 연결선을 표시하며, 기준 컴포넌트가 뒤에 있으면 확인 창 없이 그리는 순서를 자동 앞당겨 단일 실행 취소로 반영합니다.
