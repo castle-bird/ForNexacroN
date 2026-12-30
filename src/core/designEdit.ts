@@ -49,10 +49,22 @@ export function positionChanges(
 	return changes;
 }
 
-function encodeAttribute(value: string, quote: string): string {
+export function encodeAttribute(value: string, quote = '"'): string {
 	return value.replaceAll('&', '&amp;').replaceAll('<', '&lt;')
 		.replaceAll(quote, quote === '"' ? '&quot;' : '&apos;')
 		.replaceAll('\r', '&#13;').replaceAll('\n', '&#10;').replaceAll('\t', '&#9;');
+}
+
+/** parseXmlDom keeps entity references intact for range-based source edits. */
+export function decodeAttribute(value: string): string {
+	const named: Record<string, string> = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'" };
+	return value.replace(/&(amp|lt|gt|quot|apos|#\d+|#x[\da-fA-F]+);/g, (reference, key: string) => {
+		if (!key.startsWith('#')) {
+			return named[key];
+		}
+		const point = key.startsWith('#x') ? Number.parseInt(key.slice(2), 16) : Number(key.slice(1));
+		return point <= 0x10ffff ? String.fromCodePoint(point) : reference;
+	});
 }
 
 // One user action can plan an edit per Dataset row, so keep the last parsed source.
@@ -60,7 +72,7 @@ let parsed: { text: string; nodes: ReturnType<typeof parseXmlDom> } | undefined;
 
 // Follow element indices so comments, duplicate IDs in other layouts and CDATA
 // cannot redirect an edit to another component.
-function elementAt(text: string, indices: number[]) {
+export function elementAt(text: string, indices: number[]) {
 	if (parsed?.text !== text) {
 		parsed = { text, nodes: parseXmlDom(text) };
 	}
@@ -169,10 +181,26 @@ export function replaceChildren(text: string, indices: number[], tag: string, li
 	return [{ start: range.start + open.length, end: range.start + raw.lastIndexOf('</'), text: eol + body + eol + indent }];
 }
 
-export function insertChildren(text: string, indices: number[], tag: string, lines: string[]): TextEditPlan[] {
+export function insertChildren(text: string, indices: number[], tag: string, lines: string[], before?: number): TextEditPlan[] {
 	const range = elementRange(text, indices, tag);
 	if (!range || !lines.length) {
 		return [];
+	}
+	if (before !== undefined) {
+		const child = elementAt(text, [...indices, before]);
+		if (!child || typeof child.startIndex !== 'number') {
+			return [];
+		}
+		const start = child.startIndex;
+		const line = text.lastIndexOf('\n', start) + 1;
+		const prefix = text.slice(line, start);
+		if (prefix.trim()) {
+			const { indent, eol } = indented(text, range.start, []);
+			return [{ start, end: start, text: lines.length === 1 ? lines[0] : lines.join(eol + indent) + eol + indent }];
+		}
+		const eol = text.includes('\r\n') ? '\r\n' : '\n';
+		const separator = eol + prefix;
+		return [{ start, end: start, text: lines.join(separator) + separator }];
 	}
 	const { indent, eol, body } = indented(text, range.start, lines);
 	if (text.slice(range.end - 2, range.end) === '/>') {
