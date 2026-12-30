@@ -56,6 +56,8 @@ suite('Grid format drafts', () => {
 			assert.equal(active(applied).id, 'new');
 			assert.equal(applied.includes('<!-- Keep -->'), empty.includes('<!-- Keep -->'));
 		}
+		assert.equal(applyPlans(original, planReplaceFormats(original, [0], source, 'new', 'dsUser')),
+			replaced.replace('formatid="new"', 'formatid="new" binddataset="dsUser"'));
 		const inserted = applyPlans(fixture, planReplaceFormats(fixture, path, formats.replace('default', 'new')));
 		assert.equal(grid(inserted).formatid, 'default');
 		assert.throws(() => planReplaceFormats(fixture, path, '<Formats/><Formats/>'), /XML/);

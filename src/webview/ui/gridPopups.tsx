@@ -52,7 +52,7 @@ function ContentsPopup({ gridKey }: { gridKey: string }) {
 			datasets={design.datasets}
 			enums={enums}
 			metaObjects={{ Cell: objectForTag('Cell'), Column: objectForTag('Column'), Row: objectForTag('Row'), Band: objectForTag('Band') }}
-			onApply={(formatsXml, formatid) => design.applyGridFormats(grid.key, formatsXml, formatid)}
+			onApply={(formatsXml, formatid, binddataset) => design.applyGridFormats(grid.key, formatsXml, formatid, binddataset)}
 			onClose={() => design.setContentsEditor(undefined)}
 		/>
 	);

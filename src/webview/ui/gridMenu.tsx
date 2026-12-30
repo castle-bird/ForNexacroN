@@ -8,7 +8,7 @@ import { childPath, requireFormat, sectionXml } from '../../core/gridXml';
 import type { TextEditPlan } from '../../core/xfdl';
 import type { Component } from '../design/components';
 import { useDesign } from '../design/designContext';
-import { cellTarget, targetCells, type ContentsTarget } from './gridContentsCanvas';
+import { axisTarget, cellTarget, targetCells, targetColumns, targetRows, type ContentsTarget } from './gridContentsTarget';
 import { Menu, MenuItem, MenuSeparator, Submenu } from './menu';
 
 const bandNames: Record<GridBand, string> = { head: 'Head', body: 'Body', summary: 'Summary' };
@@ -98,18 +98,23 @@ export function contentsActions({ format, target, edit, select }: {
 }) {
 	const cells = format && target ? targetCells(format, target) : [];
 	const anchor = target?.kind === 'cell' ? cells[0] : undefined;
-	const column = target?.kind === 'column' ? format?.columns[target.index]?.index : anchor?.col;
-	const chosenRow = target?.kind === 'row' ? format?.rows[target.index] : undefined;
-	const row = chosenRow ? { band: chosenRow.band, first: chosenRow.bandRow, last: chosenRow.bandRow }
-		: anchor && { band: anchor.band, first: anchor.row, last: anchor.row + anchor.rowspan - 1 };
+	/** Indices of the selected columns, or the first column of the cell. */
+	const columns = anchor ? [anchor.col] : format ? targetColumns(format, target).map(({ index }) => index) : [];
+	const [column] = columns;
+	const lastColumn = columns.at(-1);
+	const chosenRows = format ? targetRows(format, target) : [];
+	/** Selected rows, or the first row of the cell. */
+	const rows = anchor ? [{ band: anchor.band, bandRow: anchor.row }] : chosenRows;
+	const [firstRow] = rows;
+	const lastRow = anchor ? { band: anchor.band, bandRow: anchor.row + anchor.rowspan - 1 } : rows.at(-1);
 	const noFormat = format ? undefined : '편집할 Format이 없습니다.';
 
 	/** Keeps the kind of the selection, at its new place. */
 	function follow(next: GridFormat | undefined, place: { column?: number; row?: number }) {
-		if (next && target?.kind === 'column') {
-			select({ kind: 'column', index: place.column ?? target.index });
+		if (next && target?.kind === 'column' && place.column !== undefined) {
+			select(axisTarget('column', place.column));
 		} else if (next && target?.kind === 'row' && place.row !== undefined) {
-			select({ kind: 'row', index: place.row });
+			select(axisTarget('row', place.row));
 		} else if (next && anchor) {
 			const cell = findCellAt(next, anchor.band, place.column ?? anchor.col, place.row ?? anchor.row);
 			select(cell && cellTarget(cell));
@@ -121,7 +126,7 @@ export function contentsActions({ format, target, edit, select }: {
 			edit(firstColumn);
 			return;
 		}
-		const at = side === 'left' ? column ?? 0 : (column ?? format.columns.length - 1) + (anchor?.colspan ?? 1) - 1;
+		const at = side === 'left' ? column ?? 0 : (lastColumn ?? format.columns.length - 1) + (anchor?.colspan ?? 1) - 1;
 		follow(edit((xml, id) => planInsertColumn(xml, [], id, at, side)), { column: at + Number(side === 'right') });
 	}
 
@@ -129,43 +134,57 @@ export function contentsActions({ format, target, edit, select }: {
 		if (!format) {
 			return;
 		}
-		const band = row?.band ?? (target?.kind === 'band' ? target.band : 'body');
+		const beside = side === 'above' ? firstRow : lastRow;
+		const band = beside?.band ?? (target?.kind === 'band' ? target.band : 'body');
 		const count = bandRows(format, band).length;
 		if (!count) {
-			addBand(band);
+			addBandRow(band);
 			return;
 		}
-		const at = side === 'above' ? row?.first ?? 0 : row?.last ?? count - 1;
+		const at = beside?.bandRow ?? (side === 'above' ? 0 : count - 1);
 		const next = edit((xml, id) => planInsertRow(xml, [], id, band, at, side));
 		const placed = at + Number(side === 'below');
 		follow(next, { row: target?.kind === 'row' && next ? bandRows(next, band)[placed].index : placed });
 	}
 
-	function moveColumn(direction: 'left' | 'right') {
-		if (column !== undefined) {
-			follow(edit((xml, id) => planMoveColumn(xml, [], id, column, direction)), {
-				column: anchor && anchor.colspan > 1 ? column : column + (direction === 'left' ? -1 : 1),
-			});
+	/** Moves every selected column by one place. The first one in that direction goes first and makes room for the next. */
+	function moveColumns(direction: 'left' | 'right') {
+		const by = direction === 'left' ? -1 : 1;
+		const ordered = direction === 'left' ? columns : [...columns].reverse();
+		const next = edit(...ordered.map((index): ContentsStep => (xml, id) => planMoveColumn(xml, [], id, index, direction)));
+		if (next && target?.kind === 'column') {
+			select({ ...target, indices: columns.map(index => index + by), anchor: target.anchor + by });
+		} else {
+			follow(next, { column: anchor && anchor.colspan > 1 ? column : column + by });
 		}
 	}
 
-	const addBand = (band: GridBand) => edit(...format?.columns.length ? [] : [firstColumn], (xml, id) => planAddBand(xml, [], id, band));
+	/** Adds a row at the bottom of a band. The first one also makes the band. */
+	function addBandRow(band: GridBand) {
+		const next = edit(...format?.columns.length ? [] : [firstColumn], (xml, id) => {
+			const count = bandRows(requireFormat(xml, [], id), band).length;
+			return count ? planInsertRow(xml, [], id, band, count - 1, 'below') : planAddBand(xml, [], id, band);
+		});
+		if (next) {
+			select(axisTarget('row', bandRows(next, band).at(-1)!.index));
+		}
+	}
+
 	const pickColumn = column === undefined ? '열이나 셀을 먼저 선택해 주세요.' : undefined;
 	const pickCells = '셀을 먼저 선택해 주세요.';
 	const action = (label: string, run: () => unknown, problem?: string): ContentsAction => ({ label, problem: noFormat ?? problem, run: () => void run() });
 	return {
 		insertLeft: action('왼쪽 열 추가', () => insertColumn('left')),
 		insertRight: action('오른쪽 열 추가', () => insertColumn('right')),
-		moveLeft: action('왼쪽으로 열 이동', () => moveColumn('left'), pickColumn ?? moveColumnProblem(format!, column!, 'left')),
-		moveRight: action('오른쪽으로 열 이동', () => moveColumn('right'), pickColumn ?? moveColumnProblem(format!, column!, 'right')),
-		deleteColumn: action('열 삭제', () => edit((xml, id) => planDeleteColumn(xml, [], id, column!)) && select(),
-			pickColumn ?? (format!.columns.length <= 1 ? '마지막 열은 삭제할 수 없습니다.' : undefined)),
+		moveLeft: action('왼쪽으로 열 이동', () => moveColumns('left'), pickColumn ?? moveColumnProblem(format!, column, 'left')),
+		moveRight: action('오른쪽으로 열 이동', () => moveColumns('right'), pickColumn ?? moveColumnProblem(format!, lastColumn!, 'right')),
+		deleteColumn: action('열 삭제', () => edit(...[...columns].reverse().map((index): ContentsStep => (xml, id) => planDeleteColumn(xml, [], id, index))) && select(),
+			pickColumn ?? (columns.length >= format!.columns.length ? '열은 한 개 이상 남겨야 합니다.' : undefined)),
 		insertAbove: action('위 행 추가', () => insertRow('above')),
 		insertBelow: action('아래 행 추가', () => insertRow('below')),
-		deleteRow: action('행 삭제', () => edit((xml, id) => planDeleteRow(xml, [], id, row!.band, row!.first)) && select(),
-			!row ? '행이나 셀을 먼저 선택해 주세요.' : format!.rows.length <= 1 ? '마지막 행은 삭제할 수 없습니다.' : undefined),
-		bands: gridBands.map(band => action(bandNames[band] + ' 추가', () => addBand(band),
-			format && bandRows(format, band).length ? '이미 있는 밴드입니다.' : undefined)),
+		deleteRow: action('행 삭제', () => edit(...[...rows].reverse().map(({ band, bandRow }): ContentsStep => (xml, id) => planDeleteRow(xml, [], id, band, bandRow))) && select(),
+			!rows.length ? '행이나 셀을 먼저 선택해 주세요.' : rows.length >= format!.rows.length ? '행은 한 개 이상 남겨야 합니다.' : undefined),
+		bands: gridBands.map(band => ({ name: bandNames[band], ...action(bandNames[band] + ' 추가', () => addBandRow(band)) })),
 		merge: action('셀 병합', () => {
 			const [col, top] = [Math.min(...cells.map(cell => cell.col)), Math.min(...cells.map(cell => cell.row))];
 			if (edit((xml, id) => planMergeCells(xml, [], id, anchor!.band, cells))) {

@@ -2,14 +2,14 @@ import { useState, type JSX } from 'react';
 import { clsx } from 'clsx';
 import { planAttributes } from '../../core/designEdit';
 import { planUpdateBand, planUpdateColumn, planUpdateRow } from '../../core/gridEdit';
-import type { GridColumnBand, GridFormat } from '../../core/gridModel';
+import type { GridColumn, GridColumnBand, GridFormat } from '../../core/gridModel';
 import type { MetaEnumValue, MetaObject } from '../../core/metainfoTypes';
 import type { DatasetSummary } from '../../core/protocol';
 import { contentsGroups, mixedValue, sharedClasses, type PropertyField, type PropertyGroup, type Target } from '../design/propertyModel';
 import { useEditorStore } from '../store';
 import { EmptyState } from './emptyState';
 import { cellName } from './gridCellBind';
-import { targetCells, type ContentsTarget } from './gridContentsCanvas';
+import { targetCells, targetColumns, targetRows, type AxisTarget, type ContentsTarget } from './gridContentsTarget';
 import type { ContentsStep } from './gridMenu';
 import { ListCell } from './listCell';
 import { ValueCell } from './valueCell';
@@ -21,41 +21,53 @@ export type ContentsMeta = Partial<Record<'Cell' | 'Column' | 'Row' | 'Band', Me
 const mainGroups = ['기본', 'Information', 'Action', 'Appearance', 'Position', 'Misc.', 'Style', '기타'];
 const bandOrder: readonly GridColumnBand[] = ['left', 'body', 'right'];
 
-/** What the panel edits: its name, its attributes and the plan for a change. */
-function inspect(format: GridFormat, target: ContentsTarget): { title: string; tag: keyof ContentsMeta; attrs: Record<string, string>[]; plan: (values: Values) => ContentsStep } | undefined {
+const others = (items: readonly unknown[]) => items.length > 1 ? ` 외 ${items.length - 1}개` : '';
+
+/**
+ * Changes several columns. A new band moves a column to the near end of that band, so the ones that go right
+ * start with the last and the ones that go left with the first. That keeps their order and the indices of the rest.
+ */
+function columnSteps(columns: GridColumn[], values: Values): ContentsStep[] {
+	const rank = Object.hasOwn(values, 'band') ? bandOrder.indexOf((values.band || 'body') as GridColumnBand) : 0;
+	const goesRight = ({ band }: GridColumn) => bandOrder.indexOf(band) < rank;
+	return [...columns.filter(goesRight).reverse(), ...columns.filter(column => !goesRight(column))]
+		.map(({ index }) => (xml, id) => planUpdateColumn(xml, [], id, index, values));
+}
+
+/** What the panel edits: its name, its attributes and the steps of a change. */
+function inspect(format: GridFormat, target: ContentsTarget): { title: string; tag: keyof ContentsMeta; attrs: Record<string, string>[]; plan: (values: Values) => ContentsStep[] } | undefined {
 	if (target.kind === 'cell') {
 		const cells = targetCells(format, target);
 		return cells.length ? {
 			title: 'Cell · ' + (cells.length > 1 ? `${target.band} ${cells.length}개` : cellName(cells[0])), tag: 'Cell',
 			attrs: cells.map(({ attrs, col, row, colspan, rowspan }) =>
 				({ ...attrs, col: String(col), row: String(row), colspan: String(colspan), rowspan: String(rowspan) })),
-			plan: values => xml => cells.flatMap(({ path }) => planAttributes(xml, path, 'Cell', values)),
+			plan: values => [xml => cells.flatMap(({ path }) => planAttributes(xml, path, 'Cell', values))],
 		} : undefined;
 	}
 	if (target.kind === 'band') {
 		const meta = format.bandMeta[target.band];
-		return meta && { title: 'Band · ' + target.band, tag: 'Band', attrs: [meta.attrs], plan: values => (xml, id) => planUpdateBand(xml, [], id, target.band, values) };
+		return meta && { title: 'Band · ' + target.band, tag: 'Band', attrs: [meta.attrs], plan: values => [(xml, id) => planUpdateBand(xml, [], id, target.band, values)] };
 	}
-	const { index } = target;
 	if (target.kind === 'column') {
-		const column = format.columns[index];
-		return column && {
-			title: 'Column · col' + index, tag: 'Column', attrs: [{ ...column.attrs, band: column.band }],
-			plan: values => (xml, id) => planUpdateColumn(xml, [], id, index, values),
-		};
+		const columns = targetColumns(format, target);
+		return columns.length ? {
+			title: `Column · col${columns[0].index}${others(columns)}`, tag: 'Column', attrs: columns.map(({ attrs, band }) => ({ ...attrs, band })),
+			plan: values => columnSteps(columns, values),
+		} : undefined;
 	}
-	const row = format.rows[index];
-	return row && {
-		title: `Row · row${index} (${row.band})`, tag: 'Row', attrs: [{ ...row.attrs, band: row.band }],
-		plan: values => (xml, id) => planUpdateRow(xml, [], id, index, values),
-	};
+	const rows = targetRows(format, target);
+	return rows.length ? {
+		title: `Row · row${rows[0].index}${others(rows) || ` (${rows[0].band})`}`, tag: 'Row', attrs: rows.map(({ attrs, band }) => ({ ...attrs, band })),
+		plan: values => rows.map(({ index }) => (xml, id) => planUpdateRow(xml, [], id, index, values)),
+	} : undefined;
 }
 
-/** Where a column goes when it joins another band. */
-function columnPlace({ columns }: GridFormat, index: number, band: GridColumnBand) {
-	const rank = bandOrder.indexOf(band);
-	return columns.filter(column => column.index !== index
-		&& (bandOrder.indexOf(column.band) < rank || (column.band === band && column.index < index))).length;
+/** Where the selected columns are after they join another band. */
+function movedColumns({ columns }: GridFormat, { indices, anchor }: AxisTarget, band: GridColumnBand): AxisTarget {
+	const order = columns.map(column => ({ index: column.index, rank: bandOrder.indexOf(indices.includes(column.index) ? band : column.band) }))
+		.sort((a, b) => a.rank - b.rank).map(({ index }) => index);
+	return { kind: 'column', indices: indices.map(index => order.indexOf(index)).sort((a, b) => a - b), anchor: order.indexOf(anchor) };
 }
 
 function filterGroups(groups: PropertyGroup[], query: string) {
@@ -92,9 +104,9 @@ export function GridContentsProps({ format, target, metaObjects, enums, datasets
 	const described = all.flatMap(({ fields }) => fields).find(({ name }) => name === active);
 
 	function change(name: string, value: string) {
-		const next = edit(plan({ [name]: value || undefined }));
+		const next = edit(...plan({ [name]: value || undefined }));
 		if (next && format && target?.kind === 'column' && name === 'band') {
-			select({ kind: 'column', index: columnPlace(format, target.index, (value || 'body') as GridColumnBand) });
+			select(movedColumns(format, target, (value || 'body') as GridColumnBand));
 		}
 	}
 
@@ -104,7 +116,7 @@ export function GridContentsProps({ format, target, metaObjects, enums, datasets
 		}
 		const commit = (next: string) => change(name, next);
 		if (tag === 'Column' && name === 'band') {
-			return <ListCell label={name} value={value} options={options ?? []} commit={commit} />;
+			return <ListCell label={name} value={value} placeholder={mixed ? mixedValue : undefined} options={options ?? []} commit={commit} />;
 		}
 		const words = name === 'cssclass';
 		return (

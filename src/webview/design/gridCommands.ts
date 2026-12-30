@@ -195,13 +195,13 @@ export function gridCommands(model: DesignModel) {
 	}
 
 	/** Writes what the Grid Contents Editor changed in one Undo step. An empty `formatid` removes the attribute. */
-	function applyGridFormats(gridKey: string, formatsXml: string, formatid?: string): boolean {
+	function applyGridFormats(gridKey: string, formatsXml: string, formatid?: string, binddataset?: string): boolean {
 		return Boolean(run(() => {
 			const item = gridAt(gridKey);
 			if (!item) {
 				throw new Error('편집하던 Grid를 찾을 수 없습니다.');
 			}
-			return planReplaceFormats(xml, indices(item.element), formatsXml, formatid);
+			return planReplaceFormats(xml, indices(item.element), formatsXml, formatid, binddataset);
 		}));
 	}
 

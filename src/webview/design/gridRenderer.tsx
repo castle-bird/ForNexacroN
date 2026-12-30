@@ -30,8 +30,12 @@ export function GridBody({ item, resizing, overCell }: { item: Component } & Gri
 	if (!format) {
 		return null;
 	}
-	const widths = format.columns.map(({ index, size }) => resizing?.gridKey === key && resizing.colIndex === index ? resizing.width : size);
-	const totalWidth = widths.reduce((sum, width) => sum + width, 0);
+	const rawWidths = format.columns.map(({ index, size }) => resizing?.gridKey === key && resizing.colIndex === index ? resizing.width : size);
+	const rawTotal = rawWidths.reduce((sum, width) => sum + width, 0);
+	const available = Math.max(0, item.rect.width - 2);
+	const autofit = (item.attrs.autofittype === 'col' || item.attrs.autofittype === 'colrow') && resizing?.gridKey !== key && rawTotal > 0 && available > 0;
+	const widths = autofit ? rawWidths.map(width => width * available / rawTotal) : rawWidths;
+	const totalWidth = autofit ? available : rawTotal;
 	const mine = (ref: GridCellRef) => ref.gridKey === key && ref.formatId === format.id;
 	const chosen = gridCells.filter(mine);
 	const over = overCell && mine(overCell) ? overCell : undefined;
@@ -112,6 +116,8 @@ function CellBody({ cell: { attrs, hasSubcell }, height }: { cell: GridCell; hei
 			{/* The text must not stretch a row that is lower than one line. */}
 			<div className="grid-cell" style={{ maxHeight: Math.max(0, height - 1) }}>
 				{displaytype === 'checkboxcontrol' && <i className="grid-check" />}
+				{displaytype === 'radioitemcontrol' && <i className="grid-radio" />}
+				{displaytype === 'treeitemcontrol' && <i className="grid-tree">▸</i>}
 				{text?.startsWith('bind:') ? <span className="grid-bind-text">{text.slice(5)}</span>
 					: text || (expr ? <span className="grid-expr-text">fx {expr}</span> : '\u00a0')}
 			</div>

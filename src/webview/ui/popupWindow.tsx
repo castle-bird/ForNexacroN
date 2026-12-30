@@ -6,8 +6,8 @@ import { capturePointer } from './pointerCapture';
 
 let globalPopupZIndex = 100;
 
-export function usePopupWindow(options: { initialOffset?: number; autoHeight?: boolean; onClose?(): void } = {}) {
-	const { initialOffset = 0, autoHeight = false, onClose } = options;
+export function usePopupWindow(options: { initialOffset?: number; autoHeight?: boolean; maximized?: boolean; onClose?(): void } = {}) {
+	const { initialOffset = 0, autoHeight = false, maximized = false, onClose } = options;
 	const [box, setBox] = useState<Box>();
 	const [resized, setResized] = useState(false);
 	const [zIndex, setZIndex] = useState(() => ++globalPopupZIndex);
@@ -31,9 +31,14 @@ export function usePopupWindow(options: { initialOffset?: number; autoHeight?: b
 		if (popup && canvas) {
 			const rect = popup.getBoundingClientRect();
 			const offset = (initialOffset % 8) * 24;
+			// 캔버스보다 큰 팝업은 웹뷰 전체의 가운데에 놓고, 어느 쪽이든 화면 밖으로 나가지 않게 한다
+			const place = (size: number, start: number, space: number, viewport: number) => {
+				const middle = size > space ? (viewport - size) / 2 : start + (space - size) / 2;
+				return Math.max(8, Math.min(viewport - size - 8, middle + offset));
+			};
 			setBox({
-				x: Math.max(0, canvas.left + (canvas.width - rect.width) / 2 + offset),
-				y: Math.max(0, canvas.top + (canvas.height - rect.height) / 2 + offset),
+				x: place(rect.width, canvas.left, canvas.width, innerWidth),
+				y: place(rect.height, canvas.top, canvas.height, innerHeight),
 				width: rect.width,
 				height: rect.height,
 			});
@@ -46,6 +51,7 @@ export function usePopupWindow(options: { initialOffset?: number; autoHeight?: b
 		onPointerDown: (e: PointerEvent<HTMLElement>) => {
 			if (e.button !== 0 || !dialog.current) { return; }
 			bringToFront();
+			if (maximized) { return; }
 			const rect = dialog.current.getBoundingClientRect();
 			windowDrag.current = { x: e.clientX - rect.left, y: e.clientY - rect.top };
 			capturePointer(e);
@@ -63,7 +69,7 @@ export function usePopupWindow(options: { initialOffset?: number; autoHeight?: b
 		onPointerCancel: () => windowDrag.current = undefined,
 	};
 
-	const resizeHandles = resizeEdges.map(edge => (
+	const resizeHandles = maximized ? null : resizeEdges.map(edge => (
 		<div key={edge} className={`popup-resize resize-${edge}`} aria-hidden="true"
 			onPointerDown={e => {
 				if (e.button !== 0 || !dialog.current) { return; }
@@ -96,7 +102,9 @@ export function usePopupWindow(options: { initialOffset?: number; autoHeight?: b
 		}
 	};
 
-	const style: CSSProperties | undefined = box
+	const style: CSSProperties | undefined = maximized
+		? { inset: 'auto', left: 6, top: 6, width: 'calc(100vw - 12px)', height: 'calc(100vh - 12px)', maxWidth: 'none', maxHeight: 'none', margin: 0, zIndex }
+		: box
 		? { inset: 'auto', left: box.x, top: box.y, width: box.width, height: autoHeight && !resized ? 'auto' : box.height, margin: 0, zIndex }
 		: { zIndex };
 
@@ -128,14 +136,18 @@ export function PopupActions({ onClose, onApply, applyDisabled, children }: { on
 	</div>;
 }
 
-export function PopupTitle({ titleProps, badge, onClose, children }: {
-	titleProps: ReturnType<typeof usePopupWindow>['titleProps']; badge: string; onClose(): void; children: ReactNode;
+/** `onMaximize`가 있으면 닫기 옆에 최대화 버튼이 생기고 제목줄 더블클릭으로도 바뀐다 */
+export function PopupTitle({ titleProps, badge, maximized, onMaximize, onClose, children }: {
+	titleProps: ReturnType<typeof usePopupWindow>['titleProps']; badge: string; maximized?: boolean; onMaximize?(): void; onClose(): void; children: ReactNode;
 }) {
-	return <div className="popup-title" {...titleProps}>
+	const maximizeLabel = maximized ? '이전 크기로' : '최대화';
+	return <div className="popup-title" {...titleProps} onDoubleClick={onMaximize}>
 		<div className="popup-title-left">
 			<span className="popup-badge">{badge}</span>
 			{children}
 		</div>
+		{onMaximize && <button type="button" className={'icon popup-close codicon codicon-screen-' + (maximized ? 'normal' : 'full')} title={maximizeLabel} aria-label={maximizeLabel}
+			onClick={onMaximize} onPointerDown={e => e.stopPropagation()} onDoubleClick={e => e.stopPropagation()} />}
 		<button type="button" className="icon popup-close codicon codicon-close" title="닫기" aria-label="닫기" onClick={onClose} onPointerDown={e => e.stopPropagation()} />
 	</div>;
 }

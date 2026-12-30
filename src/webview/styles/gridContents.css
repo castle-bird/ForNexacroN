@@ -1,5 +1,5 @@
 /* Grid Contents Editor (ui/gridContentsEditor.tsx) */
-.grid-contents-editor { width: min(1120px, 94vw); height: min(720px, 90vh); }
+.grid-contents-editor { width: min(1480px, 96vw); height: min(880px, 94vh); }
 /* A window climbs one step on every press, so its menus have to stay above any of them. */
 body:has(.grid-contents-editor) > .context-menu { z-index: 2147483000; }
 body:has(.grid-contents-editor) .toast { z-index: 2147483001; }
@@ -24,27 +24,31 @@ body:has(.grid-contents-editor) .toast { z-index: 2147483001; }
 	flex: none; display: flex; flex-wrap: wrap; align-items: center; gap: 2px; min-height: 34px; box-sizing: border-box; padding: 4px 8px;
 	border-bottom: 1px solid var(--vscode-panel-border); background: var(--vscode-sideBar-background);
 }
+.gce-tools .btn-tool { white-space: nowrap; }
+.gce-tools .codicon-chevron-down { font-size: 12px; opacity: .8; }
 .gce-tool { display: inline-flex; align-items: center; justify-content: center; width: 26px; height: 24px; padding: 0; border: 0; border-radius: 4px; background: none; cursor: pointer; }
 .gce-tool:hover:not(:disabled) { background: var(--vscode-toolbar-hoverBackground); }
-.gce-tool path { fill: none; stroke: currentColor; stroke-width: 1.1; }
+.gce-tools path { fill: none; stroke: currentColor; stroke-width: 1.2; }
 .gce-panel-toggle { margin-left: auto; }
 
 .gce-workspace { flex: 1; min-height: 0; display: flex; }
 .gce-canvas {
-	flex: 1; min-width: 0; overflow: auto; user-select: none; outline: none; cursor: default;
-	background: var(--vscode-editor-background); --gce-line: var(--vscode-panel-border);
-	--gce-head: var(--vscode-sideBarSectionHeader-background, var(--vscode-sideBar-background));
+	/* The margin of a flex item counts as content to scroll to. */
+	flex: 1; min-width: 0; display: flex; align-items: flex-start; overflow: auto; user-select: none; outline: none; cursor: default;
+	background: var(--vscode-sideBar-background);
+	--gce-line: color-mix(in srgb, var(--vscode-foreground) 20%, transparent); --gce-divider: color-mix(in srgb, var(--vscode-foreground) 60%, var(--vscode-editor-background));
+	--gce-head: color-mix(in srgb, var(--vscode-foreground) 6%, var(--vscode-sideBar-background));
 }
+.gce-canvas > .empty { flex: 1; }
 .gce-canvas[data-resizing="column"] { cursor: col-resize; }
 .gce-canvas[data-resizing="row"] { cursor: row-resize; }
-.gce-sheet { position: relative; }
+.gce-sheet { position: relative; flex: none; margin: 0 32px 32px 0; background: var(--vscode-editor-background); box-shadow: 0 2px 14px rgba(0, 0, 0, .35); }
 /* Separate borders, so that the lines of the sticky headers scroll with them */
 .gce-sheet table { table-layout: fixed; border-collapse: separate; border-spacing: 0; }
 .gce-sheet :is(th, td) { box-sizing: border-box; padding: 0; overflow: hidden; border: 0 solid var(--gce-line); border-width: 0 1px 1px 0; font-size: 12px; }
 .gce-sheet th {
-	position: sticky; font-weight: 400; font-size: 11px; line-height: 14px; text-align: center; cursor: pointer;
-	/* The section color can be translucent, and the cells must not show through. */
-	background: linear-gradient(var(--gce-head), var(--gce-head)) var(--vscode-editor-background); color: var(--vscode-descriptionForeground);
+	position: sticky; font-weight: 400; line-height: 14px; text-align: center; cursor: pointer;
+	background: var(--gce-head); color: color-mix(in srgb, var(--vscode-foreground) 88%, transparent);
 }
 .gce-sheet thead th { height: 22px; top: 0; }
 .gce-sheet thead .gce-column { top: 22px; }
@@ -52,7 +56,7 @@ body:has(.grid-contents-editor) .toast { z-index: 2147483001; }
 .gce-sheet .gce-group { cursor: default; }
 .gce-sheet tbody th { z-index: 1; vertical-align: middle; }
 .gce-sheet .gce-band { left: 0; }
-.gce-sheet .gce-row { left: 62px; }
+.gce-sheet .gce-row { left: 62px; scroll-margin: 52px 0 12px; }
 .gce-sheet thead th { z-index: 3; }
 .gce-sheet .gce-corner { z-index: 4; }
 .gce-sheet th > span:first-child { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -64,39 +68,45 @@ body:has(.grid-contents-editor) .toast { z-index: 2147483001; }
 .gce-grip:hover, .gce-canvas[data-resizing] .gce-grip:active { background: var(--vscode-sash-hoverBorder, var(--vscode-focusBorder)); }
 
 .gce-sheet td { position: relative; vertical-align: middle; text-align: center; scroll-margin: 52px 12px 12px 118px; background: var(--vscode-editor-background); }
-.gce-sheet [data-band="head"] > tr > td { background: color-mix(in srgb, var(--vscode-foreground) 7%, var(--vscode-editor-background)); }
-.gce-sheet [data-band="summary"] > tr > td { background: color-mix(in srgb, #ffd800 16%, var(--vscode-editor-background)); }
-.gce-sheet tbody:not(:last-child) > tr:last-child > :is(td, th), .gce-sheet tbody > tr > .gce-band { border-bottom-color: color-mix(in srgb, var(--vscode-foreground) 45%, transparent); }
+.gce-sheet [data-band="head"] > tr > td { background: color-mix(in srgb, var(--vscode-foreground) 12%, var(--vscode-editor-background)); font-weight: 600; }
+.gce-sheet [data-band="summary"] > tr > td { background: color-mix(in srgb, #ffd800 20%, var(--vscode-editor-background)); }
+/* Every cell that touches the band above starts in the first row, also a merged one. */
+.gce-sheet tbody + tbody > tr:first-child > :is(td, th) { box-shadow: inset 0 2px var(--gce-divider); }
 .gce-sheet td.gce-empty { background: repeating-linear-gradient(135deg, transparent 0 4px, color-mix(in srgb, var(--vscode-foreground) 10%, transparent) 4px 5px) !important; }
+.gce-sheet td:is([data-selected], [data-axis-selected], [data-band-selected])::after { content: ""; position: absolute; inset: 0; pointer-events: none; }
+.gce-sheet td[data-axis-selected]::after {
+	background: color-mix(in srgb, var(--vscode-focusBorder) 22%, transparent); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--vscode-focusBorder) 45%, transparent);
+}
+.gce-sheet td[data-band-selected]::after { background: color-mix(in srgb, var(--vscode-focusBorder) 13%, transparent); }
 .gce-sheet td[data-selected]::after {
-	content: ""; position: absolute; inset: 0; pointer-events: none;
 	background: color-mix(in srgb, var(--vscode-focusBorder) 24%, transparent); box-shadow: inset 0 0 0 1px var(--vscode-focusBorder);
 }
 .gce-sheet td[data-primary]::after { box-shadow: inset 0 0 0 2px var(--vscode-focusBorder); }
-.gce-text { display: flex; align-items: center; gap: 4px; padding: 0 5px; overflow: hidden; line-height: 15px; white-space: nowrap; }
+.gce-text { display: flex; align-items: center; padding: 0 6px; overflow: hidden; line-height: 15px; white-space: nowrap; }
 .gce-text > span { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
-.gce-text > small { flex: 0 10 auto; min-width: 0; overflow: hidden; padding: 0 4px; border-radius: 3px; font-size: 10px; line-height: 13px; color: var(--vscode-descriptionForeground); background: color-mix(in srgb, var(--vscode-foreground) 9%, transparent); }
-.gce-bind { color: var(--vscode-textLink-foreground); }
+.gce-bind { color: var(--vscode-textLink-foreground); font-weight: 500; }
 .gce-sheet .gce-inline { position: absolute; inset: 0; z-index: 1; width: 100%; height: 100%; min-height: 18px; padding: 0 5px; border-radius: 0; font-size: 12px; }
-/* The size of the Grid itself, as Studio marks it */
-.gce-size { position: absolute; pointer-events: none; box-sizing: border-box; border: 0 dashed #f14c4c; border-width: 0 1px 1px 0; }
+/* The size of the Grid itself, as Studio marks it. Browsers cut 1.5px down to one pixel at 100% and 125%. */
+.gce-size { position: absolute; pointer-events: none; box-sizing: border-box; border: 0 dashed #f14c4c; border-width: 0 2px 2px 0; }
 
 .gce-props {
-	flex: 0 1 290px; min-width: 190px; display: flex; flex-direction: column; overflow: hidden;
+	flex: 0 1 330px; min-width: 220px; display: flex; flex-direction: column; overflow: hidden;
 	border-left: 1px solid var(--vscode-panel-border); background: var(--vscode-sideBar-background);
 }
-.gce-props-title { flex: none; padding: 7px 8px 3px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12px; font-weight: 600; }
-.gce-props-tools { flex: none; display: flex; align-items: center; gap: 2px; padding: 3px 8px 6px; }
+.gce-props-title { flex: none; padding: 9px 10px 4px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12px; font-weight: 600; }
+.gce-props-tools { flex: none; display: flex; align-items: center; gap: 2px; padding: 3px 10px 8px; }
 .gce-props-tools .icon.active { background: var(--vscode-toolbar-hoverBackground); }
 .gce-props-tools input { flex: 1; min-width: 0; height: 24px; margin-left: 4px; font-size: 12px; }
 .gce-props-body { --key-width: 46%; flex: 1; min-height: 0; overflow: auto; border-top: 1px solid var(--vscode-panel-border); }
+.gce-props .kv :is(th, td):not(:has(.edit)) { padding-block: 2px; }
+.gce-props .kv .edit { height: 22px; }
 .gce-props .kv tr.active > td:first-child { background: color-mix(in srgb, var(--vscode-focusBorder) 18%, transparent); }
 .gce-props .value.locked { color: var(--vscode-descriptionForeground); }
 .gce-description {
-	flex: none; height: 62px; box-sizing: border-box; padding: 6px 8px; overflow: auto; white-space: pre-line;
-	border-top: 1px solid var(--vscode-panel-border); font-size: 11px; line-height: 1.45; color: var(--vscode-descriptionForeground);
+	flex: none; height: 116px; box-sizing: border-box; padding: 10px 12px; overflow: auto; white-space: pre-line;
+	border-top: 1px solid var(--vscode-panel-border); font-size: 12.5px; line-height: 1.55; color: var(--vscode-foreground);
 }
-.gce-description strong { display: block; color: var(--vscode-foreground); }
+.gce-description strong { display: block; margin-bottom: 3px; font-size: 13px; color: var(--vscode-foreground); }
 
 .gce-source { flex: 1; min-height: 0; display: flex; flex-direction: column; }
 .gce-source .fnx-cm-host { height: auto; }
@@ -115,6 +125,6 @@ body:has(.grid-contents-editor) .toast { z-index: 2147483001; }
 	.gce-tools .tools-gap { margin: 0 2px; }
 	.gce-tools .btn-tool { gap: 2px; padding: 0 4px; font-size: 11px; }
 	.gce-tools .btn-tool .codicon { font-size: 13px; }
-	.gce-description { height: 34px; }
+	.gce-description { height: 52px; padding: 6px 8px; font-size: 11.5px; }
 	.grid-contents-editor .data-editor-actions { padding: 4px 10px; }
 }

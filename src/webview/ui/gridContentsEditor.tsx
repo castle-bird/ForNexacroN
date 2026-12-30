@@ -1,5 +1,4 @@
 import { useEffect, useRef, useState, type JSX } from 'react';
-import { clsx } from 'clsx';
 import { applyPlans, encodeAttribute, planAttributes } from '../../core/designEdit';
 import {
 	planAddEmptyFormat, planAddFormat, planDeleteFormat, planRenameFormat, planReplaceFormats, planSetFormatId,
@@ -14,13 +13,15 @@ import { planGridBind } from '../design/gridBinding';
 import { isModKey, isUndoRedo } from '../keys';
 import { notifyError } from '../store';
 import { EmptyState } from './emptyState';
-import { GridContentsCanvas, InlineInput, type ContentsTarget } from './gridContentsCanvas';
+import { GridContentsCanvas } from './gridContentsCanvas';
+import { InlineInput } from './gridContentsCell';
 import { GridContentsProps, type ContentsMeta } from './gridContentsProps';
 import { GridContentsSource } from './gridContentsSource';
-import { contentsActions, ContentsMenu, type ContentsAction, type ContentsStep } from './gridMenu';
+import { isAxis, type ContentsTarget } from './gridContentsTarget';
+import { GridContentsToolbar } from './gridContentsToolbar';
+import { contentsActions, ContentsMenu, type ContentsStep } from './gridMenu';
 import { Menu, MenuItem, MenuSeparator } from './menu';
 import { PopupActions, PopupTitle, usePopupWindow } from './popupWindow';
-import { ToolButton } from './toolButton';
 
 export interface GridContentsEditorProps {
 	gridId: string;
@@ -36,21 +37,13 @@ export interface GridContentsEditorProps {
 	datasets: readonly DatasetSummary[];
 	enums?: Record<string, MetaEnumValue[]>;
 	metaObjects: ContentsMeta;
-	/** `formatid` is only given when it was changed. */
-	onApply: (formatsXml: string, formatid?: string) => boolean;
+	/** `formatid` is only given when it was changed, and `binddataset` when a Grid without one got it. */
+	onApply: (formatsXml: string, formatid?: string, binddataset?: string) => boolean;
 	onClose: () => void;
 }
 
 /** The draft is a whole Grid, so that the planners of the document also work on it. */
 interface History { past: string[]; present: string; future: string[] }
-
-const icons = {
-	insertLeft: 'M7.5 2.5h6v11h-6zM1 8h4M3 6v4', insertRight: 'M2.5 2.5h6v11h-6zM11 8h4M13 6v4', deleteColumn: 'M4.5 2.5h7v11h-7zM6.5 6.5l3 3M9.5 6.5l-3 3',
-	insertAbove: 'M2.5 7.5h11v6h-11zM8 1v4M6 3h4', insertBelow: 'M2.5 2.5h11v6h-11zM8 11v4M6 13h4', deleteRow: 'M2.5 4.5h11v7h-11zM6.5 6.5l3 3M9.5 6.5l-3 3',
-	merge: 'M1.5 3.5h13v9h-13zM3 8h3.5M5 6.5L6.5 8L5 9.5M13 8H9.5M11 6.5L9.5 8L11 9.5',
-	unmerge: 'M1.5 3.5h13v9h-13zM8 3.5v9M6.5 8h-3M5 6.5L3.5 8L5 9.5M9.5 8h3M11 6.5L12.5 8L11 9.5',
-};
-type IconName = keyof typeof icons;
 
 /** `<Formats>` of the draft, indented for reading. */
 function sourceOf(xml: string) {
@@ -75,7 +68,7 @@ export function GridContentsEditor({
 		const formats = initialFormatsXml ?? '<Formats>\n</Formats>';
 		const check = parseFormatsDraft(formats);
 		return {
-			formats: initialFormatsXml, formatid: defaultFormatId,
+			formats: initialFormatsXml, formatid: defaultFormatId, binddataset,
 			xml: `<Grid binddataset="${encodeAttribute(binddataset)}" formatid="${encodeAttribute(defaultFormatId)}">\n${formats}\n</Grid>`,
 			// Formats that cannot be edited safely, such as two with one ID, have to be fixed in their source first.
 			error: 'error' in check && /<Format[\s/>]/.test(formats) ? check.error : undefined,
@@ -90,17 +83,22 @@ export function GridContentsEditor({
 	const [source, setSource] = useState(() => opened.error ? { base: sourceOf(opened.xml), text: sourceOf(opened.xml), error: opened.error as string | undefined } : undefined);
 	const [renaming, setRenaming] = useState<string>();
 	const [menu, setMenu] = useState<{ x: number; y: number; format?: string }>();
+	/** The button whose list of Datasets is open. */
+	const [filling, setFilling] = useState<Element>();
 	const [panel, setPanel] = useState(true);
+	const [maximized, setMaximized] = useState(false);
 	const [notice, setNotice] = useState('');
 	const canvas = useRef<HTMLDivElement>(null);
-	const { dialog, titleProps, resizeHandles, popupProps } = usePopupWindow({ onClose });
+	const { dialog, titleProps, resizeHandles, popupProps } = usePopupWindow({ maximized, onClose });
 
 	const xml = history.present;
 	const model = parseGridModel(xml, [])!;
 	const format = resolveFormat(model, formatId);
 	const shownFirst = resolveFormat(model)?.id;
 	const dirty = xml !== opened.xml || (!!source && source.text !== source.base);
-	const dataset = datasets.find(({ id, columns }) => id === binddataset && columns.length > 0);
+	/** Dataset of the Grid. The draft of a Grid without one can have it already. */
+	const bound = binddataset || model.binddataset;
+	const fillable = datasets.filter(({ columns }) => columns.length > 0);
 	const focusCanvas = () => (canvas.current ?? dialog.current)?.focus({ preventScroll: true });
 
 	// A control that goes away or is disabled drops the focus, and the next key would reach the canvas behind the window.
@@ -110,7 +108,17 @@ export function GridContentsEditor({
 		}
 	}, [history, target, formatId, source, renaming, dialog]);
 
+	/** What the numbers of the selected headers count on. */
+	function headersOf(text: string) {
+		const shown = resolveFormat(parseGridModel(text, [])!, format?.id);
+		return (target?.kind === 'row' ? shown?.rows : shown?.columns)?.map(({ band }) => band).join();
+	}
+
 	function store(next: History) {
+		if (isAxis(target) && headersOf(latest.current.present) !== headersOf(next.present)) {
+			// The same number would be another row or column, and could be deleted by mistake.
+			setTarget(undefined);
+		}
 		latest.current = next;
 		setHistory(next);
 		setNotice('');
@@ -185,8 +193,10 @@ export function GridContentsEditor({
 			setNotice('창을 연 뒤 문서의 Grid가 변경되었습니다. 확인을 한 번 더 누르면 이 창의 내용으로 바꿉니다.');
 			return;
 		}
-		const { formatid } = parseGridModel(present, [])!;
-		if (onApply(extractFormatsXml(present, [])!, formatid === defaultFormatId ? undefined : formatid)) {
+		const next = parseGridModel(present, [])!;
+		// A connection that the document has by now stays.
+		const newBind = !binddataset && next.binddataset !== opened.binddataset ? next.binddataset : undefined;
+		if (onApply(extractFormatsXml(present, [])!, next.formatid === defaultFormatId ? undefined : next.formatid, newBind)) {
 			onClose();
 		}
 	}
@@ -205,27 +215,16 @@ export function GridContentsEditor({
 		});
 	}
 
-	const fill = () => dataset && edit((text, id) =>
-		planGridBind(text, new DOMParser().parseFromString(text, 'application/xml').documentElement, dataset, 'all', false, id));
+	/** Makes Head and Body from a Dataset. Another format can show another one, so only a Grid without a Dataset is connected to it. */
+	const fill = (dataset: DatasetSummary) => edit((text, id) => {
+		const grid = new DOMParser().parseFromString(text, 'application/xml').documentElement;
+		if (bound) {
+			// The planner leaves the attribute alone when it already has the Dataset.
+			grid.setAttribute('binddataset', dataset.id);
+		}
+		return planGridBind(text, grid, dataset, 'all', false, id);
+	});
 	const actions = contentsActions({ format, target, edit, select: setTarget });
-	const iconButton = (icon: IconName, { label, problem, run }: ContentsAction) => (
-		<button type="button" className="icon gce-tool" title={problem ? `${label} · ${problem}` : label} aria-label={label} disabled={!!problem}
-			onClick={() => {
-				run();
-				focusCanvas();
-			}}>
-			<svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d={icons[icon]} /></svg>
-		</button>
-	);
-	const stepButton = (label: string, redo: boolean) => (
-		<button type="button" className={'icon gce-tool codicon codicon-' + (redo ? 'redo' : 'discard')} title={`${label} (Ctrl+${redo ? 'Y' : 'Z'})`} aria-label={label}
-			disabled={!(redo ? history.future : history.past).length} onClick={() => {
-				step(redo);
-				focusCanvas();
-			}} />
-	);
-	const gap = <span className="tools-gap" />;
-
 	const tabMenu = (id: string) => (
 		<>
 			<MenuItem label="복사하여 추가" action={() => addFormat(id)} />
@@ -258,7 +257,7 @@ export function GridContentsEditor({
 						popupProps.onKeyDown(event);
 					}
 				}}>
-				<PopupTitle titleProps={titleProps} badge="Grid" onClose={onClose}>
+				<PopupTitle titleProps={titleProps} badge="Grid" maximized={maximized} onMaximize={() => setMaximized(!maximized)} onClose={onClose}>
 					<span className="grid-cells-id" title={gridId}>{gridId}</span><span className="popup-meta">· Grid Contents Editor{dirty && ' *'}</span>
 				</PopupTitle>
 				<div className="gce-formats" role="tablist" aria-label="Format">
@@ -285,23 +284,9 @@ export function GridContentsEditor({
 				{notice && <p className="gce-error" role="alert">{notice}</p>}
 				{source ? <GridContentsSource value={source.text} error={source.error} onChange={text => setSource({ ...source, text, error: undefined })} /> : (
 					<>
-						<div className="gce-tools" role="toolbar" aria-label="Grid 편집">
-							{stepButton('실행 취소', false)}{stepButton('다시 실행', true)}{gap}
-							{iconButton('insertLeft', actions.insertLeft)}{iconButton('insertRight', actions.insertRight)}{iconButton('deleteColumn', actions.deleteColumn)}
-							{iconButton('insertAbove', actions.insertAbove)}{iconButton('insertBelow', actions.insertBelow)}{iconButton('deleteRow', actions.deleteRow)}{gap}
-							{actions.bands.map(({ label, problem, run }) => <ToolButton key={label} icon="add" label={label} title={problem ?? label} disabled={!!problem} onClick={() => {
-								run();
-								focusCanvas();
-							}} />)}{gap}
-							{iconButton('merge', actions.merge)}{iconButton('unmerge', actions.unmerge)}
-							{dataset && format && <>{gap}<ToolButton icon="database" label="Dataset으로 채우기" title={`${dataset.id}의 컬럼 ${dataset.columns.length}개로 Head와 Body를 다시 만듭니다.`}
-								onClick={() => {
-									fill();
-									focusCanvas();
-								}} /></>}
-							<button type="button" className={clsx('icon codicon codicon-layout-sidebar-right gce-panel-toggle', { active: panel })} title={panel ? '속성 접기' : '속성 펼치기'}
-								aria-label="속성 패널" aria-expanded={panel} onClick={() => setPanel(!panel)} />
-						</div>
+						<GridContentsToolbar actions={actions} history={{ undo: history.past.length > 0, redo: history.future.length > 0, step }}
+							fill={{ problem: !format ? '편집할 Format이 없습니다.' : !fillable.length ? '컬럼이 있는 Dataset이 없습니다.' : undefined, open: !!filling, toggle: button => setFilling(filling ? undefined : button) }}
+							panel={panel} setPanel={setPanel} done={focusCanvas} />
 						<div className="gce-workspace">
 							{format ? (
 								<GridContentsCanvas key={format.id} handle={canvas} format={format} target={target} gridWidth={gridWidth} gridHeight={gridHeight} select={setTarget} openMenu={setMenu}
@@ -311,7 +296,7 @@ export function GridContentsEditor({
 									}}
 									writeText={(cells, text) => edit(draft => cells.flatMap(({ path }) => planAttributes(draft, path, 'Cell', { text: text || undefined })))} />
 							) : <div className="gce-canvas"><EmptyState icon="table" hint="위의 + 버튼으로 추가할 수 있습니다">Format이 없습니다</EmptyState></div>}
-							{panel && <GridContentsProps {...{ format, target, metaObjects, enums, datasets, binddataset, edit }} select={setTarget} />}
+							{panel && <GridContentsProps {...{ format, target, metaObjects, enums, datasets, edit }} binddataset={bound} select={setTarget} />}
 						</div>
 					</>
 				)}
@@ -333,6 +318,16 @@ export function GridContentsEditor({
 					setMenu(undefined);
 					focusCanvas();
 				}}>{tabMenu(menu.format)}</Menu>)}
+			{filling && (
+				<Menu anchor={filling} onClose={() => {
+					setFilling(undefined);
+					focusCanvas();
+				}}>
+					{fillable.map(dataset => (
+						<MenuItem key={dataset.id} label={dataset.id} detail={`${dataset.columns.length}컬럼${dataset.id === bound ? ' · 연결됨' : ''}`} action={() => fill(dataset)} />
+					))}
+				</Menu>
+			)}
 		</>
 	);
 }

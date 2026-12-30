@@ -70,7 +70,8 @@ export function planRenameFormat(xml: string, gridPath: number[], oldId: string,
 	];
 }
 
-export function planReplaceFormats(xml: string, gridPath: number[], formatsXml: string, formatid?: string): TextEditPlan[] {
+/** `formatid` and `binddataset` of the Grid stay as they are when they are not given. */
+export function planReplaceFormats(xml: string, gridPath: number[], formatsXml: string, formatid?: string, binddataset?: string): TextEditPlan[] {
 	requireGrid(xml, gridPath);
 	const source = formatsXml.trim();
 	const draft = parseFormatsDraft(source);
@@ -87,7 +88,11 @@ export function planReplaceFormats(xml: string, gridPath: number[], formatsXml: 
 	const unit = existingUnit || (parentIndent.includes('\t') ? '\t' : '  ');
 	const edited = reindentFormats(source, parentIndent + unit, unit, xml.includes('\r\n') ? '\r\n' : '\n');
 	const edits = range ? [{ ...range, text: edited }] : insertChildren(xml, gridPath, 'Grid', [edited]);
-	for (const attribute of formatid === undefined ? [] : planAttributes(xml, gridPath, 'Grid', { formatid: formatid || undefined })) {
+	const attributes = {
+		...formatid === undefined ? {} : { formatid: formatid || undefined },
+		...binddataset === undefined ? {} : { binddataset: binddataset || undefined },
+	};
+	for (const attribute of planAttributes(xml, gridPath, 'Grid', attributes)) {
 		const sameStart = edits.find(edit => edit.start === attribute.start && attribute.start === attribute.end);
 		if (sameStart) {
 			sameStart.text = attribute.text + sameStart.text;

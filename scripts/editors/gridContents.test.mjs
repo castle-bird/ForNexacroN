@@ -1,83 +1,17 @@
 import assert from 'node:assert/strict';
+import { band, cell, cells, code, contentsUi, editor, field, fillButton, form, header, lines, props, sendMeta, tool } from './gridContentsUi.mjs';
+import { testHeaderSelection } from './gridContentsHeaders.mjs';
 import { docText, openDesign, openMenu, pickMenu, press, waitDoc, waitSelected } from './ui.mjs';
-
-const cells = (row, text) => [0, 1, 2].map(col => `<Cell${col ? ` col="${col}"` : ''}${row ? ` row="${row}"` : ''}${text ? ` text="${text}${col}"` : ''}/>`);
-const lines = (tag, attrs, children) => [`<${tag}${attrs}>`, ...children.map(line => '  ' + line), `</${tag}>`];
-const formats = lines('Formats', '', lines('Format', ' id="default"', [
-	...lines('Columns', '', Array(3).fill('<Column size="80"/>')),
-	...lines('Rows', '', ['<Row size="28" band="head"/>', '<Row size="24"/>', '<Row size="24"/>']),
-	...lines('Band', ' id="head"', cells(0, 'H')),
-	...lines('Band', ' id="body"', [...cells(0, 'bind:C'), ...cells(1)]),
-]));
-const form = ['<FDL>', '  <Form id="Main" width="700" height="500">', '    <Layouts>', '      <Layout>',
-	...lines('Grid', ' id="List" taborder="0" left="20" top="20" width="300" height="140" binddataset="dsUser"', formats).map(line => '        ' + line),
-	'        <Button id="Save" taborder="1" left="20" top="200" width="80" height="24"/>',
-	'        <Grid id="Bare" taborder="2" left="20" top="260" width="200" height="80"/>',
-	'      </Layout>', '    </Layouts>', '    <Objects>',
-	'      <Dataset id="dsUser"><ColumnInfo><Column id="NAME" type="STRING" size="10"/><Column id="AGE" type="STRING" size="10"/></ColumnInfo></Dataset>',
-	'      <Dataset id="dsCode"><ColumnInfo><Column id="CODE" type="STRING" size="10"/></ColumnInfo></Dataset>',
-	'    </Objects>', '  </Form>', '</FDL>'].join('\n');
-
-const editor = '.grid-contents-editor[open]';
-const props = editor + ' [data-testid="grid-contents-props"] ';
-const cell = (band, col, row = 0) => `${editor} td[data-band="${band}"][data-col="${col}"][data-row="${row}"]`;
-const header = (kind, index) => `${editor} th[data-kind="${kind}"][data-index="${index}"]`;
-const band = name => `${editor} th[data-kind="band"][data-band="${name}"]`;
-const tool = name => `${editor} .gce-tools [aria-label="${name}"]`;
-const field = name => `${props}[aria-label="${name}"]`;
 
 export default async function (page) {
 	page.setDefaultTimeout(4000);
 	await openDesign(page, form);
-	await page.evaluate(() => {
-		const control = (shortName, properties) => ['nexacro.' + shortName, { id: 'nexacro.' + shortName, shortName, inheritance: '', registration: '', container: false,
-			defaultWidth: '', defaultHeight: '', dblclickEvent: '', description: '', methods: [], events: [], statuses: [], controls: [],
-			properties: properties.map(([name, group, more]) => ({ name, group, edittype: 'String', defaultvalue: '', description: name + ' 설명', ...more })) }];
-		window.send({ type: 'metainfo', source: 'parsed', meta: { sdkVersion: '24', language: 'KOR', units: {}, byShortName: {},
-			objects: Object.fromEntries([
-				control('GridCellControl', [['text', 'Action'], ['displaytype', 'Action', { edittype: 'Enum', enuminfo: 'displaytype' }], ['cssclass', 'Information'],
-					['combodataset', 'CellCombo'], ['combocodecol', 'CellCombo'], ['background', 'Style'], ['col', 'Position', { readonly: true }], ['secret', 'Action', { hidden: true }]]),
-				control('GridColumnControl', [['band', ''], ['size', '']]),
-				control('GridRowControl', [['band', '', { readonly: true }], ['size', '']]),
-				control('GridBandControl', [['cssclass', 'Information'], ['background', 'Style']]),
-			]),
-			enums: { displaytype: [{ name: 'normal', description: '' }, { name: 'combocontrol', description: '' }] } } });
-	});
-
-	const waitText = expected => page.waitForFunction(value => window.getMockState().docText === value, {}, expected);
-	const closed = () => page.waitForSelector(editor, { hidden: true });
-	const waitCount = (selector, count) => page.waitForFunction((name, number) => document.querySelectorAll(name).length === number, {}, selector, count);
-	const textOf = selector => page.$eval(selector, node => node.textContent);
-	const waitTextOf = (selector, text) => page.waitForFunction((name, value) => document.querySelector(name)?.textContent === value, {}, selector, text);
-	const title = text => waitTextOf(props + '.gce-props-title', text);
-	const pressText = text => page.evaluate((selector, name) => [...document.querySelectorAll(selector + ' button')].find(node => node.textContent === name).click(), editor, text);
-	const tabs = () => page.$$eval(editor + ' .gce-format', nodes => nodes.map(node => node.textContent + (node.ariaSelected === 'true' ? '*' : '')));
-	const waitTabs = expected => page.waitForFunction((selector, names) => JSON.stringify([...document.querySelectorAll(selector)]
-		.map(node => node.textContent + (node.ariaSelected === 'true' ? '*' : ''))) === names, {}, editor + ' .gce-format', JSON.stringify(expected));
-	const setField = async (name, value) => {
-		await page.click(field(name));
-		await page.waitForSelector(props + `input[aria-label="${name}"]`);
-		await page.$eval(field(name), node => node.select());
-		await (value ? page.keyboard.type(value) : page.keyboard.press('Backspace'));
-		await page.keyboard.press('Enter');
-	};
-	const middle = async selector => {
-		const { x, y, width, height } = await (await page.waitForSelector(selector)).boundingBox();
-		return [x + width / 2, y + height / 2];
-	};
-	const dragTo = async (from, to) => {
-		await page.mouse.move(...from);
-		await page.mouse.down();
-		await page.mouse.move(...to, { steps: 5 });
-		await page.mouse.up();
-	};
-	const undo = async () => press(page, 'z', 'Control');
-	const openEditor = async () => {
-		await page.evaluate(() => [...document.querySelectorAll('.grid-bar .btn-tool')].find(node => node.textContent === 'Grid 편집').click());
-		await page.waitForSelector(editor);
-	};
-	/** Buttons that can be pressed, of those that depend on the selection. */
-	const enabled = async (...names) => Promise.all(names.map(name => page.$eval(tool(name), node => !node.disabled)));
+	await sendMeta(page);
+	const {
+		closed, dragTo, edge, enabled, fillFrom, full, highlighted, middle, openEditor, place, pressText, rowsOf, selected, setField, tabs, textOf, title,
+		typeSource, waitCount, waitTabs, waitText, waitTextOf,
+	} = contentsUi(page);
+	const undo = () => press(page, 'z', 'Control');
 
 	// A double click on the canvas or in the Outline, the bar and the menu open the window.
 	const grid = 'pierce/[data-component="List"]';
@@ -110,9 +44,9 @@ export default async function (page) {
 	// Formats: an empty one is added, filled, renamed, chosen as the default and deleted.
 	await page.click(editor + ' [aria-label="새 Format 추가"]');
 	await waitTabs(['default', 'format00*']);
-	await pressText('Body 추가');
+	await page.click(tool('Body 행 추가'));
 	await waitCount(cell('body', 0), 1);
-	await page.click(tool('오른쪽 열 추가'));
+	await page.click(tool('열 추가'));
 	await waitCount(cell('body', 1), 1);
 	await page.click(editor + ' .gce-format');
 	await waitTabs(['default*', 'format00']);
@@ -180,10 +114,6 @@ export default async function (page) {
 	await undo();
 
 	// The edges of the headers change the sizes. Esc stops a drag and keeps the window.
-	const edge = async (name, dx, dy) => {
-		const [x, y] = await middle(`${editor} [data-grip="${name}"]`);
-		return [[x, y], [x + dx, y + dy]];
-	};
 	await dragTo(...await edge('column1', 30, 0));
 	await page.waitForFunction(selector => document.querySelector(selector).offsetWidth === 110, {}, cell('head', 1));
 	await dragTo(...await edge('row1', 0, 10));
@@ -201,8 +131,20 @@ export default async function (page) {
 	await undo();
 	await page.waitForFunction(selector => document.querySelector(selector).disabled, {}, tool('실행 취소'));
 
+	await testHeaderSelection(page);
+
+	// A header lights up every cell of its column, row or band, also the merged cells that only cover it.
+	await page.click(band('body'));
+	await title('Band · body');
+	assert.deepEqual([(await highlighted('band')).length, (await highlighted('axis')).length], [6, 0]);
+	await page.click(header('row', 1));
+	await title('Row · row1 (body)');
+	assert.deepEqual(await highlighted('axis'), ['body,0,0', 'body,0,1', 'body,0,2']);
+	await page.click(header('column', 1));
+	await title('Column · col1');
+	assert.deepEqual(await highlighted('axis'), ['head,0,1', 'body,0,1', 'body,1,1']);
+
 	// Cells: ranges by dragging or Shift, merging, and the keys.
-	const selected = () => page.$$eval(editor + ' td[data-selected]', nodes => nodes.map(node => [node.dataset.band, node.dataset.row, node.dataset.col].join()));
 	assert.deepEqual(await enabled('셀 병합', '병합 해제', '열 삭제', '행 삭제'), [false, false, true, false]);
 	await dragTo(await middle(cell('body', 0)), await middle(cell('body', 1, 1)));
 	await waitCount(editor + ' td[data-selected]', 4);
@@ -210,6 +152,12 @@ export default async function (page) {
 	await page.click(tool('셀 병합'));
 	await title('Cell · body (0, 0)');
 	assert.equal(await page.$eval(cell('body', 0), node => node.colSpan + 'x' + node.rowSpan), '2x2');
+	await page.click(header('column', 1));
+	assert.deepEqual(await highlighted('axis'), ['head,0,1', 'body,0,0']);
+	await page.click(header('row', 2));
+	await title('Row · row2 (body)');
+	assert.deepEqual(await highlighted('axis'), ['body,0,0', 'body,1,2']);
+	await page.click(cell('body', 0));
 	await page.click(tool('병합 해제'));
 	await waitCount(cell('body', 1, 1), 1);
 	await undo();
@@ -259,7 +207,8 @@ export default async function (page) {
 	await page.click(field('displaytype'));
 	assert.deepEqual(await page.$$eval('.combo-list li', nodes => nodes.map(node => node.textContent)), ['normal', 'combocontrol']);
 	await page.click('.combo-list li:nth-child(2)');
-	await waitTextOf(cell('head', 2) + ' small', 'combo');
+	await page.waitForFunction(selector => document.querySelector(selector)?.textContent === 'combocontrol', {}, field('displaytype'));
+	assert.equal(await page.$(cell('head', 2) + ' small'), null);
 	await page.click(field('background'));
 	await page.waitForSelector(props + 'input[aria-label="background"]');
 	await page.keyboard.type('red');
@@ -277,14 +226,25 @@ export default async function (page) {
 	await waitCount(props + '.category', 0);
 	await page.click(props + '[aria-label="그룹별"]');
 
-	// Summary is one press away. The menu of the canvas has the same commands.
-	await pressText('Summary 추가');
-	await waitCount(editor + ' [data-band="summary"] td', 3);
-	assert.deepEqual(await page.$$eval(editor + ' .gce-tools .btn-tool', nodes => nodes.filter(node => node.disabled).map(node => node.textContent)), ['Head 추가', 'Body 추가', 'Summary 추가']);
+	// Each press adds a row at the bottom of the band and selects it. Undo does not leave another row selected.
+	const bandTools = ['Head 행 추가', 'Body 행 추가', 'Summary 행 추가'];
+	for (const [name, expected] of [['Summary', ['row3*']], ['Summary', ['row3', 'row4*']], ['Head', ['row0', 'row1*']], ['Body', ['row2', 'row3', 'row4*']]]) {
+		await page.click(tool(name + ' 행 추가'));
+		await waitCount(`${editor} tbody[data-band="${name.toLowerCase()}"] td`, expected.length * 3);
+		assert.deepEqual(await rowsOf(name.toLowerCase()), expected);
+		assert.equal((await highlighted('axis')).length, 3);
+		assert.deepEqual(await enabled(...bandTools), [true, true, true]);
+	}
+	await undo();
+	await waitCount(editor + ' .gce-row', 6);
+	assert.deepEqual([(await highlighted('axis')).length, ...await enabled('행 삭제')], [0, false]);
+	await undo();
+	await undo();
 	await undo();
 	await waitCount(editor + ' [data-band="summary"] td', 0);
 	await press(page, 'y', 'Control');
 	await waitCount(editor + ' [data-band="summary"] td', 3);
+	assert.equal(await page.$(tool('위 행 추가')), null);
 	await openMenu(page, cell('body', 1));
 	await pickMenu(page, '왼쪽 열 추가');
 	await waitCount(editor + ' .gce-column', 4);
@@ -294,25 +254,21 @@ export default async function (page) {
 	await pickMenu(page, '행 삭제');
 	await waitCount(editor + ' .gce-row', 3);
 	await undo();
-	await pressText('Dataset으로 채우기');
+	await fillFrom('dsUser', '2컬럼 · 연결됨');
 	await waitTextOf(cell('body', 1), 'bind:AGE');
 	assert.equal(await textOf(cell('head', 0)), 'NAME');
 	await waitCount(editor + ' [data-band="summary"] td', 3);
 	await undo();
+	// Esc closes the list only.
+	await page.click(fillButton);
+	await page.waitForSelector('.context-menu');
+	await page.keyboard.press('Escape');
+	await page.waitForSelector('.context-menu', { hidden: true });
+	assert.ok(await page.$(editor));
 	await waitTextOf(cell('head', 1), 'Blur');
 
 	// Design Source shows the draft. What is not valid stays there with a message.
 	assert.equal(await docText(page), form);
-	const code = editor + ' [data-testid="grid-contents-source"] .cm-content';
-	const typeSource = async text => {
-		await page.click(code);
-		await press(page, 'a', 'Control');
-		await page.evaluate(value => {
-			const clipboardData = new DataTransfer();
-			clipboardData.setData('text/plain', value);
-			document.activeElement.dispatchEvent(new ClipboardEvent('paste', { clipboardData, bubbles: true, cancelable: true }));
-		}, text);
-	};
 	await pressText('Design Source');
 	await page.waitForSelector(code);
 	const source = await page.$eval(code, node => node.cmTile?.view?.state.doc.toString() ?? node.innerText);
@@ -368,15 +324,50 @@ export default async function (page) {
 	await waitText(form.replace(' text="H0"', ''));
 	await press(page, 'z', 'Control');
 
-	// A Grid without formats starts with one.
+	// A format can show another Dataset, and the Grid keeps the one that it has.
+	await openEditor();
+	await page.click(editor + ' [aria-label="새 Format 추가"]');
+	await waitTabs(['default', 'format00*']);
+	await fillFrom('dsCode', '1컬럼');
+	await waitTextOf(cell('body', 0), 'bind:CODE');
+
+	// The window fills the view and goes back to its place, by the button or a double click on the title.
+	const placed = await place();
+	assert.ok(placed.every(space => space >= 8), 'the window opens inside the view');
+	await page.click(editor + ' [aria-label="최대화"]');
+	await full(true);
+	assert.deepEqual(await place(), [6, 6, 6, 6]);
+	await dragTo(await middle(editor + ' .popup-title .popup-meta'), [600, 300]);
+	assert.deepEqual(await place(), [6, 6, 6, 6]);
+	await page.click(editor + ' [aria-label="이전 크기로"]');
+	await full(false);
+	assert.deepEqual(await place(), placed);
+	await page.click(editor + ' .popup-title .popup-meta', { count: 2 });
+	await full(true);
+	await page.click(editor + ' .popup-title .popup-meta', { count: 2 });
+	await full(false);
+	assert.deepEqual(await place(), placed);
+	await pressText('확인');
+	await closed();
+	await waitDoc(page, 'text="bind:CODE"');
+	assert.match(await docText(page), /<Grid id="List"[^>]* binddataset="dsUser">/);
+	await press(page, 'z', 'Control');
+
+	// A Grid without formats starts with one, and gets the Dataset that fills it.
 	await page.click('pierce/[data-component="Bare"]');
 	await waitSelected(page, 'Bare');
 	await openEditor();
 	await page.click(editor + ' [aria-label="새 Format 추가"]');
 	await waitTabs(['default*']);
-	await pressText('Body 추가');
+	await page.click(tool('Body 행 추가'));
 	await waitCount(cell('body', 0), 1);
+	await fillFrom('dsCode', '1컬럼');
+	await waitTextOf(cell('body', 0), 'bind:CODE');
+	await fillFrom('dsUser', '2컬럼');
+	await waitTextOf(cell('body', 1), 'bind:AGE');
+	await undo();
+	await waitTextOf(cell('body', 0), 'bind:CODE');
 	await pressText('확인');
 	await closed();
-	await waitDoc(page, '<Grid id="Bare" taborder="2" left="20" top="260" width="200" height="80">\n          <Formats>\n            <Format id="default">\n              <Columns>\n                <Column size="80"/>');
+	await waitDoc(page, '<Grid id="Bare" taborder="2" left="20" top="260" width="200" height="80" binddataset="dsCode">\n          <Formats>\n            <Format id="default">\n              <Columns>\n                <Column size="80"/>');
 }
