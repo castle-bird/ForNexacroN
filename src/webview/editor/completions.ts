@@ -1,6 +1,8 @@
 import type { Completion, CompletionContext, CompletionResult } from '@codemirror/autocomplete';
 import type { Tooltip } from '@codemirror/view';
+import { isTag, type Element } from 'domhandler';
 import { analyzeFormCalls } from '../../core/calls';
+import { decodeAttribute, elementAt } from '../../core/designEdit';
 import type { MetaMethod, MetaObject, SdkMetaIndex } from '../../core/metainfoTypes';
 import type { IncludedScriptInfo } from '../../core/protocol';
 import { extractFormMembers, type FormMember } from '../../core/scriptMembers';
@@ -10,6 +12,26 @@ import { classOption, isRegisteredObject, resolveMetaObject } from './completion
 export { createSourceCompletion } from './sourceCompletion';
 
 const scriptMember = /(?:^|[^.\w$])([A-Za-z_$][\w$]*(?:\.[A-Za-z_$][\w$]*)*)\.([A-Za-z_$][\w$]*)?$/;
+/** `this.Grid00.set_formatid("` and `this.Grid00.formatid = "`, with the path of the Grid and what is typed of the ID. */
+const formatIdValue = /(?:^|[^.\w$])this((?:\.[A-Za-z_$][\w$]*)+)\.(?:set_formatid\s*\(|formatid\s*[=!]?={1,2})\s*(?:"([^"]*)|'([^']*))$/;
+
+const childrenOf = (element: Element | undefined, tag?: string) => element?.children.filter(isTag).filter(node => !tag || node.name === tag) ?? [];
+
+/** IDs of the formats of a Grid. The path is the one Script uses, such as `Div00.form.Grid00`. */
+function gridFormatIds(xml: string, path: string[]): string[] {
+	let owner = childrenOf(elementAt(xml, []), 'Form')[0] as Element | undefined;
+	for (const [index, id] of path.entries()) {
+		// The Form of a container is the container itself in the source.
+		if (id === 'form' && index > 0 && owner?.name !== 'Tab') {
+			continue;
+		}
+		const layouts = childrenOf(childrenOf(owner, 'Layouts')[0], 'Layout');
+		const members = owner?.name === 'Tab' ? childrenOf(childrenOf(owner, 'Tabpages')[0], 'Tabpage')
+			: childrenOf(layouts.find(layout => !layout.attribs.name) ?? layouts[0]);
+		owner = members.find(node => decodeAttribute(node.attribs.id ?? '') === id);
+	}
+	return owner?.name === 'Grid' ? childrenOf(childrenOf(owner, 'Formats')[0], 'Format').map(format => decodeAttribute(format.attribs.id ?? '')).filter(Boolean) : [];
+}
 
 function formMemberOptions(members: FormMember[] = []): Completion[] {
 	return members.map(({ id, tag, kind }) => ({ label: id, type: kind === 'object' ? 'variable' : 'property', detail: tag, boost: 20 }));
@@ -57,6 +79,12 @@ export function createScriptCompletion(
 		const line = context.state.doc.lineAt(context.pos);
 		const lineBefore = context.state.sliceDoc(line.from, context.pos);
 
+		const formatMatch = formatIdValue.exec(lineBefore);
+		if (formatMatch) {
+			const [, path, double, single] = formatMatch;
+			const options = gridFormatIds(getFormXml() ?? '', path.slice(1).split('.')).map(label => ({ label, type: 'enum', detail: 'Format ID', boost: 25 }));
+			return options.length ? { from: context.pos - (double ?? single).length, options: uniqueLabels(options), validFor: /^[^"']*$/ } : null;
+		}
 		const memberMatch = lineBefore.match(scriptMember);
 		if (!memberMatch) {
 			return null;

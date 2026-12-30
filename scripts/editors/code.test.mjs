@@ -6,8 +6,9 @@ const cell = '<Cell text="Grid cell"/>';
 const form = '<FDL>\n<Form id="Main" width="640" height="360"><Layouts><Layout>\n' + button + '\n' +
 	'<Grid id="Grid00" left="20" top="60" width="200" height="100"><Formats><Format id="default">\n' +
 	'<Columns><Column size="100"/></Columns><Rows><Row size="24" band="head"/></Rows>\n' +
-	'<Band id="head">' + cell + '</Band>\n</Format></Formats></Grid>\n' +
-	'<Div id="Div00" left="240" top="20" width="200" height="100"><Layouts><Layout><Edit id="Edit00"/></Layout></Layouts></Div>\n' +
+	'<Band id="head">' + cell + '</Band>\n</Format><Format id="wide"/></Formats></Grid>\n' +
+	'<Div id="Div00" left="240" top="20" width="200" height="100"><Layouts><Layout><Edit id="Edit00"/>' +
+	'<Grid id="Grid01" left="0" top="30" width="100" height="60"><Formats><Format id="inner"/></Formats></Grid></Layout></Layouts></Div>\n' +
 	'</Layout></Layouts><Objects><Dataset id="Dataset00"/></Objects><Script type="xscript5.1"><![CDATA[]]></Script>\n</Form>\n</FDL>';
 
 export default async function (page) {
@@ -92,4 +93,23 @@ export default async function (page) {
 	await complete('this.Div00.', 'form');
 	await page.keyboard.press('Escape');
 	await complete('this.Div00.form.', 'Edit00');
+	await page.keyboard.press('Escape');
+
+	// The ID of a format is picked from the Grid that the call is for.
+	const formats = () => page.$$eval(options, nodes => nodes.map(option => [
+		option.querySelector('.cm-completionLabel').textContent, option.querySelector('.cm-completionDetail').textContent,
+	]));
+	await complete('this.Grid00.set_formatid("', 'wide');
+	assert.deepEqual(await formats(), [['default', 'Format ID'], ['wide', 'Format ID']]);
+	await page.keyboard.type('wi');
+	await page.waitForFunction(selector => document.querySelectorAll(selector).length === 1, {}, options);
+	// CodeMirror ignores keys for a moment after the list changes.
+	await new Promise(resolve => setTimeout(resolve, 150));
+	await page.keyboard.press('Tab');
+	await page.keyboard.type('");');
+	await page.waitForFunction(() => window.getMockState().docScript.includes('this.Grid00.set_formatid("wide");'));
+	await complete("this.Div00.form.Grid01.set_formatid('", 'inner');
+	assert.deepEqual(await formats(), [['inner', 'Format ID']]);
+	await page.keyboard.press('Escape');
+	await complete('this.Grid00.formatid = "', 'default');
 }

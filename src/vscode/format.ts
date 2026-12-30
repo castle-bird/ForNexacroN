@@ -42,7 +42,7 @@ export async function formatCode(text: string, linked?: vscode.TextDocument) {
 		return formatDocument(linked);
 	}
 	if (!text.trim()) { return text; }
-	const script = prepareScript(text);
+	const script = prepareScript(toLf(text));
 	const uri = vscode.Uri.from({ scheme, path: '/' + ++serial + '.ts' });
 	sources.set(uri.path, script.text);
 	try {

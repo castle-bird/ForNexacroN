@@ -11,6 +11,26 @@ suite('Code editors', () => {
 		assert.equal(script.restore(script.text.replace('a b', 'ab')), undefined);
 		assert.equal(script.restore(script.text.replace('Button', 'Edit')), undefined);
 	});
+	test('allows formatting comment indentation and placement while preserving comment text and order', () => {
+		const script = prepareScript('function run() {\r\n\t/* first\r\n\t * second\r\n\t */\r\n\t// third    \r\n\treturn 1;\r\n}');
+		const formatted = 'function run() {\n    /* first\n\n     * second\n     */\n    return 1;\n} // third';
+		assert.equal(script.restore(formatted.replaceAll('\n', '\r')), formatted);
+		assert.equal(script.restore(formatted.replace('second', 'changed')), undefined);
+		assert.equal(script.restore(formatted.replace('} // third', '}').replace('function', '// third\nfunction')), undefined);
+	});
+	test('compares decoded strings and preserves template contents and syntax', () => {
+		const script = prepareScript("let a = 'a b'; let b = 'a\\u{20}b'; let c = `a b`;");
+		const formatted = 'let a = "a b"; let b = "a\\x20b"; let c = `a b`;';
+		assert.equal(script.restore(formatted), formatted);
+		assert.equal(script.restore(formatted.replace('"a b"', '"ab"')), undefined);
+		assert.equal(script.restore(formatted.replace('`a b`', '`ab`')), undefined);
+		assert.equal(script.restore(formatted.replace('`a b`', '`a ${}`')), undefined);
+	});
+	test('rejects missing or duplicated include markers', () => {
+		const script = prepareScript('include "lib::common.xjs";\nrun();');
+		assert.equal(script.restore('run();'), undefined);
+		assert.equal(script.restore(script.text.replace('run();', script.text)), undefined);
+	});
 	test('finds members and nested functions at original offsets', () => {
 		const symbols = extractSymbols(source, 'js');
 		assert.deepEqual(symbols.map(s => source.slice(s.from, s.to)), ['run', 'local']);
