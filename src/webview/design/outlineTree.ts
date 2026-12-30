@@ -29,7 +29,7 @@ export function outlineTree(form: FormModel): OutlineNode {
 		...describe(item.element), key: item.key, id: item.element.id, locked: !inspectable(item.element.tagName), item,
 		children: item.children.map(node),
 	});
-	const others = [...form.element.querySelectorAll('Trigger, Action, Model, PanelItem')].filter(element => !element.parentElement?.matches('Layout'));
+	const others = [...form.element.querySelectorAll('Trigger, Action, Model')].filter(element => !element.parentElement?.matches('Layout'));
 	return {
 		...describe(form.element), key: form.id, id: form.id || 'Form',
 		children: [

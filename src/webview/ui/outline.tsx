@@ -9,6 +9,8 @@ import { useDesign } from '../design/designContext';
 import { ancestorKeys, type FormModel } from '../design/formModel';
 import { layoutOf, outlineTree, type OutlineNode } from '../design/outlineTree';
 import { parentKey } from '../design/reparent';
+import { CheckBadge, useScreenIssues } from './checkBadge';
+import { CheckPopup } from './checkPopup';
 import { EmptyState } from './emptyState';
 import { useOutlineDrag } from './outlineDrag';
 import { useFoldRename, type Fold } from './treeFold';
@@ -21,6 +23,8 @@ export function Outline({ form, fold }: { form: FormModel; fold: Fold }) {
 	const { selected, active, select, reveal, rename, reorder, reparent, pages, openDefaultEvent, openMenu } = useDesign();
 	const [query, setQuery] = useState('');
 	const [renaming, setRenaming] = useState<string>();
+	const [checkOpen, setCheckOpen] = useState(false);
+	const screenIssues = useScreenIssues();
 	const tree = useRef<HTMLDivElement>(null);
 	const tops = useMemo(() => [outlineTree(form)], [form]);
 	useFoldRename(fold, tops);
@@ -83,10 +87,13 @@ export function Outline({ form, fold }: { form: FormModel; fold: Fold }) {
 
 	return (
 		<div className="fnx-outline">
-			<TreeSearch value={query} placeholder="ID·유형·cssclass 검색" label="Outline 검색" onChange={setQuery} onPick={() => {
-				reveal(rows.find(row => filter?.match.has(row.node))?.node.item);
-				tree.current?.focus({ preventScroll: true });
-			}} />
+			<div className="outline-header">
+				<TreeSearch value={query} placeholder="ID·유형·cssclass 검색" label="Outline 검색" onChange={setQuery} onPick={() => {
+					reveal(rows.find(row => filter?.match.has(row.node))?.node.item);
+					tree.current?.focus({ preventScroll: true });
+				}} />
+				<CheckBadge issues={screenIssues} open={checkOpen} onClick={() => setCheckOpen(!checkOpen)} />
+			</div>
 			{!rows.length && <EmptyState kind="search" hint="Esc로 검색을 지울 수 있습니다">검색 결과가 없습니다.</EmptyState>}
 			<DndContext {...handlers}>
 				<div role="tree" aria-label="Outline" tabIndex={-1} ref={tree} onKeyDown={event => navigateTree(event, {
@@ -95,6 +102,9 @@ export function Outline({ form, fold }: { form: FormModel; fold: Fold }) {
 					{rows.map(row => {
 						const { node, key, open } = row;
 						const { item } = node;
+						const rowIssues = screenIssues.byKey.get(key);
+						const severity = rowIssues?.some(issue => issue.severity === 'error') ? 'error' : 'warning';
+						const issueTitle = rowIssues?.map(issue => issue.message).join('\n');
 						return (
 							<DraggableRow key={key} row={row} filter={filter} icon={componentIcon(node.type)} name={node.id} title={key} data-outline={key}
 								item={!filter && renaming !== key && item && !node.locked && layoutOf(item) && movable(item) ? item : undefined}
@@ -122,12 +132,18 @@ export function Outline({ form, fold }: { form: FormModel; fold: Fold }) {
 								{node.classes && <span className="cls"><RowText row={row} filter={filter} text={node.classes} /></span>}
 								{node.hidden && <RowBadge icon="eye-closed" title="숨김 (visible=false)" />}
 								{node.locked && <RowBadge icon="lock" title="읽기 전용 컴포넌트 (편집 미지원)" />}
+								{issueTitle && <span className={`codicon codicon-${severity} tree-badge badge-${severity}`}
+									role="img" aria-label={issueTitle} title={issueTitle} />}
 							</DraggableRow>
 						);
 					})}
 					{drop?.position === 'between' && <div className="tree-drop-line" style={{ top: drop.y - 1, left: rowInset(drop.depth) + 16 }} />}
 				</div>
 			</DndContext>
+			{checkOpen && <CheckPopup issues={screenIssues} onClose={() => setCheckOpen(false)} onReveal={key => {
+				setQuery('');
+				fold.reveal(ancestorKeys(key));
+			}} />}
 		</div>
 	);
 }

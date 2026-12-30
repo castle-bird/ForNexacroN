@@ -10,6 +10,7 @@ import './styles/palette.css';
 import './styles/properties.css';
 import './styles/tree.css';
 import './styles/popup.css';
+import './styles/check.css';
 import './styles/gridPopup.css';
 import './styles/gridContents.css';
 import './styles/jsapi.css';

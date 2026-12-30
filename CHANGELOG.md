@@ -2,7 +2,9 @@
 
 ## Unreleased
 
-- **PositionBase(상대좌표) 시각적 연결**을 추가했습니다. 선택한 컴포넌트 중앙의 연결 핸들을 형제 컴포넌트로 끌어 `left`·`right`·`top`·`bottom` 상대좌표를 바로 연결하고, 인라인 간격 조절 바에서 `px`·`%` 값을 수정하거나 원클릭으로 해제할 수 있습니다. 선택한 컴포넌트의 참조(실선)·피참조(점선) 연결선을 표시하며, 기준 컴포넌트가 뒤에 있으면 확인 창 없이 그리는 순서를 자동 앞당겨 단일 실행 취소로 반영합니다.
+- **고급 레이아웃(Multi-Layout · Step · Panel · Fluid Layout)과 확장 컴포넌트**를 추가했습니다. 캔버스 위 Layout·Step 막대에서 보조 레이아웃을 추가·전환하고 위치·속성 오버라이드를 편집(신규 삽입 차단 안내 배너 포함)하며, `stepcount`가 2 이상인 화면에서 Step을 전환하고 `positionstep="-1"` 고정 컴포넌트를 표시합니다. `Panel`의 비소유 `PanelItem` 배치와 `horizontal`·`vertical`·`table` Fluid Layout(`spacing`·`horizontalgap`·`verticalgap`·정렬·래핑·`tabletemplate`·`tablecellarea`)을 캔버스에 반영하며, Palette와 캔버스에 `Panel`·`ListView`·`DateRangePicker`·차트 5종·`VideoPlayer`·`Sketch`·`GoogleMap` 등 11종(총 40종)을 추가했습니다.
+- **화면 점검(Screen Check)**을 추가했습니다. Outline 검색 줄의 점검 배지와 행별 오류·경고 아이콘으로 중복 ID, 예약어 ID, 깨진 상대좌표·순환 참조·Z-order 역전, 없는 Dataset·컬럼·바인딩 대상, 끊어진 `PanelItem`, 기본 Layout에 없는 보조 Layout ID, Script 미정의 이벤트 핸들러를 실시간 검사하며, 점검 창에서 심각도 필터와 Design 선택·Source 이동을 지원합니다.
+- **PositionBase(상대좌표) 시각적 연결**을 추가했습니다. 선택한 컴포넌트 중앙의 연결 핸들을 형제 컴포넌트로 끌어 `left`·`right`·`top`·`bottom` 상대좌표를 바로 연결하고, Codicon 아이콘과 고정폭 칩으로 구성한 인라인 간격 조절 바에서 `px`·`%` 값을 수정하거나 원클릭으로 해제할 수 있습니다. 선택한 컴포넌트의 참조(실선)·피참조(점선) 연결선을 표시하며, 기준 컴포넌트가 뒤에 있으면 확인 창 없이 그리는 순서를 자동 앞당겨 단일 실행 취소로 반영합니다.
 - Grid 디자이너와 **Grid Contents Editor**를 추가했습니다. Grid를 더블클릭하거나 도구 줄·우클릭 메뉴의 **Grid 편집**에서 Nexacro Studio 스타일 전용 편집 창(확대 크기·최대화 버튼)을 열어 Format 탭 관리, `Head`·`Body`·`Summary` 다중 행 추가, 열·행 헤더 드래그·`Shift`/`Ctrl` 다중 선택과 일괄 크기·밴드 편집 및 삭제, 빨간 점선 크기 가이드, Cell·Column·Row·Band SDK 속성·설명 패널, 인라인 글자 편집, 화면 내 Dataset 선택 채우기, `Design Source`(`<Formats>` XML) 양방향 편집을 한 번의 실행 취소 단위로 적용할 수 있습니다.
 - 캔버스에서도 `autofittype="col"` 비례 너비, 밴드(Head·Body·하단 Summary), 병합 구조, 라디오·트리 셀 표시, 라이트 스크롤바를 지원하며, 셀 범위 선택, 컬럼 너비 조정, Property·Style·Bind 탭 편집(셀별 바인딩·콤보 목록, Grid 바인딩 셀 목록), Dataset 컬럼 드롭을 할 수 있습니다. 우클릭 메뉴에서 `Summary 추가` 등을 하위 메뉴 없이 바로 실행하며, Excel 호환 셀 속성표와 캔버스 상단 Format 막대, Palette 3컬럼 즉시 생성을 지원합니다.
 - 캔버스와 Outline에서 컴포넌트를 끌어 `Div`·`PopupDiv`·`Tabpage` 안팎으로 자유롭게 이동할 수 있습니다. 이동 시 새 컨테이너 기준 좌표와 `BindItem`의 `compid` 경로를 함께 갱신하며, 컨테이너 밖으로 가려진 자식도 선택·드래그 시 윤곽을 표시합니다.
