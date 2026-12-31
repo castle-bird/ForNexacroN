@@ -30,7 +30,11 @@ const groupForm = `<FDL><Form id="Main" width="600" height="470"><Layouts><Layou
     <Script>${cdata}</Script>
     <Layouts><Layout><Edit id="Inner" left="5" top="5" width="80" height="25"/></Layout></Layouts>
   </Div>
-  <PopupDiv id="To" left="250" top="70" width="280" height="210"><Layouts><Layout>
+  <Div id="Box" left="250" top="70" width="280" height="210"><Layouts><Layout>
+    <Button id="Anchor" taborder="8" left="5" top="5" width="65" height="22"/>
+    <Div id="Nested" taborder="9" left="180" top="130" width="90" height="65"/>
+  </Layout></Layouts></Div>
+  <PopupDiv id="To" left="20" top="250" width="280" height="210"><Layouts><Layout>
     <Button id="Anchor" taborder="8" left="5" top="5" width="65" height="22"/>
     <Div id="Nested" taborder="9" left="180" top="130" width="90" height="65"/>
   </Layout></Layouts></PopupDiv>
@@ -203,21 +207,27 @@ async function dragTo(page, from, to, preview) {
 
 async function checkGroup(page) {
 	await openDesign(page, groupForm);
+	// PopupDiv is visible and accepts a drop without first selecting it in Outline.
+	await page.waitForSelector(item('To'));
+	await dragTo(page, item('Nested'), item('To'), target('To'));
+	await selected(page, 'To/Div00');
+	await undo(page, groupForm);
 	await page.click(row('Button00'));
 	await page.keyboard.down('Control');
 	await page.click(row('Anchor'));
 	await page.keyboard.up('Control');
-	await dragTo(page, item('Anchor'), item('To'), target('To'));
-	await selected(page, 'To/Button01');
-	assert.equal((await read(page, 'To/Button00')).left, 'Button01:12');
-	assert.equal((await read(page, 'To/Button01')).taborder, '10');
-	assert.equal((await read(page, 'To/Button00')).taborder, '11');
+	await dragTo(page, item('Anchor'), item('Box'), target('Box'));
+	await selected(page, 'Box/Button01');
+	assert.equal((await read(page, 'Box/Button00')).left, 'Button01:12');
+	assert.equal((await read(page, 'Box/Button01')).taborder, '10');
+	assert.equal((await read(page, 'Box/Button00')).taborder, '11');
 	assert.match(await docText(page), /<!-- remain in Form -->/);
-	assert.match(await docText(page), /compid="To\.form\.Button01"/);
+	assert.match(await docText(page), /compid="Box\.form\.Button01"/);
 	await undo(page, groupForm);
 
 	await dragTo(page, row('Nested'), row('To'), row('To') + '.drop-inside');
 	await selected(page, 'To/Div00');
+	await page.waitForSelector(item('To'));
 	const moved = await docText(page);
 	assert.match(moved, /compid="To\.form\.Div00\.form\.Inner"/);
 	assert.ok(moved.includes('<!-- preserve this comment and CDATA on move -->\n    <Script>' + cdata + '</Script>'));

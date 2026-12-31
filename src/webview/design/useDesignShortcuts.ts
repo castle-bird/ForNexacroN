@@ -68,7 +68,7 @@ export function useDesignShortcuts(design: Design) {
 	const onKey = useEffectEvent((event: KeyboardEvent) => {
 		// The canvas is a shadow root, which hides its inputs from event.target.
 		const [target] = event.composedPath();
-		if (event.altKey || !(target instanceof Element) || target.closest('input, select, textarea, .cm-editor, .context-menu')) {
+		if (event.altKey || !(target instanceof Element) || target.closest('input, select, textarea, .cm-editor, .context-menu, .overlap-picker')) {
 			return;
 		}
 		if (useEditorStore.getState().activeTab !== 'design' && !keyIn(event, '.right-panel, .dataset-editor')) {

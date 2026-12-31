@@ -10,7 +10,7 @@ export default async function (page) {
 				'<Div id="group" left="btn:10" right="20" top="4" height="100"><Layouts><Layout>' +
 				'<Edit id="edit" width="50%" right="10" bottom="5" height="30"/></Layout></Layouts></Div>' +
 				'</Layout></Layouts></Form></FDL>');
-		window.send({ type: 'designTheme', css: 'div {position:absolute} .Button {color:rgb(1, 2, 3)}' });
+		window.send({ type: 'designTheme', css: 'div {position:absolute} .Button {color:rgb(1, 2, 3)} .frame small {font:9px/25px serif; vertical-align:sub}' });
 	});
 	await openTab(page, 'Design');
 	await page.waitForSelector('pierce/[data-component="edit"]');
@@ -29,6 +29,20 @@ export default async function (page) {
 	assert.equal(result.color, 'rgb(1, 2, 3)');
 	assert.equal(result.toolbar, 'relative');
 	await waitSelected(page, 'btn');
+	const chip = await page.waitForSelector('pierce/.frame.selected > .chip');
+	const [id, type, center] = await chip.evaluate(node => {
+		const label = node.querySelector('.chip-label');
+		const y = target => {
+			const range = new Range();
+			range.selectNodeContents(target);
+			const { top, bottom } = range.getBoundingClientRect();
+			return (top + bottom) / 2;
+		};
+		const { top, bottom } = node.getBoundingClientRect();
+		return [y(label.firstChild), y(label.lastChild), (top + bottom) / 2];
+	});
+	assert.equal(id, type);
+	assert.ok(Math.abs(id - center) <= 1, `chip text center ${id}, chip center ${center}`);
 	await page.click('[aria-label="축소"]');
 	await page.click('[aria-label="축소"]');
 	assert.equal(await page.$eval('.fnx-form-host', host => host.getBoundingClientRect().width), 300);

@@ -22,17 +22,18 @@ export function CanvasItems({ items, ...shared }: {
 	openPage: (tab: Component, page: Component) => void;
 	/** What the pointer is doing inside a Grid. */
 	grid: GridOverlay;
+	images: Record<string, string>;
 }) {
-	const { selected, select, preview, bound, begin, over, pages, openPage, grid } = shared;
+	const { selected, select, preview, bound, begin, over, pages, openPage, grid, images } = shared;
 	return items.map(item => {
 		const { element, children, attrs } = item;
 		const rect = preview?.get(item.key) ?? item.rect;
+		const type = element.tagName;
 		if (attrs.visible === 'false') {
 			return null;
 		}
-		const type = element.tagName;
 		const supported = supportedTypes.has(type);
-		const style = inlineStyle(attrs);
+		const style = inlineStyle(attrs, images);
 		const list = listFields[type];
 		return (
 			<div
@@ -65,7 +66,7 @@ export function CanvasItems({ items, ...shared }: {
 					}
 				}}
 			>
-				{supported ? <ComponentBody item={item} style={style.text} grid={grid} /> : <span>{type + ' · ' + element.id}</span>}
+				{supported ? <ComponentBody item={item} style={style.text} grid={grid} images={images} /> : <span>{type + ' · ' + element.id}</span>}
 				{type === 'Tab' ? <TabPages tab={item} page={activePage(item, selected, pages)} {...shared} />
 					: children.length > 0 && <CanvasItems items={children} {...shared} />}
 				{type === 'Panel' && <em className="panel-type">{isFluidType(attrs.type) ? attrs.type : 'horizontal'}</em>}

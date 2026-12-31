@@ -30,6 +30,7 @@ interface EditorState {
 	project?: ProjectSummary;
 	includes: IncludedScriptInfo[];
 	styles: XcssFile[];
+	designImages: Record<string, string>;
 	/** Theme CSS from the last QuickView build. */
 	theme?: string;
 	build: { status: BuildStatus; message?: string };
@@ -67,6 +68,7 @@ export const useEditorStore = create<EditorState>(set => ({
 	metaSource: 'loading',
 	includes: [],
 	styles: [],
+	designImages: {},
 	build: { status: 'idle' },
 	locked: false,
 	codeTheme: { theme: 'vscode' },
@@ -148,6 +150,9 @@ function receive(message: ToWebview) {
 			break;
 		case 'styles':
 			set({ styles: message.files });
+			break;
+		case 'designImages':
+			set({ designImages: message.images });
 			break;
 		case 'fileLock':
 			set({ locked: message.locked });

@@ -1,8 +1,9 @@
-import { useEffect, useState, type ComponentProps, type MouseEvent, type PointerEvent } from 'react';
+import { useEffect, useLayoutEffect, useState, type ComponentProps, type MouseEvent, type PointerEvent } from 'react';
 import { unionOf, type Bounds, type Guide } from '../../core/arrange';
 import type { Rect } from '../../core/layout';
 import { extractPositionLinks, type PositionLink } from '../../core/positionBase';
 import { movable, type Component } from './components';
+import { componentsAt, separateBranch } from './canvasHitTest';
 import { distanceLines } from './distance';
 import { boundsOf, findItem, siblingsOf, type FormModel } from './formModel';
 import { containerBounds, type ContainerTarget } from './reparent';
@@ -36,28 +37,96 @@ function Chip({ item, detail, ...grab }: { item: Component; detail?: string; 'da
 					<circle cx="2" cy="9.5" r="1" /><circle cx="6" cy="9.5" r="1" />
 				</svg>
 			)}
-			{item.element.id}<small>{detail ?? item.element.tagName}</small>
+			<span className="chip-label">{item.element.id}<small>{detail ?? item.element.tagName}</small></span>
 		</div>
 	);
 }
 
-/** Frame and name of the component under the pointer. It listens by itself so that the canvas does not render on every move. */
-export function HoverFrame({ form, root, selected, off }: { form: FormModel; root: ShadowRoot; selected: string[]; off: boolean }) {
-	const [key, setKey] = useState<string>();
+interface Hovered {
+	keys: string[];
+	left: number;
+	top: number;
+	flip: boolean;
+}
+
+/** Uses the canvas paint order, including clipping and the currently displayed Tab page. */
+export function HoverFrame({ form, root, selected, off, zoom, select }: {
+	form: FormModel; root: ShadowRoot; selected: string[]; off: boolean; zoom: number; select: (item: Component) => void;
+}) {
+	const [hover, setHover] = useState<Hovered>();
+	const [peek, setPeek] = useState<string>();
 	useEffect(() => {
-		const over = (event: Event) => setKey((event.target as Element).closest?.('[data-component]')?.getAttribute('data-path') ?? undefined);
-		const out = () => setKey(undefined);
-		root.addEventListener('pointerover', over);
-		const host = root.host;
-		host.addEventListener('pointerleave', out);
-		return () => {
-			root.removeEventListener('pointerover', over);
-			host.removeEventListener('pointerleave', out);
+		const out = () => {
+			setHover(undefined);
+			setPeek(undefined);
 		};
-	}, [root]);
-	const item = key && !off && !selected.includes(key) ? findItem(form.items, key) : undefined;
-	const box = item && boundsOf(form.items, item.key);
-	return box && item && <div className="frame hover" style={place(box)}><Chip item={item} /></div>;
+		const canvas = root.querySelector<HTMLElement>('#nexacontainer');
+		if (off || !canvas) {
+			out();
+			return;
+		}
+		const move = (event: globalThis.PointerEvent) => {
+			if ((event.target as Element).closest('.overlap-picker')) {
+				return;
+			}
+			if (event.buttons || canvas.hasAttribute('data-native-drag')) {
+				out();
+				return;
+			}
+			const keys = componentsAt(root, event);
+			const box = canvas.getBoundingClientRect();
+			const host = (root.host.getRootNode() as ShadowRoot).host;
+			const rail = host.closest('.fnx-design-scroll')?.getBoundingClientRect();
+			const flip = event.clientX + 160 > (rail?.right ?? window.innerWidth);
+			const left = (event.clientX - box.left + (flip ? -2 : 2)) * 100 / zoom;
+			const top = (Math.min(event.clientY - 4, (rail?.bottom ?? window.innerHeight) - Math.min(keys.length, 6) * 22) - box.top) * 100 / zoom;
+			setHover(previous => previous?.keys.length === keys.length && keys.every((key, index) => key === previous.keys[index])
+				? previous : keys.length ? { keys, left, top, flip } : undefined);
+		};
+		canvas.addEventListener('pointermove', move);
+		root.host.addEventListener('pointerleave', out);
+		root.addEventListener('dragenter', out);
+		return () => {
+			canvas.removeEventListener('pointermove', move);
+			root.host.removeEventListener('pointerleave', out);
+			root.removeEventListener('dragenter', out);
+		};
+	}, [root, off, zoom]);
+	const keys = off ? undefined : hover?.keys;
+	const target = keys?.includes(peek ?? '') ? peek : keys?.[1];
+	useLayoutEffect(() => {
+		if (!target || !keys) {
+			return;
+		}
+		const muted = keys.slice(0, keys.indexOf(target)).map(key =>
+			root.querySelector(`[data-component][data-path="${CSS.escape(separateBranch(key, target))}"]`));
+		muted.forEach(node => node?.setAttribute('data-overlap-muted', ''));
+		return () => muted.forEach(node => node?.removeAttribute('data-overlap-muted'));
+	}, [root, keys, target, form]);
+	const items = (keys ?? []).flatMap(key => findItem(form.items, key) ?? []);
+	if (!hover || items.length < 2) {
+		const item = items.find(({ key }) => !selected.includes(key));
+		const box = item && boundsOf(form.items, item.key);
+		return box && item && <div className="frame hover" style={place(box)}><Chip item={item} /></div>;
+	}
+	return <>
+		{items.map(item => {
+			const box = boundsOf(form.items, item.key);
+			return box && <div key={item.key} className="frame overlap" data-peek={item.key === target || undefined} style={place(box)} />;
+		})}
+		<div className="overlap-picker" role="group" aria-label="겹친 컴포넌트" data-flip={hover.flip || undefined}
+			style={{ left: hover.left, top: hover.top }} onPointerLeave={() => setPeek(undefined)} onPointerDown={event => event.stopPropagation()}
+			onKeyDown={event => {
+				if (event.key === 'Escape') {
+					setHover(undefined);
+					setPeek(undefined);
+				}
+			}}>
+			{items.map(item => <button key={item.key} type="button" data-overlap-choice={item.key} aria-pressed={selected.includes(item.key)}
+				onPointerEnter={() => setPeek(item.key)} onFocus={() => setPeek(item.key)} onBlur={() => setPeek(undefined)}
+				onDoubleClick={event => event.stopPropagation()} onClick={() => select(item)}>{item.element.id} <small>[{item.element.tagName}]</small></button>)}
+		</div>
+	</>;
 }
 
 const handles = ['nw', 'n', 'ne', 'e', 'se', 's', 'sw', 'w'];

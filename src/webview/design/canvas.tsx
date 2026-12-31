@@ -8,6 +8,7 @@ import { baseStyles, canvasStyles } from './canvasStyles';
 import { useCanvasView } from './canvasZoom';
 import { CaptionInput } from './captionInput';
 import { movable, type Component } from './components';
+import { sourceStyles } from './componentStyle';
 import { useDesign } from './designContext';
 import { GridBar } from './gridBar';
 import { AuxiliaryBanner, LayoutBar } from './layoutBar';
@@ -41,6 +42,9 @@ export function DesignCanvas() {
 	const auxiliary = form?.isAuxiliaryLayout;
 	const { selected, active, tool, pages, revealed, writing } = design;
 	const theme = useEditorStore(state => state.theme);
+	const styles = useEditorStore(state => state.styles);
+	const images = useEditorStore(state => state.designImages);
+	const projectCss = useMemo(() => sourceStyles(styles, images), [styles, images]);
 	const [root, setRoot] = useState<ShadowRoot>();
 	const placementHint = useRef<HTMLSpanElement>(null);
 	const [measure, setMeasure] = useState<string>();
@@ -69,13 +73,13 @@ export function DesignCanvas() {
 
 	useLayoutEffect(() => {
 		if (root) {
-			root.adoptedStyleSheets = [baseStyles, theme ?? '', canvasStyles].map(css => {
+			root.adoptedStyleSheets = [baseStyles, theme ?? '', canvasStyles, projectCss].map(css => {
 				const sheet = new CSSStyleSheet();
 				sheet.replaceSync(css);
 				return sheet;
 			});
 		}
-	}, [root, theme]);
+	}, [root, theme, projectCss]);
 
 	useEffect(() => {
 		// Native drags from Objects and the Palette must reach the component under the overlays.
@@ -244,7 +248,7 @@ export function DesignCanvas() {
 				<LayoutBar />
 				<GridBar />
 				<AlignButtons />
-				{!theme && <span className="design-no-theme codicon codicon-info" title="QuickView를 한 번 실행하면 프로젝트 테마가 캔버스에 적용됩니다" />}
+				{!theme && !styles.length && <span className="design-no-theme codicon codicon-info" title="프로젝트 스타일을 찾지 못해 기본 스타일로 표시합니다" />}
 			</div>
 			<AuxiliaryBanner />
 			{form.warnings.size > 0 && <div className="fnx-banner fnx-banner-warn">{[...form.warnings].join(' ')}</div>}
@@ -320,9 +324,10 @@ export function DesignCanvas() {
 							{...drop.handlers}
 						>
 							<CanvasItems items={form.items} selected={selected} select={item => design.select([item.key])} preview={drag.preview} bound={bound}
-								begin={begin} over={drop.over} pages={pages} openPage={openPage} grid={{ resizing: cells.resizing, overCell: drop.overCell }} />
+								begin={begin} over={drop.over} pages={pages} openPage={openPage} images={images} grid={{ resizing: cells.resizing, overCell: drop.overCell }} />
 							<div className="overlay" style={{ '--px': 100 / zoom } as CSSProperties}>
-								<HoverFrame form={form} root={root} selected={selected} off={drag.dragging || Boolean(tool || marquee.bounds || links.preview)} />
+								<HoverFrame form={form} root={root} selected={selected} zoom={zoom} off={drag.dragging || Boolean(tool || marquee.bounds || links.preview || typing || cells.resizing)}
+									select={item => { saveInput(); design.select([item.key]); }} />
 								{drag.dropContainer && <DropContainerFrame form={form} target={drag.dropContainer} />}
 								{active && selection.length === 1 && !drag.dragging && !tool && !typing &&
 									<PositionLinks form={form} item={active} links={links} zoom={zoom} />}

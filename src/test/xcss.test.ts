@@ -8,6 +8,11 @@ const source = '\uFEFF<?xml version="1.0" encoding="utf-8"?>\r\n<XCSS version="1
 	'.btn_main\r\n{\r\n\tcolor : green;\r\n}\r\n.Div .Button\r\n{\r\n\tcolor : green;\r\n}\r\n.Grid .body .cell[status=enabled]\r\n{\r\n}\r\n]]></CSSData>\r\n</XCSS>';
 
 suite('XCSS', () => {
+	test('reads the original XCSS wrapper and preserves the selector line', () => {
+		const legacy = '<?xml version="1.0"?>\n<XCSS version="1.0"><![CDATA[\n.Static.menu { color: #a9aaaa; }\n]]></XCSS>';
+		assert.deepEqual(parseXcss(legacy), [{ selectors: ['.Static.menu'], line: 3, values: [['color', '#a9aaaa']] }]);
+	});
+
 	test('keeps file lines through comments and resolves predefined values', () => {
 		const rules = parseXcss(source);
 		const lines = source.split('\r\n');

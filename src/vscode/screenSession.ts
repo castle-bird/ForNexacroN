@@ -70,6 +70,7 @@ export class ScreenSession {
 				if (event.document.uri.toString() === this.document.uri.toString()) {
 					this.sendDocumentSync();
 					void this.resources.refreshIncludes(false);
+					void this.resources.sendDesignImages();
 				}
 			}),
 			vscode.workspace.onDidSaveTextDocument(saved => {

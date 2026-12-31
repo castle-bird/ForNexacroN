@@ -47,7 +47,7 @@ export function splitTop(text: string, separator: string): string[] {
 }
 
 export function parseXcss(text: string): XcssRule[] {
-	const open = /<CSSData\b[^>]*>\s*<!\[CDATA\[/.exec(text);
+	const open = /<(?:CSSData|XCSS)\b[^>]*>\s*<!\[CDATA\[/.exec(text);
 	const end = open ? text.indexOf(']]>', open.index + open[0].length) : -1;
 	if (!open || end < 0) {
 		return [];

@@ -5,6 +5,7 @@ import type { IncludedScriptInfo, ToWebview } from '../core/protocol';
 import { extractScriptBlock } from '../core/xfdl';
 import { parseXcss, type XcssFile } from '../core/xcss';
 import { preprocessXscript } from '../core/xscript';
+import { designImageReferences, readDesignImages } from '../project/designImages';
 import { loadSdkMetaIndex } from '../project/metainfo';
 import {
 	loadNexacroProject,
@@ -22,6 +23,9 @@ export class ScreenResources {
 	private resourceGen = 0;
 	private includeGen = 0;
 	private styleGen = 0;
+	private imageGen = 0;
+	private imageKey?: string;
+	private styles: XcssFile[] = [];
 	private lastIncludeKey = '';
 
 	constructor(
@@ -52,8 +56,12 @@ export class ScreenResources {
 			return;
 		}
 		this.project = project;
+		this.styles = [];
+		this.imageKey = undefined;
+		this.imageGen++;
 		this.reloadLinks();
 		this.post({ type: 'designTheme', css: project && this.deploy.theme(project.xprjPath) });
+		void this.sendStyles();
 
 		const install = await resolveInstall(this.context, this.document.uri, project?.sdkVersion);
 		if (this.disposed || gen !== this.resourceGen) {
@@ -82,7 +90,6 @@ export class ScreenResources {
 			this.post({ type: 'projectInfo', project: undefined });
 		}
 
-		void this.sendStyles();
 		await this.refreshIncludes(true);
 		if (this.disposed || gen !== this.resourceGen) {
 			return;
@@ -119,8 +126,25 @@ export class ScreenResources {
 			const text = file && await readFile(file, 'utf8').catch(() => undefined);
 			return text ? [{ uri, rules: parseXcss(text) }] : [];
 		}));
-		if (gen === this.styleGen && project === this.project) {
-			this.post({ type: 'styles', files: files.flat() });
+		if (!this.disposed && gen === this.styleGen && project === this.project) {
+			this.styles = files.flat();
+			this.post({ type: 'styles', files: this.styles });
+			await this.sendDesignImages();
+		}
+	}
+
+	async sendDesignImages(): Promise<void> {
+		const { project } = this;
+		const refs = project ? designImageReferences(this.document.getText(), this.styles) : [];
+		const key = refs.join('\0');
+		if (this.disposed || key === this.imageKey) {
+			return;
+		}
+		this.imageKey = key;
+		const gen = ++this.imageGen;
+		const images = project ? await readDesignImages(project, refs) : {};
+		if (!this.disposed && gen === this.imageGen) {
+			this.post({ type: 'designImages', images });
 		}
 	}
 

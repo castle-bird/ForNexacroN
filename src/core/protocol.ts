@@ -106,6 +106,7 @@ export type ToWebview =
 	| { type: 'fileLock'; locked: boolean }
 	| { type: 'designTheme'; css?: string }
 	| { type: 'styles'; files: XcssFile[] }
+	| { type: 'designImages'; images: Record<string, string> }
 	| { type: 'viewSettings'; values: ViewSettings }
 	| DocumentPayload
 	| CodeAckPayload
