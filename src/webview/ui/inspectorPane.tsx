@@ -12,6 +12,7 @@ import { EventPanel } from './eventPanel';
 import { boundCellsGroup, cellBindGroup, cellName } from './gridCellBind';
 import { defaultKvView } from './kvTable';
 import { PropertyPanel } from './propertyPanel';
+import { datasetsFor } from '../design/datasetTools';
 import { StylePanel } from './stylePanel';
 import { Tabs, type Maximize } from './tabs';
 
@@ -25,7 +26,7 @@ function inspected({ form, selection, datasets, objectFor, objectForTag, changeA
 	if (selection.length) {
 		return {
 			target: selection.map(item => item.key).join(),
-			targets: selection.map((item): Target => ({ tag: item.element.tagName, attrs: item.attrs, object: objectFor(item.element), datasets, layout })),
+			targets: selection.map((item): Target => ({ tag: item.element.tagName, attrs: item.attrs, object: objectFor(item.element), datasets: datasetsFor(item.element, datasets), layout })),
 			change,
 			// Events of a single component.
 			owner: selection.length === 1 ? selection[0] : undefined,

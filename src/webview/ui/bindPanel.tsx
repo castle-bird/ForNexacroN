@@ -1,10 +1,12 @@
 import { useState } from 'react';
+import { datasetId } from '../../core/datasetId';
 import { planAttributes } from '../../core/designEdit';
 import type { MetaObject } from '../../core/metainfoTypes';
 import type { DatasetSummary } from '../../core/protocol';
 import type { TextEditPlan } from '../../core/xfdl';
 import { indices, valueProperty, type Component } from '../design/components';
-import { newBind, remove } from '../design/datasetTools';
+import { columnsOf as columnNodes, innerDataset, newBind, remove, rowsOf } from '../design/datasetTools';
+import { useDesign } from '../design/designContext';
 import { datasetFields } from '../design/propertyModel';
 import { EmptyState } from './emptyState';
 import { KvTable, type KvGroup, type KvRow, type KvView } from './kvTable';
@@ -38,6 +40,7 @@ export function BindPanel({ xml, form, item, object, datasets, cells, view, setV
 	setView: (view: KvView) => void;
 	apply: (edits: TextEditPlan[]) => boolean;
 }) {
+	const { editList, hasList, removeDataset } = useDesign();
 	const { element, path: compid } = item;
 	const type = element.tagName;
 	const main = valueProperty(type);
@@ -50,15 +53,30 @@ export function BindPanel({ xml, form, item, object, datasets, cells, view, setV
 	const change = (node: Element, values: Record<string, string | undefined>) =>
 		void apply(planAttributes(xml, indices(node), node.tagName, values));
 
-	const inner = element.querySelector(':scope > Dataset');
-	const fields = inner ? [] : datasetFields(type, object);
+	const inner = innerDataset(element);
+	const fields = datasetFields(type, object);
 	const [listDataset] = fields;
+
+	const listColumns = inner ? columnNodes(inner).map(column => column.id) : columnsOf(datasetId(element.getAttribute(listDataset)));
 
 	const listRows = fields.map((name): KvRow => {
 		const value = element.getAttribute(name) ?? '';
+		if (inner && name === listDataset) {
+			const text = '직접 입력한 목록 ' + rowsOf(inner).length + '행';
+			return {
+				name, text, set: true,
+				cell: (
+					<div className="value-cell">
+						<button type="button" className="value list-open" aria-label={name + ' 편집'} title="목록 편집 창을 엽니다." onClick={() => editList(item)}>{text}</button>
+						<button type="button" className="icon script-btn codicon codicon-trash" title="목록을 삭제하고 Dataset을 고를 수 있게 합니다."
+							aria-label={name + ' 삭제'} onClick={() => removeDataset(inner)} />
+					</div>
+				),
+			};
+		}
 		return {
 			name, text: value, set: !!value, description: object?.properties.find(property => property.name === name)?.description,
-			cell: <ListCell label={name} value={value} optional options={name === listDataset ? ids : columnsOf(element.getAttribute(listDataset) ?? '')}
+			cell: <ListCell label={name} value={value} optional options={name === listDataset ? ids : listColumns}
 				commit={next => change(element, { [name]: next || undefined })} />,
 		};
 	});
@@ -100,8 +118,10 @@ export function BindPanel({ xml, form, item, object, datasets, cells, view, setV
 	const groups = [{ name: 'Dataset', rows: listRows }, ...cells ? [cells] : [], { name: 'Bind', rows: bindRows }].filter(group => group.rows.length);
 	return (
 		<div className="bind-pane">
-			{inner && <EmptyState compact icon="info">컴포넌트 안의 Dataset을 사용 중입니다. 목록은 Source에서 수정해 주세요.</EmptyState>}
 			{groups.length > 0 && <KvTable groups={groups} view={view} setView={setView} headers={groups.length > 1} />}
+			{!inner && hasList(item) && !element.getAttribute(listDataset) && (
+				<ToolButton icon="list-unordered" label="목록 직접 입력" className="bind-add" onClick={() => editList(item)} />
+			)}
 			{!ids.length ? (
 				<EmptyState icon="database" hint="Objects에서 Dataset을 먼저 추가해 주세요">바인딩할 Dataset 없음</EmptyState>
 			) : (

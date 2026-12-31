@@ -1,14 +1,15 @@
+import { datasetId } from '../../core/datasetId';
 import type { CSSProperties } from 'react';
 import { imageReference } from '../../core/designResources';
 import { cardTypes, listFields, type Component } from './components';
+import { datasetNodes, innerDataset, rowsOf } from './datasetTools';
 import { GridBody, type GridOverlay } from './gridRenderer';
 
 const itemLimit = 50;
 
 function listRows(element: Element, id: string) {
-	const dataset = element.querySelector(':scope > Dataset')
-		?? [...element.closest('Form')!.querySelectorAll(':scope > Objects > Dataset')].find(node => node.id === id);
-	return [...dataset?.querySelectorAll(':scope > Rows > Row') ?? []];
+	const dataset = innerDataset(element) ?? datasetNodes(element.closest('Form')!).find(node => node.id === datasetId(id));
+	return dataset ? rowsOf(dataset) : [];
 }
 
 const cellText = (row: Element | undefined, column: string) => row && [...row.children].find(cell => cell.id === column)?.textContent;
@@ -24,7 +25,7 @@ function comboCaption(element: Element, attrs: Record<string, string>) {
 	if (!innerdataset && !element.querySelector(':scope > Dataset')) {
 		return text || value || displaynulltext;
 	}
-	const rows = listRows(element, innerdataset?.replace(/^@/, '') ?? '');
+	const rows = listRows(element, innerdataset ?? '');
 	const code = codecolumn || datacolumn;
 	const row = value === undefined ? rows[Number(index)] : rows.find(entry => cellText(entry, code) === value);
 	return cellText(row, datacolumn || code) ?? value ?? displaynulltext;

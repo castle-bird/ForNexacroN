@@ -165,6 +165,13 @@ function relinkPanel(xml: string, names: ReadonlyMap<string, Identity>) {
 	}, xml);
 }
 
+/** A position that cannot be resolved is NaN. */
+export function requireRect({ x, y, width, height }: Rect) {
+	if (![x, y, width, height].every(Number.isFinite)) {
+		throw new Error('위치나 크기를 계산할 수 없습니다. Source에서 좌표를 확인해 주세요.');
+	}
+}
+
 export function copyItems(text: string, items: Component[]) {
 	return items.map(item => {
 		const type = item.element.tagName;
@@ -177,15 +184,16 @@ export function copyItems(text: string, items: Component[]) {
 	});
 }
 
-type CopiedItem = ReturnType<typeof copyItems>[number];
+export type CopiedItem = ReturnType<typeof copyItems>[number];
 type Identity = ReturnType<ReturnType<typeof allocator>>;
 
-export function pasteItems(parent: Element, layout: Element | null, clipboard: CopiedItem[], repeat: number, sameParent: boolean, step?: number) {
-	const allocate = allocator(layout, parent);
+/** `keepIds` leaves the IDs that are free, because the scripts of the other screen use them. */
+export function pasteItems(parent: Element, layout: Element | null, clipboard: CopiedItem[], repeat: number, sameParent: boolean, keepIds: boolean, step?: number) {
+	const allocate = allocator(layout, parent, keepIds ? clipboard.map(({ id }) => id) : []);
 	const delta = 12 * (repeat + 1);
 	const x = sameParent ? 0 : Math.min(...clipboard.map(item => item.rect.x));
 	const y = sameParent ? 0 : Math.min(...clipboard.map(item => item.rect.y));
-	return placeItems(clipboard, clipboard.map(({ rect }) => ({ ...rect, x: rect.x + delta - x, y: rect.y + delta - y })), type => allocate(type), sameParent, step);
+	return placeItems(clipboard, clipboard.map(({ rect }) => ({ ...rect, x: rect.x + delta - x, y: rect.y + delta - y })), (type, id) => allocate(type, keepIds ? id : undefined), sameParent, step);
 }
 
 /** Rewrites only the opening tags of copied fragments, leaving their contents intact. `step` is the one that has to show them. */
@@ -196,9 +204,7 @@ export function placeItems(items: CopiedItem[], rects: Rect[], allocate: (type: 
 	return items.map((item, index) => {
 		const identity = names.get(item.id)!;
 		const rect = rects[index];
-		if (![rect.x, rect.y, rect.width, rect.height].every(Number.isFinite)) {
-			throw new Error('위치나 크기를 계산할 수 없습니다. Source에서 좌표를 확인해 주세요.');
-		}
+		requireRect(rect);
 		const offset = sameParent && positionChanges(item.attrs, item.rect, rect, item.parent, item.siblings, moving);
 		const values: Record<string, string | undefined> = offset || {
 			left: String(rect.x), top: String(rect.y), width: String(rect.width), height: String(rect.height), right: undefined, bottom: undefined,

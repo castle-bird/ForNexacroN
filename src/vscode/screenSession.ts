@@ -4,6 +4,7 @@ import * as vscode from 'vscode';
 import type { ToExtension, ToWebview } from '../core/protocol';
 import { extractScriptBlock, isXfdl, planScriptEdit, planSourceEdit } from '../core/xfdl';
 import { inspectXmlEncoding } from '../project/encoding';
+import { ScreenClipboard } from './clipboard';
 import { applyTextEdit } from './documentEdit';
 import { ApiTestSession } from './apiTest';
 import type { DeployController } from './deploy';
@@ -30,6 +31,7 @@ export class ScreenSession {
 	private readonly links: LinkedFiles;
 	private readonly tables: UsedTablesStore;
 	private readonly api: ApiTestSession;
+	private readonly clipboard: ScreenClipboard;
 
 	constructor(
 		context: vscode.ExtensionContext,
@@ -48,6 +50,7 @@ export class ScreenSession {
 			async msg => this.post(msg),
 			file => void vscode.workspace.openTextDocument(vscode.Uri.file(file)).then(doc => vscode.window.showTextDocument(doc, { preview: false })),
 		);
+		this.clipboard = new ScreenClipboard(vscode.Uri.joinPath(context.globalStorageUri, 'clipboard.json'), msg => this.post(msg));
 		this.disposables.push(
 			this.resources,
 			this.links,
@@ -138,7 +141,7 @@ export class ScreenSession {
 			});
 			return;
 		}
-		if (this.links.handle(msg) || this.tables.handle(msg) || this.api.handle(msg)) {
+		if (this.links.handle(msg) || this.tables.handle(msg) || this.api.handle(msg) || this.clipboard.handle(msg)) {
 			return;
 		}
 		if (msg.type === 'ready') {

@@ -70,6 +70,11 @@ window.acquireVsCodeApi = () => ({
 	postMessage(msg) {
 		window.sent.push(msg);
 		window.onSent?.(msg);
+		if (msg?.type === 'copy') {
+			window.clip = msg.clip;
+		} else if (msg?.type === 'paste') {
+			setTimeout(() => window.send({ type: 'clip', clip: window.clip }), 5);
+		}
 		if (msg && msg.type === 'ready') {
 			setTimeout(() => {
 				window.send({

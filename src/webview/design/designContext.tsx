@@ -1,6 +1,7 @@
 import { createContext, use, type ReactNode } from 'react';
 import { elementRange } from '../../core/designEdit';
 import { showSource } from '../navigation';
+import { clipboardCommands, usePastedClip } from './clipboardCommands';
 import { componentCommands } from './componentCommands';
 import { indices } from './components';
 import { datasetCommands } from './datasetCommands';
@@ -13,6 +14,7 @@ import { useDesignShortcuts } from './useDesignShortcuts';
 
 function createDesign(model: DesignModel) {
 	const grid = gridCommands(model);
+	const components = componentCommands(model);
 	/** Shows the tag of an element, or of the Form, in Source. */
 	function openSource(element = model.form?.element) {
 		if (element) {
@@ -22,7 +24,8 @@ function createDesign(model: DesignModel) {
 	}
 	return {
 		...model,
-		...componentCommands(model),
+		...components,
+		...clipboardCommands(model, components.remove),
 		...datasetCommands(model),
 		...eventCommands(model),
 		...grid,
@@ -41,6 +44,7 @@ const DesignContext = createContext<Design | undefined>(undefined);
 export function DesignProvider({ children }: { children: ReactNode }) {
 	const design = createDesign(useDesignModel());
 	useDesignShortcuts(design);
+	usePastedClip(design);
 	return <DesignContext value={design}>{children}</DesignContext>;
 }
 

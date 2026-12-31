@@ -150,7 +150,9 @@ export function useDesignModel() {
 	}
 
 	return {
-		xml, form, datasets, globals: globals ?? [],
+		xml, form, datasets,
+		/** False while the panels still show an older text. An edit made then is refused. */
+		settled: xml === latest, globals: globals ?? [],
 		selection,
 		// Undo or an outside change can remove a selected component.
 		selected: selection.map(item => item.key),

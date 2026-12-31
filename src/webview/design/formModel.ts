@@ -236,6 +236,11 @@ export function siblingsOf(form: FormModel, key: string): Component[] {
 	return findItem(form.items, key.slice(0, key.lastIndexOf('/')))?.children ?? form.items;
 }
 
+/** Step that has to show what is added to the Form. */
+export function stepFor(form: FormModel, target: Element) {
+	return form.stepCount > 1 && target === form.element ? form.stepIndex : undefined;
+}
+
 /** The outermost Panel around a component, or the component itself. It stands in the container that owns the tag. */
 export function panelRoot(form: FormModel, item: Component): Component {
 	const panel = item.panelParent && findItem(form.items, item.panelParent);

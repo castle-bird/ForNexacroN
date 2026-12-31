@@ -1,3 +1,4 @@
+import { datasetId } from '../../core/datasetId';
 import { coordinates, referenceOf, validPosition } from '../../core/designEdit';
 import { isEventName } from '../../core/eventHandler';
 import { cellPositionAttributes, type GridBand } from '../../core/gridModel';
@@ -179,7 +180,7 @@ function propertyOptions(property: MetaProperty, target: Target, enums?: Enums) 
 	}
 	if (property.edittype === 'InnerColumnID') {
 		const [field] = datasetFields(tag, object);
-		return datasets?.find(dataset => dataset.id === attrs[field])?.columns;
+		return datasets?.find(dataset => dataset.id === datasetId(attrs[field]))?.columns;
 	}
 	if (!property.enuminfo || !enums) {
 		return undefined;

@@ -1,3 +1,4 @@
+import { datasetId } from '../../core/datasetId';
 import { insertChildren, planAttributes, planText, removeElement } from '../../core/designEdit';
 import type { DatasetSummary } from '../../core/protocol';
 import { renameInScript } from '../../core/idRename';
@@ -8,6 +9,17 @@ const identifier = /^[\p{L}_][\p{L}\p{N}_]*$/u;
 
 export function datasetNodes(form: Element) {
 	return [...form.querySelectorAll(':scope > Objects > Dataset')];
+}
+
+/** Dataset written inside a component that uses it, such as the items of a Combo. A component can leave one unused. */
+export function innerDataset(element: Element | undefined) {
+	const id = datasetId(element?.getAttribute('innerdataset'));
+	return id ? [...element!.children].find(node => node.tagName === 'Dataset' && node.id === id) : undefined;
+}
+
+/** The component that a Dataset belongs to. A Dataset of the Form or of a Div has none. */
+export function datasetOwner(dataset: Element) {
+	return dataset.parentElement?.tagName === 'Objects' ? undefined : dataset.parentElement ?? undefined;
 }
 
 export function rowsOf(dataset: Element) {
@@ -22,6 +34,12 @@ export function columnsOf(dataset: Element) {
 export function datasetsOf(form: Element, globals: readonly DatasetSummary[] = []): DatasetSummary[] {
 	const local = datasetNodes(form).map(node => ({ id: node.id, columns: columnsOf(node).map(column => column.id) }));
 	return [...local, ...globals.filter(item => !local.some(other => other.id === item.id))];
+}
+
+/** The Datasets that a component can name. Its own list wins over one of the Form with the same ID. */
+export function datasetsFor(element: Element, datasets: readonly DatasetSummary[]): readonly DatasetSummary[] {
+	const inner = innerDataset(element);
+	return inner ? [{ id: inner.id, columns: columnsOf(inner).map(({ id }) => id) }, ...datasets.filter(({ id }) => id !== inner.id)] : datasets;
 }
 
 // Components, Objects and BindItems are all members of the same Form.
@@ -60,6 +78,23 @@ export function insertInto(xml: string, parent: Element, section: string, lines:
 export function newDataset(xml: string, form: Element) {
 	const id = nextId('Dataset', memberIds(form), 2);
 	return { id, edits: insertInto(xml, form, 'Objects', ['<Dataset id="' + id + '">', '  <ColumnInfo/>', '</Dataset>']) };
+}
+
+/** Edits that put an empty list inside a component and connect its columns by name, as Studio does. A list that is there but not used is connected again. */
+export function newInnerDataset(xml: string, element: Element, fields: readonly string[]) {
+	const [dataset, ...columns] = fields;
+	const unused = [...element.children].find(node => node.tagName === 'Dataset' && node.id);
+	if (unused) {
+		const known = columnsOf(unused).map(({ id }) => id);
+		return planAttributes(xml, indices(element), element.tagName, { [dataset]: unused.id, ...Object.fromEntries(columns.filter(name => known.includes(name)).map(name => [name, name])) });
+	}
+	return [
+		...planAttributes(xml, indices(element), element.tagName, { [dataset]: dataset, ...Object.fromEntries(columns.map(name => [name, name])) }),
+		...insertChildren(xml, indices(element), element.tagName, [
+			`<Dataset id="${dataset}">`, '  <ColumnInfo>',
+			...columns.map(name => `    <Column id="${name}" size="256"/>`), '  </ColumnInfo>', '</Dataset>',
+		]),
+	];
 }
 
 export function newColumn(xml: string, dataset: Element) {
@@ -156,17 +191,23 @@ export function storedCells(dataset: Element, column: string) {
 	return [...dataset.querySelectorAll(':scope > Rows Col')].filter(node => node.id === column);
 }
 
-// Find form XML that points at a Dataset, or at one of its columns.
-export function references(form: Element, dataset: string, column?: string) {
+// Find form XML that points at a Dataset, or at one of its columns. Only its owner can use a Dataset inside a component.
+export function references(form: Element, node: Element, column?: string) {
+	const dataset = node.id;
+	const owner = datasetOwner(node);
 	const found: { element: Element; name: string; prefix: string }[] = [];
-	for (const element of form.querySelectorAll('*')) {
+	for (const element of owner ? [owner] : form.querySelectorAll('*')) {
+		// The inner list of a component wins over a Dataset of the Form with the same ID.
+		if (!owner && innerDataset(element)?.id === dataset) {
+			continue;
+		}
 		for (const { name, value } of element.attributes) {
 			const kind = /^(\w+)dataset$|^datasetid$/.exec(name);
-			if (!kind || value !== dataset) {
+			if (!kind || datasetId(value) !== dataset) {
 				continue;
 			}
 			if (column === undefined) {
-				found.push({ element, name, prefix: '' });
+				found.push({ element, name, prefix: value.startsWith('@') ? '@' : '' });
 				continue;
 			}
 			if (name === 'binddataset') {
@@ -194,7 +235,7 @@ export function references(form: Element, dataset: string, column?: string) {
 export function renameData(xml: string, form: Element, dataset: Element, column: Element | undefined, id: string) {
 	const target = column ?? dataset;
 	const edits = planAttributes(xml, indices(target), target.tagName, { id });
-	for (const { element, name, prefix } of references(form, dataset.id, column?.id)) {
+	for (const { element, name, prefix } of references(form, dataset, column?.id)) {
 		edits.push(...planAttributes(xml, indices(element), element.tagName, { [name]: prefix + id }));
 	}
 	for (const cell of column ? storedCells(dataset, column.id) : []) {

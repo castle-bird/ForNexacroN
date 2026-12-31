@@ -60,6 +60,7 @@ export function ComponentMenu() {
 			{selection.length < 2 && (!cells || cells.cells.length === 1)
 				&& <CssMenu {...cells ? { tag: 'Cell', cssclass: cells.cells[0].attrs.cssclass } : { tag: owner.element.tagName, cssclass: owner.element.getAttribute('cssclass') ?? undefined }} />}
 			{single && captionProperty(single.element.tagName) && <MenuItem label="글자 고치기" shortcut="Enter" action={design.writeCaption} />}
+			{single && design.hasList(single) && <MenuItem label="목록 편집…" action={() => design.editList(single)} />}
 			{active && !cells && <MenuItem label="부모 선택" shortcut="F2" action={design.selectParent} />}
 			{tab && (
 				<>
@@ -73,7 +74,7 @@ export function ComponentMenu() {
 			{active && !page && <MenuItem label={cells ? 'Grid 잘라내기' : '잘라내기'} shortcut={cells ? undefined : 'Ctrl+X'} action={design.cut} />}
 			{active && !page && <MenuItem label={cells ? 'Grid 복사' : '복사'} shortcut="Ctrl+C" action={design.copy} />}
 			{design.canCopy && <MenuItem label="복제" shortcut="Ctrl+D" action={design.duplicate} />}
-			<MenuItem label="붙여넣기" shortcut="Ctrl+V" disabled={!design.canPaste} action={design.paste} />
+			<MenuItem label="붙여넣기" shortcut="Ctrl+V" action={() => design.paste()} />
 			{page ? null : active
 				? <MenuItem label={cells ? 'Grid 삭제' : '삭제'} shortcut={cells ? undefined : 'Delete'} action={design.remove} />
 				: <MenuItem label="모두 선택" shortcut="Ctrl+A" action={design.selectAll} />}

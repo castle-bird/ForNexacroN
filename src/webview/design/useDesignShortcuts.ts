@@ -54,7 +54,7 @@ export function useDesignShortcuts(design: Design) {
 			return false;
 		}
 		const command = key === 'delete' ? design.remove
-			: mod ? { a: design.selectAll, c: design.copy, d: design.duplicate, x: design.cut, v: design.paste }[key] : undefined;
+			: mod ? { a: design.selectAll, c: design.copy, d: design.duplicate, x: design.cut, v: () => design.paste() }[key] : undefined;
 		if (!command) {
 			return false;
 		}

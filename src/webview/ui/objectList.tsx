@@ -3,6 +3,7 @@ import { useMemo, useRef, useState } from 'react';
 import { componentIcon } from '../../core/icons';
 import { filterTree, treeRows, type TreeRow } from '../../core/treeFilter';
 import { useDesign } from '../design/designContext';
+import { isModKey } from '../keys';
 import type { FormModel } from '../design/formModel';
 import { COLUMN_MIME, DATASET_MIME, objectTree, type ObjectNode } from '../design/objectTree';
 import { setDragGhost } from './dragGhost';
@@ -17,7 +18,7 @@ const isColumn = ({ type }: ObjectNode) => type === 'Column' || type === 'ConstC
 
 /** Datasets with their columns, other invisible objects, and the Datasets of the application. */
 export function ObjectList({ form, fold }: { form: FormModel; fold: Fold }) {
-	const { globals, openDataset, openSource, renameDataset } = useDesign();
+	const { globals, openDataset, openSource, renameDataset, copyDataset, paste } = useDesign();
 	const [query, setQuery] = useState('');
 	const [selected, setSelected] = useState<string>();
 	const [renaming, setRenaming] = useState<string>();
@@ -57,9 +58,19 @@ export function ObjectList({ form, fold }: { form: FormModel; fold: Fold }) {
 			{!tops.length && <EmptyState hint="위의 + 버튼으로 Dataset을 추가할 수 있습니다">등록된 Dataset이 없습니다.</EmptyState>}
 			{filter && !rows.length && <EmptyState kind="search" hint="Esc로 검색을 지울 수 있습니다">검색 결과가 없습니다.</EmptyState>}
 			<div role="tree" aria-label="Objects" tabIndex={-1} ref={tree} onKeyDown={event => {
+				// The name that is being typed keeps its own keys.
+				if (event.target instanceof HTMLInputElement) {
+					return;
+				}
 				if (event.key === 'F12' && active?.element) {
 					event.preventDefault();
 					openSource(active.element);
+				} else if (isModKey(event.nativeEvent, 'c') && active?.dataset && active.dataset === active.element) {
+					event.preventDefault();
+					copyDataset(active.dataset);
+				} else if (isModKey(event.nativeEvent, 'v') && !event.repeat) {
+					event.preventDefault();
+					paste(true);
 				}
 				navigateTree(event, {
 					rows, current: selected, searching: Boolean(filter), fold, select: row => setSelected(row.key), enter: row => openEditor(row.node),

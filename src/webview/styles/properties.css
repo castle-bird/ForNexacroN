@@ -164,6 +164,8 @@
 .kv .value-cell { display: flex; align-items: center; gap: 2px; }
 .kv .value-cell .value { flex: 1; min-width: 0; }
 .kv td:has(.value-cell) { padding-right: 2px; }
+.kv .list-open { padding: 0; border: 0; background: none; font: inherit; text-align: left; white-space: nowrap; color: var(--vscode-textLink-foreground); cursor: pointer; }
+.kv .list-open:hover { text-decoration: underline; }
 .kv .script-btn { flex: none; padding: 2px; font-size: 13px; }
 .edit {
 	box-sizing: border-box; width: 100%; margin: 0; padding: 0 4px; font: inherit;
