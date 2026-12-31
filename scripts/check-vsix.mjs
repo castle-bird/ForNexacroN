@@ -33,6 +33,10 @@ const bad = entries.filter(name => !allowed.some(re => re.test(name)) || forbidd
 assert.deepEqual(bad, [], `VSIX 허용 목록 위반 파일: ${bad.join(', ')}`);
 assert.ok(entries.includes('extension/dist/extension.js'), 'extension/dist/extension.js 누락');
 assert.ok(entries.includes('extension/dist/webview.js'), 'extension/dist/webview.js 누락');
+assert.ok(entries.includes('extension/media/syntaxes/xcss.tmLanguage.json'), 'XCSS 문법 파일 누락');
+for (const icon of ['xfdl', 'xcss']) {
+	for (const theme of ['light', 'dark']) { assert.ok(entries.includes(`extension/media/icons/${icon}-${theme}.svg`), `${icon} 아이콘 누락`); }
+}
 assert.ok(entries.includes('extension/dist/THIRD-PARTY-NOTICES.txt'), 'THIRD-PARTY-NOTICES.txt 누락');
 console.log(`[check:vsix] OK (${entries.length} entries)`);
 

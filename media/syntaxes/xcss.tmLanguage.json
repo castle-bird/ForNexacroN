@@ -1,0 +1,34 @@
+{
+  "name": "Nexacro CSS (XCSS)",
+  "scopeName": "text.xml.xcss",
+  "patterns": [
+    {
+      "begin": "<!\\[CDATA\\[",
+      "end": "\\]\\]>",
+      "beginCaptures": {
+        "0": { "name": "punctuation.definition.string.begin.xml" }
+      },
+      "endCaptures": {
+        "0": { "name": "punctuation.definition.string.end.xml" }
+      },
+      "contentName": "meta.embedded.block.css",
+      "patterns": [
+        {
+          "comment": "A legacy XCSS selector can start on the same line as the opening CDATA marker.",
+          "begin": "(?<=<!\\[CDATA\\[)(?=[.#\\[:*\\w])",
+          "end": "(?=\\s*(?:\\{|/\\*|\\]\\]>|$))",
+          "name": "meta.selector.css",
+          "patterns": [{ "include": "source.css#selector-innards" }]
+        },
+        { "include": "source.css" }
+      ]
+    },
+    { "include": "text.xml" }
+  ],
+  "injections": {
+    "L:meta.embedded.block.css meta.property-list.css - meta.property-value.css - comment - string": {
+      "match": "(?<![\\w-])-nexa-[\\w-]+(?=\\s*:)",
+      "name": "support.type.vendored.property-name.css"
+    }
+  }
+}

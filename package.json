@@ -40,6 +40,7 @@
     "dist/**",
     "media/themes/**",
     "media/icons/**",
+    "media/syntaxes/**",
     "README.md",
     "CHANGELOG.md",
     "LICENSE"
@@ -103,7 +104,11 @@
         ],
         "extensions": [
           ".xcss"
-        ]
+        ],
+        "icon": {
+          "light": "./media/icons/xcss-light.svg",
+          "dark": "./media/icons/xcss-dark.svg"
+        }
       },
       {
         "id": "xadl",
@@ -131,6 +136,16 @@
         "icon": {
           "light": "./media/icons/xfdl-light.svg",
           "dark": "./media/icons/xfdl-dark.svg"
+        }
+      }
+    ],
+    "grammars": [
+      {
+        "language": "xcss",
+        "scopeName": "text.xml.xcss",
+        "path": "./media/syntaxes/xcss.tmLanguage.json",
+        "embeddedLanguages": {
+          "meta.embedded.block.css": "css"
         }
       }
     ],
