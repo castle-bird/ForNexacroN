@@ -1,5 +1,5 @@
 import type { Completion, CompletionContext, CompletionResult } from '@codemirror/autocomplete';
-import type { SdkMetaIndex } from '../../core/metainfoTypes';
+import { available, enumChoices, type SdkMetaIndex } from '../../core/metainfoTypes';
 import { classOption, isRegisteredObject, resolveMetaObject } from './completionMeta';
 
 /** Source 탭(`.xfdl` XML)용 SDK `.info` 기반 태그·속성·열거형 자동완성 */
@@ -31,13 +31,17 @@ export function createSourceCompletion(getMeta: () => SdkMetaIndex | undefined) 
 			const prop = obj?.properties.find(p => p.name === attrName);
 			const from = context.pos - typed.length;
 			const validFor = /^[^"']*$/;
-			if (prop?.enuminfo && meta.enums[prop.enuminfo]) {
-				const options: Completion[] = meta.enums[prop.enuminfo].map(ev => ({
+			if (prop?.enuminfo) {
+				const { prefix, choices } = enumChoices(prop, meta.enums, typed);
+				if (!choices?.length) {
+					return null;
+				}
+				const options: Completion[] = choices.map(ev => ({
 					label: ev.name,
 					type: 'enum',
 					info: ev.description || undefined,
 				}));
-				return { from, options, validFor };
+				return { from: from + prefix.length, options, validFor: /^[^\s,"']*$/ };
 			}
 			if (prop?.edittype === 'Boolean') {
 				return {
@@ -68,7 +72,7 @@ export function createSourceCompletion(getMeta: () => SdkMetaIndex | undefined) 
 						info: p.description || undefined,
 						apply: `${p.name}=""`,
 					})),
-				...obj.events.map(ev => ({
+				...obj.events.filter(available).map(ev => ({
 					label: ev.name,
 					type: 'function' as const,
 					detail: 'event',

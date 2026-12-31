@@ -2,7 +2,7 @@
 import { useState } from 'react';
 import { clsx } from 'clsx';
 import { componentIcon, paletteGroups } from '../../core/icons';
-import { defaults } from '../design/components';
+import { supportedTypes } from '../design/components';
 import { useDesign } from '../design/designContext';
 import { useEditorStore } from '../store';
 import { setDragGhost } from './dragGhost';
@@ -16,7 +16,7 @@ function useEntries(query: string) {
 	const registered = useEditorStore(state => state.project?.components);
 	const meta = useEditorStore(state => state.meta);
 	const words = query.toLowerCase().split(/\s+/).filter(Boolean);
-	return [...defaults.keys()].filter(type => !registered?.length || registered.includes(type)).map(type => ({
+	return [...supportedTypes].filter(type => !registered?.length || registered.includes(type)).map(type => ({
 		type,
 		group: Object.keys(paletteGroups).find(name => paletteGroups[name].includes(type)) ?? 'Others',
 		description: meta?.objects[meta.byShortName[type] ?? 'nexacro.' + type]?.description ?? '',

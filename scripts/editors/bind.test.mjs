@@ -9,6 +9,7 @@ export default async function (page) {
 			'<Div id="Box" left="0" top="0" width="200" height="100"><Layouts><Layout>' +
 			'<Edit id="Name" left="10" top="10" width="100" height="24"/></Layout></Layouts></Div>' +
 			'<Combo id="Kind" left="220" top="0" width="100" height="24"/>' +
+			'<DateRangePicker id="Range" left="10" top="150" width="200" height="80"/>' +
 			'<Grid id="List" left="220" top="50" width="200" height="100"/></Layout></Layouts>\n' +
 			'<Objects><Dataset id="dsUser"><ColumnInfo><Column id="NAME" type="STRING" size="256"/></ColumnInfo></Dataset></Objects>\n</Form></FDL>');
 		window.send({ type: 'projectInfo', project: {
@@ -69,4 +70,19 @@ export default async function (page) {
 	await page.click('pierce/[data-component="Name"]');
 	await page.keyboard.press('Delete');
 	await page.waitForFunction(() => !window.getMockState().docText.includes('id="Name"'));
+
+	await page.evaluate(() => window.send({ type: 'metainfo', source: 'parsed', meta: {
+		objects: { 'nexacro.DateRangePicker': { properties: [
+			{ name: 'datecolumn', group: 'Binding', edittype: 'InnerColumnID' },
+			{ name: 'innerdataset', group: 'Binding', edittype: 'InnerDatasetID' },
+		], methods: [], events: [] } },
+		byShortName: { DateRangePicker: 'nexacro.DateRangePicker' }, enums: {}, units: {},
+	} }));
+	await page.click('pierce/[data-component="Range"]');
+	await setField(page, 'innerdataset', 'dsUser');
+	await waitField(page, 'innerdataset', 'dsUser');
+	await setField(page, 'datecolumn', 'NAME');
+	await has('datecolumn="NAME"');
+	await openTab(page, 'Property');
+	await waitField(page, 'datecolumn', 'NAME');
 }

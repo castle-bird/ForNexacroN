@@ -3,7 +3,7 @@ import { buildGridXml } from '../../core/gridCreate';
 import { zOrderViolation } from '../../core/positionBase';
 import type { TextEditPlan } from '../../core/xfdl';
 import { notify, notifyError } from '../store';
-import { allocator, baseLayout, captionProperty, copyItems, defaults, deletionBlock, indices, inspectable, newComponent, newPage, pasteItems, type Component } from './components';
+import { allocator, baseLayout, captionProperty, copyItems, componentSize, supportedTypes, deletionBlock, indices, inspectable, newComponent, newPage, pasteItems, type Component } from './components';
 import { dropColumn, insertInto } from './datasetTools';
 import { findItem, layoutMembers, panelRoot, siblingsOf } from './formModel';
 import { auxiliaryBlocked, layoutCommands } from './layoutCommands';
@@ -76,8 +76,7 @@ export function componentCommands(model: DesignModel) {
 		if (!form || auxiliaryBlocked(form)) {
 			return;
 		}
-		const [width, height] = defaults.get(type)!;
-		const rect = { x, y, width, height };
+		const rect = { x, y, ...componentSize(type, model.objectForTag(type)) };
 		const step = stepFor(container?.element ?? form.element);
 		add(type, container, (id, taborder) => {
 			const xml = type === 'Grid' ? buildGridXml(id, taborder, rect, newGrid) : newComponent(type, id, taborder, rect);
@@ -87,11 +86,11 @@ export function componentCommands(model: DesignModel) {
 
 	function selectAll() {
 		if (form) {
-			select(form.shown.filter(item => defaults.has(item.element.tagName) && item.attrs.visible !== 'false').map(item => item.key));
+			select(form.shown.filter(item => supportedTypes.has(item.element.tagName) && item.attrs.visible !== 'false').map(item => item.key));
 		}
 	}
 
-	const canCopy = Boolean(active && selection.every(item => defaults.has(item.element.tagName) && item.element.parentElement === active.element.parentElement));
+	const canCopy = Boolean(active && selection.every(item => supportedTypes.has(item.element.tagName) && item.element.parentElement === active.element.parentElement));
 
 	/** A component inside a Panel is copied and pasted beside that Panel. */
 	const outermost = (item: Component) => form ? panelRoot(form, item) : item;

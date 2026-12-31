@@ -1,7 +1,7 @@
 import { planEventHandler } from '../../core/eventHandler';
 import { openFile, showScript } from '../navigation';
 import { notifyError, useEditorStore } from '../store';
-import { defaults, indices, type Component } from './components';
+import { indices, supportedTypes, type Component } from './components';
 import { defaultEvent } from './eventMenu';
 import { handlerPrefix } from './renameComponent';
 import type { DesignModel } from './useDesignModel';
@@ -40,7 +40,7 @@ export function eventCommands({ xml, apply, objectFor, setContentsEditor }: Desi
 			setContentsEditor(item.key);
 			return;
 		}
-		if (!defaults.has(item.element.tagName)) {
+		if (!supportedTypes.has(item.element.tagName)) {
 			return;
 		}
 		const name = defaultEvent(item.element, objectFor(item.element));

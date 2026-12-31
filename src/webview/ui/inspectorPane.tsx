@@ -16,7 +16,7 @@ import { StylePanel } from './stylePanel';
 import { Tabs, type Maximize } from './tabs';
 
 /** What the panel edits: the selected components, or the Form while nothing is selected. */
-function inspected({ form, selection, objectFor, objectForTag, changeAll, changeForm, updateLayout }: Design, { element, id, width, height }: FormModel) {
+function inspected({ form, selection, datasets, objectFor, objectForTag, changeAll, changeForm, updateLayout }: Design, { element, id, width, height }: FormModel) {
 	const node = layoutTarget({ form, selection });
 	const layout = node && { attrs: attributesOf(node), object: objectForTag('Layout') };
 	/** The properties of the Layout are listed with its owner, but they belong to another tag. */
@@ -25,7 +25,7 @@ function inspected({ form, selection, objectFor, objectForTag, changeAll, change
 	if (selection.length) {
 		return {
 			target: selection.map(item => item.key).join(),
-			targets: selection.map((item): Target => ({ tag: item.element.tagName, attrs: item.attrs, object: objectFor(item.element), layout })),
+			targets: selection.map((item): Target => ({ tag: item.element.tagName, attrs: item.attrs, object: objectFor(item.element), datasets, layout })),
 			change,
 			// Events of a single component.
 			owner: selection.length === 1 ? selection[0] : undefined,
@@ -73,6 +73,8 @@ function gridBinds({ activeFormatFor, selectGridCells }: Design, item: Component
 /** Upper half of the right panel: everything about the selected component. */
 export function InspectorPane({ collapsed, maximize }: { collapsed: boolean; maximize: Maximize }) {
 	const design = useDesign();
+	const order = useEditorStore(state => state.view.inspectorTabOrder);
+	const updateView = useEditorStore(state => state.setView);
 	const active = useEditorStore(state => state.inspectorTab);
 	const enums = useEditorStore(state => state.meta?.enums);
 	const files = useEditorStore(state => state.styles);
@@ -116,7 +118,8 @@ export function InspectorPane({ collapsed, maximize }: { collapsed: boolean; max
 	const content = form ? body(form) : <EmptyState kind="warning">Source에서 Form의 XML과 크기를 확인해 주세요.</EmptyState>;
 	return (
 		<div className={clsx('pane', { collapsed })} data-testid="inspector">
-			<Tabs active={active} onActive={tab => useEditorStore.setState({ inspectorTab: tab as InspectorTab })} maximize={maximize}
+			<Tabs order={order} onReorder={inspectorTabOrder => updateView({ inspectorTabOrder })}
+				active={active} onActive={tab => useEditorStore.setState({ inspectorTab: tab as InspectorTab })} maximize={maximize}
 				items={{ Property: content, Event: content, Bind: content, Style: content }} />
 		</div>
 	);

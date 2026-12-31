@@ -5,17 +5,20 @@ import { moveElement, planAttributes } from '../../core/designEdit';
 import { indices } from '../design/components';
 import { columnsOf, idProblem } from '../design/datasetTools';
 import { useDesign } from '../design/designContext';
+import { useEditorStore } from '../store';
 import { CellInput } from './datasetCell';
 import { useRowDrag } from './rowDrag';
 import { ToolButton } from './toolButton';
 
-const types = ['STRING', 'INT', 'FLOAT', 'BIGDECIMAL', 'DATE', 'TIME', 'DATETIME', 'BLOB'];
+const fallbackTypes = ['STRING', 'INT', 'FLOAT', 'BIGDECIMAL', 'DATE', 'TIME', 'DATETIME', 'BLOB'];
 
 const sizeProblem = (size: string) => /^\d*$/.test(size) ? undefined : '숫자로 입력해 주세요.';
 
 /** Upper half of the Dataset window. */
 export function DatasetColumns({ dataset }: { dataset: Element }) {
 	const { xml, apply, addColumn, renameDataset, removeDataset } = useDesign();
+	const columnTypes = useEditorStore(state => state.meta?.enums.DatasetColumnType);
+	const types = columnTypes?.length ? columnTypes.map(option => option.name) : fallbackTypes;
 	const [selected, setSelected] = useState(-1);
 	const body = useRef<HTMLTableSectionElement>(null);
 	const columns = columnsOf(dataset);

@@ -12,6 +12,7 @@ import { parseXmlDom, stripBom } from '../core/xfdl';
 
 export interface ParsedInfoChunk {
 	objects: MetaObject[];
+	enumFormats: Record<string, Pick<MetaProperty, 'composit' | 'delimiter'>>;
 	enums: Record<string, MetaEnumValue[]>;
 	units: Record<string, string[]>;
 }
@@ -23,12 +24,13 @@ export interface ParsedInfoChunk {
 export function parseMetaInfoXml(xmlText: string): ParsedInfoChunk {
 	const dom = parseXmlDom(stripBom(xmlText));
 	const objects: MetaObject[] = [];
+	const enumFormats: ParsedInfoChunk['enumFormats'] = {};
 	const enums: Record<string, MetaEnumValue[]> = {};
 	const units: Record<string, string[]> = {};
 
 	const root = findFirstTag(dom, 'MetaInfo');
 	if (!root) {
-		return { objects, enums, units };
+		return { objects, enums, units, enumFormats };
 	}
 
 	for (const child of root.children) {
@@ -48,6 +50,7 @@ export function parseMetaInfoXml(xmlText: string): ParsedInfoChunk {
 				}
 			}
 			enums[child.attribs.id] = values;
+			enumFormats[child.attribs.id] = { composit: child.attribs.composit === 'true', delimiter: child.attribs.delimiter || undefined };
 		} else if (child.name === 'UnitInfo' && child.attribs.id) {
 			const symbols: string[] = [];
 			for (const item of child.children) {
@@ -59,7 +62,7 @@ export function parseMetaInfoXml(xmlText: string): ParsedInfoChunk {
 		}
 	}
 
-	return { objects, enums, units };
+	return { objects, enums, units, enumFormats };
 }
 
 function parseObjectElement(el: Element): MetaObject {
@@ -78,6 +81,9 @@ function parseObjectElement(el: Element): MetaObject {
 					edittype: p.attribs.edittype ?? '',
 					defaultvalue: p.attribs.defaultvalue ?? '',
 					enuminfo: p.attribs.enuminfo || undefined,
+					enuminfo2: p.attribs.enuminfo2 || undefined,
+					composit: p.attribs.composit ? p.attribs.composit === 'true' : undefined,
+					delimiter: p.attribs.delimiter || undefined,
 					unitinfo: p.attribs.unitinfo || undefined,
 					readonly: p.attribs.readonly === 'true' || undefined,
 					hidden: p.attribs.hidden === 'true' || undefined,
@@ -111,6 +117,8 @@ function parseObjectElement(el: Element): MetaObject {
 				const eventInfoType = extractEventInfoType(syntax);
 				events.push({
 					name: ev.attribs.name,
+					unused: ev.attribs.unused === 'true',
+					deprecated: ev.attribs.deprecated === 'true',
 					syntax,
 					eventInfoType,
 					description: helpText(ev.attribs.description),
@@ -184,6 +192,8 @@ function parseMethodElement(m: Element): MetaMethod {
 
 	return {
 		name: m.attribs.name,
+		unused: m.attribs.unused === 'true',
+		deprecated: m.attribs.deprecated === 'true',
 		syntax,
 		returnType: returnEl?.attribs.type ?? '',
 		description: helpText(m.attribs.description),

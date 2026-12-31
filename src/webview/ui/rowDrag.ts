@@ -1,5 +1,5 @@
 // From ForWebsquare5 2d25d28 (src/webview/ui/rowDrag.ts).
-// 표 행을 손잡이(Codicon gripper)로 끌어 순서 바꾸기(DataList·DataMap, 선택 항목 팝업, 팔레트 즐겨찾기). 놓을 자리는 행의 위·아래 절반
+// 표 행을 손잡이(Codicon gripper)로 끌어 순서 바꾸기(Dataset, 선택 항목 팝업, 팔레트 즐겨찾기). 놓을 자리는 행의 위·아래 절반
 // 브라우저 끌기(draggable)는 끄는 동안 휠을 막아서 포인터 이벤트로 끈다: 휠로 굴리거나 목록 위·아래 가장자리로 가져가면 스크롤
 import { useEffect, useRef, useState, type Dispatch, type PointerEvent, type SetStateAction } from 'react';
 import { edgeSpeed } from './edgeScroll';

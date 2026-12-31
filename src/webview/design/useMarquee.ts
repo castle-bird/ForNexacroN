@@ -1,6 +1,6 @@
 import { useState, type PointerEvent, type RefObject } from 'react';
 import type { Bounds } from '../../core/arrange';
-import { defaults } from './components';
+import { supportedTypes } from './components';
 import type { Design } from './designContext';
 
 /** Dragging from an empty place selects the components it touches. */
@@ -39,7 +39,7 @@ export function useMarquee({ form, selected, select }: Design, zoom: number, sur
 		setArea(next);
 		const [left, right] = [Math.min(next.x, next.toX), Math.max(next.x, next.toX)];
 		const [top, bottom] = [Math.min(next.y, next.toY), Math.max(next.y, next.toY)];
-		const hits = form.items.filter(({ rect, element, attrs }) => defaults.has(element.tagName) && attrs.visible !== 'false'
+		const hits = form.items.filter(({ rect, element, attrs }) => supportedTypes.has(element.tagName) && attrs.visible !== 'false'
 			&& rect.x < right && rect.x + rect.width > left && rect.y < bottom && rect.y + rect.height > top).map(item => item.key);
 		// Components of another Layout cannot be selected together.
 		const keep = area.keep.filter(key => form.items.some(item => item.key === key));

@@ -3,7 +3,7 @@ import type { Rect } from '../../core/layout';
 import { isEventName } from '../../core/eventHandler';
 import { isFluidType } from '../../core/fluidLayout';
 import { classNames } from '../../core/xcss';
-import { defaults, listFields, movable, type Component } from './components';
+import { listFields, movable, supportedTypes, type Component } from './components';
 import { inlineStyle } from './componentStyle';
 import type { GridOverlay } from './gridRenderer';
 import { ComponentBody } from './renderers';
@@ -31,7 +31,7 @@ export function CanvasItems({ items, ...shared }: {
 			return null;
 		}
 		const type = element.tagName;
-		const supported = defaults.has(type);
+		const supported = supportedTypes.has(type);
 		const style = inlineStyle(attrs);
 		const list = listFields[type];
 		return (

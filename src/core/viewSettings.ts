@@ -3,6 +3,8 @@ export interface ViewSettings {
 	tabPosition: 'top' | 'bottom';
 	/** Tab ids in the order the user dragged them to. */
 	tabOrder: string[];
+	inspectorTabOrder: string[];
+	treeTabOrder: string[];
 	panelFont: 'ui' | 'editor';
 	animation: boolean;
 	minimap: boolean;
@@ -16,6 +18,8 @@ export interface ViewSettings {
 export const defaultViewSettings: ViewSettings = {
 	tabPosition: 'top',
 	tabOrder: [],
+	inspectorTabOrder: [],
+	treeTabOrder: [],
 	panelFont: 'editor',
 	animation: true,
 	minimap: true,

@@ -23,6 +23,14 @@ export default async function (page) {
 	assert.equal(await page.$('[data-outline="Main/Section/Go"]'), null);
 	await page.type('[aria-label="Outline 검색"]', 'button wf_search');
 	await page.waitForSelector('[data-outline="Main/Section/Go"] mark.tree-hit');
+	await openTab(page, 'Objects');
+	await page.type('[aria-label="Objects 검색"]', 'code');
+	await openTab(page, 'Outline');
+	assert.equal(await page.$eval('[aria-label="Outline 검색"]', input => input.value), 'button wf_search');
+	await openTab(page, 'Objects');
+	assert.equal(await page.$eval('[aria-label="Objects 검색"]', input => input.value), 'code');
+	await openTab(page, 'Outline');
+	await page.focus('[aria-label="Outline 검색"]');
 	await page.keyboard.press('Enter');
 	await page.waitForSelector('pierce/[data-component="Go"][aria-pressed=true]');
 	await page.focus('[aria-label="Outline 검색"]');
@@ -133,6 +141,23 @@ export default async function (page) {
 	await order('맨 뒤로');
 	await waitIds('Below,Panel,Hidden,Custom');
 
+	// Reordering each pane saves only that pane's order.
+	for (const [pane, key, expected] of [
+		['trees', 'treeTabOrder', ['Objects', 'Outline']],
+		['inspector', 'inspectorTabOrder', ['Event', 'Property', 'Bind', 'Style']],
+	]) {
+		const [first, second] = await page.$$('[data-testid="' + pane + '"] [role="tab"]');
+		const a = await first.boundingBox(), b = await second.boundingBox();
+		await page.mouse.move(a.x + a.width / 2, a.y + 8);
+		await page.mouse.down();
+		await page.mouse.move(b.x + b.width - 4, b.y + 8, { steps: 8 });
+		await page.mouse.up();
+		await page.waitForFunction(name => window.sent.some(msg => msg.type === 'setViewSettings' && msg.values[name]), {}, key);
+		assert.deepEqual(await page.evaluate(name => window.sent.findLast(msg => msg.type === 'setViewSettings' && msg.values[name]).values[name], key), expected);
+	}
+
+	// dnd-kit suppresses clicks for 50 ms after dropping.
+	await new Promise(resolve => setTimeout(resolve, 100));
 	// Double click opens default event on a component.
 	await page.click('[data-outline="Main/Panel"] .chevron');
 	await page.waitForSelector('[data-outline="Main/Panel/Go"]');

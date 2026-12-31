@@ -1,5 +1,6 @@
 import { clsx } from 'clsx';
 import { useDesign } from '../design/designContext';
+import { useEditorStore } from '../store';
 import { EmptyState } from './emptyState';
 import { ObjectList } from './objectList';
 import { Outline } from './outline';
@@ -18,12 +19,14 @@ function FoldButtons({ fold }: { fold: Fold }) {
 /** Lower half of the right panel: the component tree and the Datasets of the form. */
 export function TreePane({ collapsed, maximize }: { collapsed: boolean; maximize: Maximize }) {
 	const { form, addDataset } = useDesign();
+	const order = useEditorStore(state => state.view.treeTabOrder);
+	const setView = useEditorStore(state => state.setView);
 	const outlineFold = useFold(true);
 	const objectsFold = useFold(false);
 	const empty = <EmptyState kind="warning">Form을 읽을 수 없습니다.</EmptyState>;
 	return (
 		<div className={clsx('pane', { collapsed })} data-testid="trees">
-			<Tabs maximize={maximize} items={{
+			<Tabs order={order} onReorder={treeTabOrder => setView({ treeTabOrder })} keepMounted={['Outline', 'Objects']} maximize={maximize} items={{
 				Outline: form ? <Outline form={form} fold={outlineFold} /> : empty,
 				Objects: form ? <ObjectList form={form} fold={objectsFold} /> : empty,
 			}} actions={collapsed || !form ? {} : {

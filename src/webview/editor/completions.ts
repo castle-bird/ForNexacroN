@@ -3,7 +3,7 @@ import type { Tooltip } from '@codemirror/view';
 import { isTag, type Element } from 'domhandler';
 import { analyzeFormCalls } from '../../core/calls';
 import { decodeAttribute, elementAt } from '../../core/designEdit';
-import type { MetaMethod, MetaObject, SdkMetaIndex } from '../../core/metainfoTypes';
+import { available, type MetaMethod, type MetaObject, type SdkMetaIndex } from '../../core/metainfoTypes';
 import type { IncludedScriptInfo } from '../../core/protocol';
 import { extractFormMembers, type FormMember } from '../../core/scriptMembers';
 import { preprocessXscript } from '../../core/xscript';
@@ -55,7 +55,7 @@ function sdkMemberOptions(obj: MetaObject | undefined): Completion[] {
 			label: p.name, type: 'property', detail: p.edittype || obj.shortName,
 			info: p.description || undefined, boost: 0,
 		})),
-		...obj.methods.map(m => ({ ...methodOption(m, obj.shortName), boost: 0 })),
+		...obj.methods.filter(available).map(m => ({ ...methodOption(m, obj.shortName), boost: 0 })),
 	];
 }
 
@@ -118,7 +118,7 @@ export function createScriptCompletion(
 		}
 
 		if (target === 'nexacro' && meta) {
-			const options = nexacroApi(meta)?.methods.map(method => methodOption(method, 'nexacro')) ?? [];
+			const options = nexacroApi(meta)?.methods.filter(available).map(method => methodOption(method, 'nexacro')) ?? [];
 			for (const obj of Object.values(meta.objects)) {
 				if (obj.shortName && obj.id.startsWith('nexacro.') && isRegisteredObject(obj)) {
 					options.push(classOption(obj));

@@ -1,7 +1,7 @@
 import { coordinates, referenceOf, validPosition } from '../../core/designEdit';
 import { isEventName } from '../../core/eventHandler';
 import { cellPositionAttributes, type GridBand } from '../../core/gridModel';
-import type { MetaEnumValue, MetaObject, MetaProperty } from '../../core/metainfoTypes';
+import { enumChoices, type MetaEnumValue, type MetaObject, type MetaProperty } from '../../core/metainfoTypes';
 import type { DatasetSummary } from '../../core/protocol';
 import { classesFor, type XcssFile } from '../../core/xcss';
 import { parseTableTemplate } from '../../core/fluidLayout';
@@ -22,6 +22,7 @@ export interface Target {
 	tag: string;
 	attrs: Attributes;
 	object?: MetaObject;
+	datasets?: readonly DatasetSummary[];
 	/** The Layout inside a Form or a container. Its own properties are listed with it. */
 	layout?: { attrs: Attributes; object?: MetaObject };
 }
@@ -92,12 +93,13 @@ function stylesOf(object?: MetaObject) {
 
 /** Attributes that connect a component to a list Dataset. The Dataset comes first. */
 export function datasetFields(tag: string, object?: MetaObject) {
-	const list = listFields[tag];
-	if (!list) {
-		return [];
+	if (!object?.properties.length) {
+		const list = listFields[tag];
+		return list ? [list.dataset, ...list.columns] : [];
 	}
-	const columns = object?.properties.filter(property => property.edittype === 'InnerColumnID' && isEditableProperty(property)).map(property => property.name) ?? [];
-	return [...new Set([list.dataset, ...list.columns, ...columns])];
+	const editable = object.properties.filter(isEditableProperty);
+	const dataset = editable.find(p => p.edittype === 'InnerDatasetID' || p.edittype === 'DatasetID');
+	return dataset ? [dataset.name, ...editable.filter(p => p.edittype === 'InnerColumnID').map(p => p.name)] : [];
 }
 
 // What people change most, in the order Studio users look for it.
@@ -125,13 +127,18 @@ function listed(target: Target) {
 	const { tag, attrs, object } = target;
 	const groups = new Map(basicNames(target).map(name => [name, basic]));
 	const places = tag === 'Cell' ? cellPositionAttributes : [];
+	const bindings = datasetFields(tag, object);
 	for (const property of object?.properties ?? []) {
+		if (bindings.includes(property.name)) {
+			groups.set(property.name, 'Binding');
+			continue;
+		}
 		if (isEditableProperty(property) && !groups.has(property.name) && !['Style', 'Binding'].includes(property.group) && ![...places, 'name'].includes(property.name)) {
 			groups.set(property.name, property.group || etc);
 		}
 	}
 	// The other tabs show these, so repeating them here would only be noise.
-	const elsewhere = new Set(['id', 'xmlns', ...places, ...stylesOf(object), ...datasetFields(tag, object)]);
+	const elsewhere = new Set(['id', 'xmlns', ...places, ...stylesOf(object), ...bindings]);
 	for (const name of Object.keys(attrs)) {
 		if (!groups.has(name) && !elsewhere.has(name) && !isEventName(name)) {
 			groups.set(name, etc);
@@ -165,6 +172,29 @@ function cellOptions(name: string, targets: Target[], { band, bindColumns, datas
 	}
 }
 
+function propertyOptions(property: MetaProperty, target: Target, enums?: Enums) {
+	const { tag, attrs, object, datasets } = target;
+	if (property.edittype === 'DatasetID' || property.edittype === 'InnerDatasetID') {
+		return datasets?.map(dataset => dataset.id);
+	}
+	if (property.edittype === 'InnerColumnID') {
+		const [field] = datasetFields(tag, object);
+		return datasets?.find(dataset => dataset.id === attrs[field])?.columns;
+	}
+	if (!property.enuminfo || !enums) {
+		return undefined;
+	}
+	const value = attrs[property.name] ?? '';
+	const { prefix, choices } = enumChoices(property, enums, value);
+	const options = choices?.map(option => prefix + option.name);
+	if (value && (property.composit || (property.enuminfo2 && !prefix))) {
+		const next = value + (property.delimiter || ' ');
+		const additional = enumChoices(property, enums, next).choices?.map(option => next + option.name) ?? [];
+		return [...options ?? [], ...additional];
+	}
+	return options;
+}
+
 function fieldOf(name: string, targets: Target[], enums?: Enums, cell?: CellContext): PropertyField {
 	const property = targets[0].object?.properties.find(entry => entry.name === name);
 	const values = new Set(targets.map(({ attrs }) => attrs[name] ?? ''));
@@ -177,7 +207,7 @@ function fieldOf(name: string, targets: Target[], enums?: Enums, cell?: CellCont
 		edittype: property?.edittype ?? '',
 		description: property?.description || undefined,
 		options: (cell && cellOptions(name, targets, cell)) ?? (yesNo ? ['true', 'false']
-			: property?.enuminfo ? enums?.[property.enuminfo]?.map(option => option.name).filter(Boolean) : undefined),
+			: property ? propertyOptions(property, targets[0], enums) : undefined),
 	};
 }
 

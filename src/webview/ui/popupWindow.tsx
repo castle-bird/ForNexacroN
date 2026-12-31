@@ -129,7 +129,7 @@ function leavesOnEnter(e: KeyboardEvent<HTMLElement>) {
 
 /** 팝업 아래 버튼 줄: 왼쪽 children(안내·추가 버튼) · 닫기 · 확인(onApply가 없으면 form submit) */
 export function PopupActions({ onClose, onApply, applyDisabled, children }: { onClose(): void; onApply?(): void; applyDisabled?: boolean; children?: ReactNode }) {
-	return <div className={onApply ? 'data-editor-actions' : 'submission-actions'}>
+	return <div className={onApply ? 'data-editor-actions' : 'popup-actions'}>
 		{children}
 		<button type="button" className="btn btn-secondary" onClick={onClose}>닫기</button>
 		<button type={onApply ? 'button' : 'submit'} className="btn btn-primary" disabled={applyDisabled} onClick={onApply}>확인</button>

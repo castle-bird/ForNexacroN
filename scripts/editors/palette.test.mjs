@@ -58,7 +58,7 @@ export default async function (page) {
 	await page.waitForSelector('pierce/[data-component="Button00"]');
 	assert.equal(await page.$('.fnx-placement-hint'), null);
 	const text = () => page.evaluate(() => window.getMockState().docText);
-	assert.match(await text(), /left="30" top="40"/);
+	assert.match(await text(), /left="30" top="40" width="120" height="50"/);
 	await page.evaluate(() => window.loadForm(window.getMockState().docText.replace('</Layout>',
 		'<Static id="Static00" text="A &amp; B" left="Button00:10" top="40" width="100" height="28" onclick="fn"/>' +
 		'</Layout>')));
@@ -96,10 +96,14 @@ export default async function (page) {
 	await page.evaluate(() => window.loadForm('<FDL><Form id="Nested" width="650" height="420"><Layouts><Layout>' +
 		'<Div id="Empty" left="30" top="30" width="300" height="200"/></Layout></Layouts></Form></FDL>'));
 	await page.waitForSelector('pierce/[data-component="Empty"]');
+	await page.evaluate(() => window.send({ type: 'metainfo', source: 'parsed', meta: {
+		objects: { 'nexacro.Button': { defaultWidth: '123', defaultHeight: '0', properties: [], methods: [], events: [] } },
+		byShortName: { Button: 'nexacro.Button' }, enums: {}, units: {},
+	} }));
 	await pickType(page, 'Button');
 	await page.mouse.click(host.x + 60, host.y + 70);
 	await page.waitForSelector('pierce/[data-component="Button00"]');
-	assert.match(await text(), /<Div [^>]+><Layouts><Layout><Button [^>]+left="30" top="40"/);
+	assert.match(await text(), /<Div [^>]+><Layouts><Layout><Button [^>]+left="30" top="40" width="123" height="32"/);
 
 	// Dragging an entry adds it where it is dropped, in the container under the pointer.
 	await page.type('[aria-label="컴포넌트 검색"]', 'Edit');

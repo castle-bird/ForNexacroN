@@ -1,8 +1,12 @@
 import { applyPlans, coordinates, elementRange, planAttributes, positionChanges, referenceOf, removeElement, validPosition } from '../../core/designEdit';
+import { paletteGroups } from '../../core/icons';
+import type { MetaObject } from '../../core/metainfoTypes';
 import type { Rect } from '../../core/layout';
 import { parsePanelItems } from '../../core/layoutEdit';
 
-export const defaults = new Map<string, [number, number]>([
+export const supportedTypes = new Set(Object.values(paletteGroups).flat());
+
+const fallbackSizes = new Map<string, [number, number]>([
 	['Button', [100, 32]], ['Static', [100, 28]], ['Edit', [140, 28]], ['MaskEdit', [140, 28]],
 	['TextArea', [180, 80]], ['CheckBox', [120, 24]], ['Radio', [160, 32]], ['Combo', [140, 28]],
 	['Div', [220, 140]], ['Grid', [320, 160]], ['Tab', [300, 200]], ['PopupDiv', [220, 100]], ['GroupBox', [300, 200]],
@@ -14,6 +18,12 @@ export const defaults = new Map<string, [number, number]>([
 	['BasicChart', [360, 240]], ['BubbleChart', [360, 240]], ['GaugeChart', [240, 200]], ['PieChart', [280, 240]], ['RadarChart', [280, 240]],
 	['VideoPlayer', [320, 200]], ['Sketch', [240, 180]], ['GoogleMap', [320, 220]],
 ]);
+
+export function componentSize(type: string, object?: MetaObject) {
+	const [width, height] = fallbackSizes.get(type) ?? [100, 32];
+	const positive = (value: number, fallback: number) => Number.isFinite(value) && value > 0 ? value : fallback;
+	return { width: positive(Number(object?.defaultWidth), width), height: positive(Number(object?.defaultHeight), height) };
+}
 
 /** Components that the canvas shows as a card with their type and ID. */
 export const cardTypes = ['ListView', 'DateRangePicker', 'BasicChart', 'BubbleChart', 'GaugeChart', 'PieChart', 'RadarChart', 'VideoPlayer', 'Sketch', 'GoogleMap'];
@@ -40,7 +50,7 @@ export function valueProperty(type: string) {
 
 // A Tabpage has properties and events, but its Tab decides the position.
 export function inspectable(type: string) {
-	return defaults.has(type) || type === 'Tabpage';
+	return supportedTypes.has(type) || type === 'Tabpage';
 }
 
 export interface Component {
@@ -71,7 +81,7 @@ export function captionProperty(type: string) {
 
 export function movable(item: Component) {
 	const { attrs } = item;
-	return !item.fluidChild && defaults.has(item.element.tagName)
+	return !item.fluidChild && supportedTypes.has(item.element.tagName)
 		&& [attrs.left, attrs.width, attrs.right].filter(Boolean).length === 2
 		&& [attrs.top, attrs.height, attrs.bottom].filter(Boolean).length === 2
 		&& coordinates.every(key => !attrs[key] || validPosition(attrs[key]));

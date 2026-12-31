@@ -4,6 +4,9 @@ export interface MetaProperty {
 	edittype: string;
 	defaultvalue: string;
 	enuminfo?: string;
+	enuminfo2?: string;
+	composit?: boolean;
+	delimiter?: string;
 	unitinfo?: string;
 	readonly?: boolean;
 	hidden?: boolean;
@@ -21,6 +24,8 @@ export interface MetaArgument {
 }
 
 export interface MetaMethod {
+	unused?: boolean;
+	deprecated?: boolean;
 	name: string;
 	syntax: string;
 	returnType: string;
@@ -29,10 +34,26 @@ export interface MetaMethod {
 }
 
 export interface MetaEvent {
+	unused?: boolean;
+	deprecated?: boolean;
 	name: string;
 	syntax: string;
 	eventInfoType: string;
 	description: string;
+}
+
+export function available(member: MetaMethod | MetaEvent) {
+	return !member.unused && !member.deprecated;
+}
+
+export function enumChoices(property: MetaProperty, enums: SdkMetaIndex['enums'], value: string) {
+	const { enuminfo, enuminfo2, composit } = property;
+	const delimiter = property.delimiter || (enuminfo2 ? ' ' : '');
+	const split = delimiter && (composit || enuminfo2) ? value.lastIndexOf(delimiter) : -1;
+	const prefix = split < 0 ? '' : value.slice(0, split + delimiter.length);
+	const key = prefix && enuminfo2 ? enuminfo2 : enuminfo;
+	const used = composit ? prefix.split(delimiter).map(part => part.trim()) : [];
+	return { prefix, choices: key ? enums[key]?.filter(item => !used.includes(item.name)) : undefined };
 }
 
 export interface MetaObject {

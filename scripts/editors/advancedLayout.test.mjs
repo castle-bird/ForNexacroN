@@ -144,7 +144,7 @@ async function steps(page) {
 
 	await pickType(page, 'Button');
 	await clickForm(page, 180, 20);
-	await waitDoc(page, 'width="100" height="32" positionstep="1"/>');
+	await waitDoc(page, 'width="120" height="50" positionstep="1"/>');
 	await page.waitForSelector(item('Button00'));
 	assert.deepEqual(await shown(page), ['Second', 'Pinned', 'Box', 'Inner', 'Button00']);
 	// A copy, and a component taken out of a container, stay visible on this step.

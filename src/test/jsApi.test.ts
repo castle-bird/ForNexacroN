@@ -9,7 +9,8 @@ const meta = {
 	byShortName: { Form: 'nexacro.Form', Grid: 'nexacro.Grid' },
 	objects: {
 		'nexacro.Form': object([{ name: 'go', syntax: 'Form.go(url[, target])' }]),
-		'nexacro.NexacroAPI': object([{ name: 'open', description: '팝업을 엽니다' }, { name: 'internal' }]),
+		'nexacro.NexacroAPI': object([{ name: 'open', description: '팝업을 엽니다' }, { name: 'internal' },
+			{ name: 'old', deprecated: true, syntax: 'old()' }, { name: 'off', unused: true, description: 'off' }]),
 		'nexacro.Grid': object([{ name: 'getCell', description: '셀 값\n두 번째 줄', args: [{ name: 'nRow', type: 'Integer', description: '행 번호' }] }]),
 	},
 } as unknown as SdkMetaIndex;
@@ -26,7 +27,7 @@ suite('JS API panel', () => {
 		assert.deepEqual(jsApiGroups(includes, undefined, []).map(group => group.label), ['common.xjs']);
 	});
 
-	test('leaves out methods without help', () => {
+	test('leaves out methods without help or marked unused or deprecated', () => {
 		assert.deepEqual(groups[2].items.map(item => item.name), ['open']);
 	});
 

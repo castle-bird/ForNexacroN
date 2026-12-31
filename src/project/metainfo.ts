@@ -8,7 +8,7 @@ import { parseMetaInfoXml } from './parseMetaInfo';
 
 export { parseMetaInfoXml } from './parseMetaInfo';
 
-const CACHE_SCHEMA_VERSION = 3;
+const CACHE_SCHEMA_VERSION = 4;
 
 /**
  * SDK 경로(`nexacrolib`)에서 `Framework.json`과 `typedefinition.xml`의 `<Modules>`가 가리키는
@@ -76,6 +76,7 @@ export async function loadSdkMetaIndex(options: {
 		}
 	});
 
+	const formats: Record<string, { composit?: boolean; delimiter?: string }> = {};
 	for (const chunk of chunks) {
 		if (!chunk) {
 			continue;
@@ -85,9 +86,19 @@ export async function loadSdkMetaIndex(options: {
 			objects[obj.id] = existing ? mergeDuplicateObject(existing, obj) : obj;
 		}
 		Object.assign(enums, chunk.enums);
+		Object.assign(formats, chunk.enumFormats);
 		Object.assign(units, chunk.units);
 	}
 
+	for (const object of Object.values(objects)) {
+		for (const property of object.properties) {
+			const format = property.enuminfo && formats[property.enuminfo];
+			if (format) {
+				property.composit ??= format.composit;
+				property.delimiter ??= format.delimiter;
+			}
+		}
+	}
 	// 일부 컴포넌트(예: TextField의 padding)에서 누락된 부모 속성을 상속 체인에서 보정한다(unused 제외).
 	applyInheritanceFallback(objects);
 

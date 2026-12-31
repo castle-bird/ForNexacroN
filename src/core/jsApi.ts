@@ -1,4 +1,4 @@
-import type { MetaArgument, MetaObject, SdkMetaIndex } from './metainfoTypes';
+import { available, type MetaArgument, type MetaObject, type SdkMetaIndex } from './metainfoTypes';
 import type { IncludedScriptInfo } from './protocol';
 
 /** One callable function in the JS API panel. */
@@ -41,7 +41,7 @@ const objectOf = (meta: SdkMetaIndex, type: string): MetaObject | undefined =>
 
 function methodsOf(object: MetaObject | undefined, scope: string, target = scope): JsApiItem[] {
 	// Methods without any help are internal to the SDK.
-	const documented = object?.methods.filter(method => method.syntax || method.description) ?? [];
+	const documented = object?.methods.filter(method => available(method) && (method.syntax || method.description)) ?? [];
 	return documented.map(({ name, returnType, syntax, description, args }) => {
 		const params = args.length ? args.map(arg => arg.name).join(', ') : /\(([^)]*)\)/.exec(syntax)?.[1].replace(/[[\]]/g, '').trim() ?? '';
 		return { id: scope + name, scope, name, params, call: `${target}${name}(${params})`, syntax, returnType, description, args };
