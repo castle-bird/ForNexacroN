@@ -32,7 +32,7 @@ function withSetting<K extends keyof PanelSettings>(state: PanelState, key: K, v
 function App() {
 	const [state, setState] = useState<PanelState>();
 	const [generate, setGenerate] = useState<GenerateState>({ status: 'idle' });
-	const [closed, setClosed] = useState<readonly string[]>(() => api.getState()?.closed ?? []);
+	const [closed, setClosed] = useState(() => api.getState()?.closed ?? ['options', 'backend', 'wrappers']);
 
 	useEffect(() => {
 		const onMessage = ({ data }: MessageEvent<ToPanel>) => {
@@ -68,10 +68,10 @@ function App() {
 	return <main className="panel">
 		{!state.projects.length && <p className="panel-notice">
 			<span className="codicon codicon-info" aria-hidden="true" />
-			<span>작업 영역에서 .xprj 프로젝트를 찾지 못했습니다. Tools와 SDK 경로는 지금 설정할 수 있습니다.</span>
+			<span>작업 영역에 .xprj 파일이 없습니다.</span>
 		</p>}
-		<PathsSection {...fold('paths')} state={state} set={set} send={send} />
 		<GenerateSection {...fold('generate')} state={state} generate={generate} set={set} send={send} />
+		<PathsSection {...fold('paths')} state={state} set={set} send={send} />
 		<OptionsSection {...fold('options')} settings={state.settings} set={set} />
 		<BackendSection {...fold('backend')} settings={state.settings} set={set} send={send} />
 		<WrappersSection {...fold('wrappers')} settings={state.settings} set={set} />
