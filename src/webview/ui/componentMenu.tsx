@@ -1,13 +1,33 @@
 import type { AlignKind } from '../../core/arrange';
+import { classNames, matchStyles } from '../../core/xcss';
 import { activePage } from '../design/canvasItems';
 import { captionProperty, movable } from '../design/components';
 import { useDesign } from '../design/designContext';
 import { eventMenuItems } from '../design/eventMenu';
 import { findItem, siblingsOf } from '../design/formModel';
 import { layoutOf } from '../design/outlineTree';
+import { styleType } from '../design/propertyModel';
+import { openFile } from '../navigation';
+import { useEditorStore } from '../store';
 import { alignments, layers } from './alignButtons';
 import { GridMenu } from './gridMenu';
 import { Menu, MenuItem, MenuSeparator, Submenu } from './menu';
+
+/** 적용되는 XCSS 규칙의 원본 위치. 강한 규칙부터, 내부 요소 규칙은 뒤에. 선택자를 여러 개 나열한 규칙은 한 번만 보인다 */
+function CssMenu({ tag, cssclass }: { tag: string; cssclass?: string }) {
+	const files = useEditorStore(state => state.styles);
+	const matches = matchStyles(files, styleType(tag), classNames(cssclass));
+	const places = matches.map(({ uri, line }) => uri + ':' + line);
+	const rules = matches.filter((_, index) => places.indexOf(places[index]) === index);
+	const ordered = [...rules.filter(({ part }) => !part), ...rules.filter(({ part }) => part)];
+	return (
+		<Submenu label="CSS 보기">
+			{ordered.length ? ordered.map(({ uri, line, selector }) => (
+				<MenuItem key={uri + ':' + line} label={uri.replace(/^.*(?:::|\/)/, '')} detail={selector} title={`${uri}의 ${line}번째 줄로 이동합니다.`} action={() => openFile(uri, line)} />
+			)) : <MenuItem label="일치하는 CSS 없음" disabled action={() => undefined} />}
+		</Submenu>
+	);
+}
 
 /** Context menu of the selection, shared by the canvas and the Outline. Without a selection it acts on the Form. */
 export function ComponentMenu() {
@@ -37,6 +57,8 @@ export function ComponentMenu() {
 					))}
 				</Submenu>
 			)}
+			{selection.length < 2 && (!cells || cells.cells.length === 1)
+				&& <CssMenu {...cells ? { tag: 'Cell', cssclass: cells.cells[0].attrs.cssclass } : { tag: owner.element.tagName, cssclass: owner.element.getAttribute('cssclass') ?? undefined }} />}
 			{single && captionProperty(single.element.tagName) && <MenuItem label="글자 고치기" shortcut="Enter" action={design.writeCaption} />}
 			{active && !cells && <MenuItem label="부모 선택" shortcut="F2" action={design.selectParent} />}
 			{tab && (
