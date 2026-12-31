@@ -315,6 +315,7 @@ async function popups(page) {
 	assert.deepEqual((await last(page, 'apiSetCookies')).add.map(cookie => cookie.name), ['a', 'b']);
 	await push(page, `${pop} footer`, '전체 비우기');
 	await waitText(page, `${pop} .api-test-pop-title`, '쿠키 관리 (0)');
+	assert.equal(await page.$eval(pop, node => node === document.activeElement), true, 'Escape still reaches the popup');
 	await page.keyboard.press('Escape');
 	await page.waitForSelector(pop, { hidden: true });
 

@@ -150,7 +150,11 @@ export function CookiePop({ cookies, url, onClose }: { cookies: ApiCookie[]; url
 	return <PopFrame title={`쿠키 관리 (${cookies.length})`} icon="key" wide onClose={onClose} foot={<>
 		<span className="api-test-item-sub">모든 화면의 API 탭이 공유하며 VS Code를 닫으면 초기화됩니다.</span>
 		<span className="api-test-spacer" />
-		<button type="button" className="btn btn-secondary" disabled={!cookies.length} onClick={() => post({ type: 'apiSetCookies', clear: true })}><ApiIcon name="clear-all" />전체 비우기</button>
+		<button type="button" className="btn btn-secondary" disabled={!cookies.length} onClick={event => {
+			// 비우면 이 버튼이 꺼지면서 포커스를 잃어 Esc로 창을 닫지 못한다
+			event.currentTarget.closest<HTMLElement>('.api-test-pop')?.focus();
+			post({ type: 'apiSetCookies', clear: true });
+		}}><ApiIcon name="clear-all" />전체 비우기</button>
 	</>}>
 		{cookies.length ? <div className="api-test-jar">{cookies.map(cookie => <CookieRow key={JSON.stringify([cookie.domain, cookie.path, cookie.name])} cookie={cookie} />)}</div>
 			: <EmptyState compact icon="info">저장된 쿠키가 없습니다. 로그인 요청을 보내면 받은 쿠키가 여기에 자동으로 저장됩니다.</EmptyState>}
