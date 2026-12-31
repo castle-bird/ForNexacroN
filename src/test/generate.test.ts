@@ -80,17 +80,15 @@ suite('Generate output', () => {
 	});
 });
 
-test('panel settings fall back to defaults and keep what the panel does not know', () => {
+test('panel settings fall back to defaults', () => {
 	const values: Record<string, unknown> = {
 		toolsPath: 3, jsVersion: 'es9', sqlDialect: 'oracle', backendRoots: [' a ', '', 4],
-		transactionWrappers: [{ name: ' gfnTran ', svcId: 0, url: 1, inDs: 'x', note: 'keep' }, { svcId: 1 }, null],
 	};
 	const settings = readPanelSettings(key => values[key]);
 	assert.equal(settings.toolsPath, '');
 	assert.equal(settings.jsVersion, 'es2015');
 	assert.equal(settings.sqlDialect, 'oracle');
 	assert.deepEqual(settings.backendRoots, ['a']);
-	assert.deepEqual(settings.transactionWrappers, [{ name: 'gfnTran', svcId: 0, url: 1, note: 'keep' }]);
 	assert.equal(proxyOrigin('https://api.example.com/v1?a=1'), 'https://api.example.com');
 	assert.equal(proxyOrigin('ftp://api.example.com'), undefined);
 	assert.equal(proxyOrigin('https://user:pw@api.example.com'), undefined);

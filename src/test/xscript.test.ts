@@ -80,7 +80,7 @@ this.fnSecond = function() {
 	this.transaction("orders", strUrl, "", "dsOrder=out", "", "fnCallback");
 };`;
 		const res = analyzeFormCalls(src, [
-			{ name: 'gfnTransaction', svcId: 0, url: 1, inDs: 2, outDs: 3, args: 4, callback: 5 },
+			{ name: 'gfnTransaction', fields: { svcId: [{ arg: 0 }], url: [{ arg: 1 }] } },
 		]);
 		assert.equal(res.symbols.length, 2);
 		assert.equal(res.symbols[0].name, 'fnSearch');

@@ -13,7 +13,6 @@ import { applyTextEdit } from './documentEdit';
 import { addLinkTab, linkTabs, onTabsChanged, removeLinkTab, renameLinkTab } from './linkTabs';
 import { answerQuery, findDefinition, remoteDiagnostics, spanOf } from './completion';
 import { mapperLinksOf } from './mapperLink';
-import { getEditorSettings } from './setup';
 import { LinkStore, onLinksMoved, retain, release } from './linkStore';
 import { keepInput, openLink, snapshot, type Link } from './linkDocument';
 
@@ -169,11 +168,7 @@ export class LinkedFiles {
 	}
 
 	private sendOptions(): void {
-		this.post({
-			type: 'linkOptions',
-			...codeOptions(this.owner.uri),
-			transactionWrappers: getEditorSettings(this.owner.uri).transactionWrappers,
-		});
+		this.post({ type: 'linkOptions', ...codeOptions(this.owner.uri) });
 	}
 
 	private add(kind: LinkKind, uri: vscode.Uri): void {

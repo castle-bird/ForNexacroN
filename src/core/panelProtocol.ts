@@ -1,12 +1,9 @@
 // 사이드바 패널(webview/panel.tsx)과 확장 호스트(vscode/projectPanel.ts)가 주고받는 메시지와 설정 값 규칙
-import type { TransactionWrapperConfig } from './calls';
 import { readSqlDialect, type SqlDialect } from './codeOptions';
 import type { JsVersion } from './protocol';
 
 export const META_LANGUAGES = ['KOR', 'ENG', 'JPN'] as const;
 export const JS_VERSIONS = ['es2015', 'es5'] as const satisfies readonly JsVersion[];
-/** transaction 래퍼에서 인자 순서를 나타내는 칸 */
-export const WRAPPER_ARGS = ['svcId', 'url', 'inDs', 'outDs', 'args', 'callback'] as const;
 
 export interface PanelSettings {
 	toolsPath: string;
@@ -18,7 +15,6 @@ export interface PanelSettings {
 	sqlDialect: SqlDialect;
 	backendRoots: string[];
 	quickViewProxyOrigins: string[];
-	transactionWrappers: TransactionWrapperConfig[];
 }
 
 export type FolderSetting = 'toolsPath' | 'sdkPath' | 'generatePath' | 'backendRoots';
@@ -39,7 +35,6 @@ const readers: { [K in keyof PanelSettings]: (value: unknown) => PanelSettings[K
 	sqlDialect: readSqlDialect,
 	backendRoots: value => list(value).map(text).filter(Boolean),
 	quickViewProxyOrigins: value => list(value).map(text).filter(Boolean),
-	transactionWrappers: value => list(value).flatMap(readWrapper),
 };
 
 /** 설정 파일이나 패널에서 온 값을 그 설정에 맞는 형식으로 읽는다. */
@@ -54,21 +49,6 @@ export function readPanelSettings(get: (key: keyof PanelSettings) => unknown): P
 		const setting = key as keyof PanelSettings;
 		return [setting, readPanelSetting(setting, get(setting))];
 	})) as unknown as PanelSettings;
-}
-
-/** 패널이 모르는 속성은 그대로 두고, 이름이 없는 항목만 뺀다. */
-function readWrapper(value: unknown): TransactionWrapperConfig[] {
-	const wrapper = { ...value as TransactionWrapperConfig };
-	if (!text(wrapper.name)) {
-		return [];
-	}
-	wrapper.name = wrapper.name.trim();
-	for (const key of WRAPPER_ARGS) {
-		if (!Number.isInteger(wrapper[key]) || wrapper[key]! < 0) {
-			delete (wrapper as Partial<TransactionWrapperConfig>)[key];
-		}
-	}
-	return [wrapper];
 }
 
 /** QuickView 프록시가 쓸 수 있는 출처(`https://api.example.com`). 경로는 버리고, HTTP(S)가 아니면 undefined */

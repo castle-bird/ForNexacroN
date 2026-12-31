@@ -1,7 +1,6 @@
 import { rm } from 'node:fs/promises';
 import path from 'node:path';
 import * as vscode from 'vscode';
-import type { TransactionWrapperConfig } from '../core/calls';
 import type { JsVersion } from '../core/protocol';
 import {
 	discoverNexacroInstall,
@@ -26,7 +25,6 @@ export interface ResolvedInstall {
 export interface EditorSettings {
 	metaLanguage: 'KOR' | 'ENG' | 'JPN';
 	jsVersion: JsVersion;
-	transactionWrappers: TransactionWrapperConfig[];
 }
 
 export function getMetaCacheDir(context: vscode.ExtensionContext): string {
@@ -39,9 +37,7 @@ export function getEditorSettings(uri?: vscode.Uri): EditorSettings {
 	const metaLanguage: 'KOR' | 'ENG' | 'JPN' = rawLang === 'ENG' || rawLang === 'JPN' ? rawLang : 'KOR';
 	const rawJs = cfg.get<string>('jsVersion', 'es2015');
 	const jsVersion: JsVersion = rawJs === 'es5' ? 'es5' : 'es2015';
-	const rawWrappers = cfg.get<TransactionWrapperConfig[]>('transactionWrappers', []);
-	const transactionWrappers = Array.isArray(rawWrappers) ? rawWrappers : [];
-	return { metaLanguage, jsVersion, transactionWrappers };
+	return { metaLanguage, jsVersion };
 }
 
 /** 사용자 설정 → 캐시된 탐색 결과 → 자동 탐색 순으로 Tools 및 SDK 경로를 해석한다. */

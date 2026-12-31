@@ -78,7 +78,7 @@ export class ScreenSession {
 					this.lockCheck++;
 					this.post({ type: 'fileLock', locked: false });
 					void this.refreshEncodingWarning();
-				} else if (saved.uri.fsPath.toLowerCase().endsWith('.xjs')) {
+				} else if (/\.(?:js|xjs|xadl)$/i.test(saved.uri.fsPath)) {
 					void this.resources.refreshIncludes(true);
 				} else if (saved.uri.fsPath.toLowerCase().endsWith('.xcss')) {
 					void this.resources.sendStyles();

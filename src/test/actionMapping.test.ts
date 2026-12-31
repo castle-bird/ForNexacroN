@@ -82,7 +82,7 @@ suite('transaction URL → Controller', () => {
 
 	test('keeps the URL argument position for this.transaction and wrappers', () => {
 		const script = 'var url = "svc::a.do";\nthis.transaction("a", url, "in=ds", "ds=out");\nthis.gfnTran("b", "x", "svc::b.do" );\nthis.transaction("c", "svc::" + id);';
-		const { transactions } = analyzeFormCalls(script, [{ name: 'gfnTran', svcId: 0, url: 2 }]);
+		const { transactions } = analyzeFormCalls(script, [{ name: 'gfnTran', fields: { svcId: [{ arg: 0 }], url: [{ arg: 2 }] } }]);
 		assert.deepEqual(transactions.map(t => [t.url, script.slice(t.urlRange!.from, t.urlRange!.to)]),
 			[['svc::a.do', 'url'], ['svc::b.do', '"svc::b.do"'], [undefined, '"svc::" + id']]);
 	});

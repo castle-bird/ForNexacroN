@@ -99,8 +99,3 @@ input.panel-input[aria-invalid] { border-color: var(--vscode-inputValidation-war
 .panel-link { font-size: 11px; color: var(--vscode-descriptionForeground); }
 .panel-link .codicon { font-size: 14px; }
 .panel-link:hover { color: var(--vscode-textLink-foreground); }
-
-.panel-card { display: flex; flex-direction: column; gap: 8px; padding: 8px; border: 1px solid var(--vscode-panel-border); border-radius: 4px; }
-.panel-args { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
-.panel-args > div { min-width: 0; }
-.panel-args span { display: block; overflow: hidden; font-size: 11px; text-overflow: ellipsis; white-space: nowrap; color: var(--vscode-descriptionForeground); }

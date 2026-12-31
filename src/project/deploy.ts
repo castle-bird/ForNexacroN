@@ -8,7 +8,7 @@ import { runDeployCommand, type NexacroProject } from './xprj';
 const incrementalExtensions = new Set(['.xfdl', '.xjs', '.xcss']);
 const excluded = /^(?:\.|node_modules$|outputs?$|dist$)|\.(?:geninfo|har|p12|jks|pem|key)$/i;
 const skipOutput = (name: string) => excluded.test(name);
-const skipSource = (name: string) => excluded.test(name) || name.toLowerCase() === 'nexacrolib';
+export const skipSource = (name: string) => excluded.test(name) || name.toLowerCase() === 'nexacrolib';
 /** More files than this build faster as a whole, and Windows limits the length of a command. */
 const maxIncremental = 50;
 

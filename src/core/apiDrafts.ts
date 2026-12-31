@@ -1,5 +1,5 @@
 import { applyEdits, modify } from 'jsonc-parser';
-import { analyzeFormCalls, parseDatasetBindings, type TransactionWrapperConfig } from './calls';
+import { analyzeFormCalls, parseDatasetBindings } from './calls';
 import { emptyRequest, withBodyMode, type ApiRequest, type BodyMode } from './apiTest';
 import {
 	dataObjectSources, decodeNexacroPayload, encodeNexacroPayload, extractFormDatasets, formScopes, xmlElements,
@@ -7,6 +7,7 @@ import {
 } from './nexacroData';
 import { escapeWireXml } from './platformXml';
 import type { DatasetSummary } from './protocol';
+import type { TransactionWrapper } from './wrappers';
 
 export { parseDatasetBindings };
 
@@ -66,7 +67,7 @@ function isNexacroMode(mode: BodyMode): mode is NexacroFormat {
 }
 
 interface DraftOptions {
-	wrappers?: readonly TransactionWrapperConfig[];
+	wrappers?: readonly TransactionWrapper[];
 	serviceUrls?: Record<string, string>;
 	formServiceUri?: string;
 	defaultFormat?: NexacroFormat;

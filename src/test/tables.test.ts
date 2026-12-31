@@ -118,7 +118,7 @@ suite('Nexacro data flow', () => {
 	});
 
 	test('reads configured wrappers, computed URLs and broken input', () => {
-		const wrapper = { name: 'gfnTransaction', svcId: 1, url: 0, inDs: 3, outDs: 2 };
+		const wrapper = { name: 'gfnTransaction', fields: { svcId: [{ arg: 1 }], url: [{ arg: 0 }], inDs: [{ arg: 3 }], outDs: [{ arg: 2 }] } };
 		const script = 'this.gfnTransaction("svc::/a.do", "save", "dsList=o", "i=dsSearch:U"); this.transaction("s2", this.base +\n "/b.do", "", null);';
 		const [wrapped, computed] = nexacroDataFlow(form(''), script, [wrapper]);
 		assert.deepEqual([wrapped.id, wrapped.url, ids(wrapped.request), ids(wrapped.response)], ['save', 'svc::/a.do', ['!dsSearch'], ['!dsList']]);

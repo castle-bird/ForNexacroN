@@ -2,7 +2,7 @@ import { useId, useRef, useState, type ReactNode } from 'react';
 import { clsx } from 'clsx';
 import { SQL_DIALECTS } from '../core/codeOptions';
 import {
-	JS_VERSIONS, META_LANGUAGES, proxyOrigin, WRAPPER_ARGS,
+	JS_VERSIONS, META_LANGUAGES, proxyOrigin,
 	type FolderSetting, type FromPanel, type GenerateState, type PanelSettings, type PanelState, type PathState,
 } from '../core/panelProtocol';
 
@@ -268,44 +268,5 @@ export function BackendSection({ settings, set, send, ...fold }: SettingsProps &
 			placeholder="https://api.example.com" values={settings.quickViewProxyOrigins}
 			onChange={values => set('quickViewProxyOrigins', values.map(value => proxyOrigin(value) ?? value))}
 			problem={value => invalid(value) ? '경로를 제외한 HTTP 또는 HTTPS 출처를 입력해 주세요.' : undefined} />
-	</Section>;
-}
-
-const ARG_LABELS = { svcId: '서비스 ID', url: 'URL', inDs: '입력 DS', outDs: '출력 DS', args: '인자', callback: '콜백' } as const;
-
-export function WrappersSection({ settings, set, ...fold }: SettingsProps) {
-	const [adding, setAdding] = useState(false);
-	const wrappers = settings.transactionWrappers;
-	const update = (next: typeof wrappers) => set('transactionWrappers', next);
-	return <Section title="Transaction 래퍼" badge={wrappers.length > 0 && <span className="panel-count">{wrappers.length}</span>} {...fold}>
-		<p className="panel-hint">this.transaction() 대신 쓰는 사내 공통 함수(예: gfnTransaction)와 인자 위치(0부터)를 등록하면 API 탭·ERD·Controller 이동이 인식합니다.</p>
-		{wrappers.map((wrapper, index) => {
-			const change = (patch: Partial<typeof wrapper>) => update(wrappers.map((item, i) => i === index ? { ...item, ...patch } : item));
-			return <div key={index} className="panel-card" role="group" aria-label={wrapper.name}>
-				<div className="panel-row">
-					<DraftInput label="함수 이름" value={wrapper.name} onCommit={name => name && change({ name })} />
-					<IconButton icon="trash" label={`${wrapper.name} 지우기`} onClick={() => update(wrappers.filter((_, i) => i !== index))} />
-				</div>
-				<div className="panel-args">
-					{WRAPPER_ARGS.map(key => {
-						const required = key === 'svcId' || key === 'url';
-						return <div key={key}>
-							<span title={key}>{ARG_LABELS[key]}</span>
-							<DraftInput label={`${wrapper.name} ${ARG_LABELS[key]} 순서`} inputMode="numeric" placeholder={required ? '필수' : '없음'}
-								value={wrapper[key]?.toString() ?? ''} invalid={required && wrapper[key] === undefined}
-								onCommit={next => (/^\d{1,2}$/.test(next) || (!next && !required)) && change({ [key]: next ? Number(next) : undefined })} />
-						</div>;
-					})}
-				</div>
-			</div>;
-		})}
-		{adding ? <div className="panel-row">
-			<DraftInput label="새 함수 이름" value="" placeholder="예: gfnTransaction" autoFocus onCancel={() => setAdding(false)}
-				onCommit={name => {
-					update([...wrappers, { name, svcId: 0, url: 1, inDs: 2, outDs: 3, args: 4, callback: 5 }]);
-					setAdding(false);
-				}} />
-			<IconButton icon="trash" label="추가 취소" onClick={() => setAdding(false)} />
-		</div> : <button type="button" className="panel-add" onClick={() => setAdding(true)}><Icon name="add" />래퍼 추가</button>}
 	</Section>;
 }

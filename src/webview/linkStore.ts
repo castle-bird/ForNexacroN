@@ -1,8 +1,8 @@
 import { create } from 'zustand';
 import { DEFAULT_CODE_OPTIONS, type CodeOptions } from '../core/codeOptions';
-import type { TransactionWrapperConfig } from '../core/calls';
 import { DEFAULT_LINK_TABS, linkTarget, type LinkKind, type LinkTab, type LinkToWebview, type TextSpan } from '../core/links';
 import type { ToWebview } from '../core/protocol';
+import type { TransactionWrapper } from '../core/wrappers';
 import { notify, useEditorStore } from './store';
 
 type MessageOf<T extends LinkToWebview['type']> = Extract<LinkToWebview, { type: T }>;
@@ -10,7 +10,8 @@ type ByKind<T> = Partial<Record<LinkKind, T>>;
 
 interface LinkStore {
 	options: CodeOptions;
-	transactionWrappers: TransactionWrapperConfig[];
+	/** 프로젝트에서 찾은, transaction()을 대신 부르는 공통 함수 */
+	transactionWrappers: TransactionWrapper[];
 	/** 모든 화면이 같이 쓰는 연결 탭 */
 	tabs: readonly LinkTab[];
 	links: ByKind<MessageOf<'linked'>>;
@@ -43,7 +44,9 @@ export const useLinkStore = create<LinkStore>(set => ({
 window.addEventListener('message', ({ data: msg }: MessageEvent<ToWebview | undefined>) => {
 	const set = useLinkStore.setState;
 	if (msg?.type === 'linkOptions') {
-		set({ options: { ...DEFAULT_CODE_OPTIONS, ...msg }, transactionWrappers: msg.transactionWrappers });
+		set({ options: { ...DEFAULT_CODE_OPTIONS, ...msg } });
+	} else if (msg?.type === 'transactionWrappers') {
+		set({ transactionWrappers: msg.wrappers });
 	} else if (msg?.type === 'linkTabs') {
 		set({ tabs: msg.tabs });
 		const { activeTab, doc, setActiveTab } = useEditorStore.getState();

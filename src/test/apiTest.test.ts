@@ -128,7 +128,7 @@ suite('API drafts', () => {
 		assert.equal(script.slice(dataObjects[1].start, dataObjects[1].end), 'this.dynamic.request(svc, "post", url, {})');
 		assert.deepEqual([dataObjects[1].svcId, dataObjects[1].method, dataObjects[1].url], ['create', 'post', '/request']);
 		const [tx, wrapped, declared, requested] = transactionDrafts(xfdl, script, {
-			wrappers: [{ name: 'gfnTx', svcId: 1, url: 0 }], serviceUrls: { svc: '/api/' },
+			wrappers: [{ name: 'gfnTx', fields: { svcId: [{ arg: 1 }], url: [{ arg: 0 }] } }], serviceUrls: { svc: '/api/' },
 		});
 		assert.deepEqual([tx.id, tx.method, tx.callback, tx.request.url], ['search', 'POST', 'callback', '{{baseUrl}}/api/find']);
 		assert.deepEqual(tx.outDatasets, [{ localId: 'local', serverId: 'output' }]);

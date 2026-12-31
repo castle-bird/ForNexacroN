@@ -6,6 +6,7 @@ import { extractScriptBlock } from '../core/xfdl';
 import { parseXcss, type XcssFile } from '../core/xcss';
 import { preprocessXscript } from '../core/xscript';
 import { designImageReferences, readDesignImages } from '../project/designImages';
+import { projectWrappers } from '../project/commonScripts';
 import { loadSdkMetaIndex } from '../project/metainfo';
 import {
 	loadNexacroProject,
@@ -27,6 +28,7 @@ export class ScreenResources {
 	private imageKey?: string;
 	private styles: XcssFile[] = [];
 	private lastIncludeKey = '';
+	private nexacrolibPath?: string;
 
 	constructor(
 		private readonly context: vscode.ExtensionContext,
@@ -67,6 +69,8 @@ export class ScreenResources {
 		if (this.disposed || gen !== this.resourceGen) {
 			return;
 		}
+
+		this.nexacrolibPath = install.sdk?.nexacrolibPath;
 
 		if (project) {
 			this.post({ type: 'buildStatus', ...this.deploy.status(project.xprjPath) });
@@ -167,7 +171,6 @@ export class ScreenResources {
 		}
 		this.lastIncludeKey = includeKey;
 		const gen = ++this.includeGen;
-		const settings = getEditorSettings(this.document.uri);
 
 		const files: IncludedScriptInfo[] = [];
 		for (const inc of pre.includes) {
@@ -182,7 +185,7 @@ export class ScreenResources {
 					const rawXjs = await readFile(resolved, 'utf8');
 					const xjsScript = extractScriptBlock(rawXjs);
 					const code = xjsScript ? xjsScript.text : rawXjs;
-					const analyzed = analyzeFormCalls(code, settings.transactionWrappers);
+					const analyzed = analyzeFormCalls(code);
 					symbols = analyzed.symbols.map(sym => ({
 						name: sym.name,
 						params: sym.params,
@@ -198,6 +201,15 @@ export class ScreenResources {
 		}
 		if (!this.disposed && gen === this.includeGen) {
 			this.post({ type: 'includes', files });
+			// 큰 프로젝트를 훑는 동안 SDK 메타정보를 기다리게 하지 않는다
+			void this.sendWrappers(gen, files.flatMap(file => file.resolvedPath ?? []));
+		}
+	}
+
+	private async sendWrappers(gen: number, included: string[]): Promise<void> {
+		const wrappers = this.project ? await projectWrappers(this.project, this.nexacrolibPath, included).catch(() => []) : [];
+		if (!this.disposed && gen === this.includeGen) {
+			this.post({ type: 'transactionWrappers', wrappers });
 		}
 	}
 

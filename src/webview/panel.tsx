@@ -6,7 +6,7 @@ import './styles/panel.css';
 import {
 	readPanelSetting, type FromPanel, type GenerateState, type PanelSettings, type PanelState, type PathState, type ToPanel,
 } from '../core/panelProtocol';
-import { BackendSection, GenerateSection, OptionsSection, PathsSection, WrappersSection } from './panelSections';
+import { BackendSection, GenerateSection, OptionsSection, PathsSection } from './panelSections';
 
 declare function acquireVsCodeApi(): {
 	postMessage(message: FromPanel): void;
@@ -32,7 +32,7 @@ function withSetting<K extends keyof PanelSettings>(state: PanelState, key: K, v
 function App() {
 	const [state, setState] = useState<PanelState>();
 	const [generate, setGenerate] = useState<GenerateState>({ status: 'idle' });
-	const [closed, setClosed] = useState(() => api.getState()?.closed ?? ['options', 'backend', 'wrappers']);
+	const [closed, setClosed] = useState(() => api.getState()?.closed ?? ['options', 'backend']);
 
 	useEffect(() => {
 		const onMessage = ({ data }: MessageEvent<ToPanel>) => {
@@ -74,7 +74,6 @@ function App() {
 		<PathsSection {...fold('paths')} state={state} set={set} send={send} />
 		<OptionsSection {...fold('options')} settings={state.settings} set={set} />
 		<BackendSection {...fold('backend')} settings={state.settings} set={set} send={send} />
-		<WrappersSection {...fold('wrappers')} settings={state.settings} set={set} />
 		<footer className="panel-actions">
 			<button type="button" className="panel-link" onClick={() => send({ type: 'run', action: 'rediscover' })}>
 				<span className="codicon codicon-refresh" aria-hidden="true" />경로 다시 탐색

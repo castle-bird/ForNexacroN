@@ -82,7 +82,7 @@ export function parseXmlDom(text: string): ChildNode[] {
 	return nodes;
 }
 
-/** `.xfdl`의 `<Form>/<Script>` 또는 `.xjs`의 루트 `<Script>` 블록을 추출한다. */
+/** `.xfdl`의 `<Form>/<Script>` `.xadl`의 `<ADL>/<Script>` 또는 `.xjs`의 루트 `<Script>` 블록을 추출한다. */
 export function extractScriptBlock(text: string): ScriptBlock | undefined {
 	const dom = parseXmlDom(text);
 	const scriptEl = findScriptElement(dom);
@@ -304,7 +304,7 @@ function findScriptElement(nodes: readonly ChildNode[]): Element | undefined {
 		if (node.name === 'Script') {
 			return node;
 		}
-		if (node.name === 'FDL' || node.name === 'Form') {
+		if (node.name === 'FDL' || node.name === 'Form' || node.name === 'ADL') {
 			const nested = findScriptElement(node.children);
 			if (nested) {
 				return nested;

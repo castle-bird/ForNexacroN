@@ -3,6 +3,7 @@ import type { LinkToExtension, LinkToWebview } from './links';
 import type { SdkMetaIndex } from './metainfoTypes';
 import type { TablesToExtension, TablesToWebview } from './tablesProtocol';
 import type { ViewSettings } from './viewSettings';
+import type { TransactionWrapper } from './wrappers';
 import type { XcssFile } from './xcss';
 
 export type JsVersion = 'es5' | 'es2015';
@@ -81,6 +82,11 @@ interface IncludesPayload {
 	files: IncludedScriptInfo[];
 }
 
+interface TransactionWrappersPayload {
+	type: 'transactionWrappers';
+	wrappers: TransactionWrapper[];
+}
+
 export interface SignatureInfo {
 	label: string;
 	params: [number, number][];
@@ -113,6 +119,7 @@ export type ToWebview =
 	| MetaInfoPayload
 	| ProjectInfoPayload
 	| IncludesPayload
+	| TransactionWrappersPayload
 	| { type: 'buildStatus'; status: BuildStatus; message?: string }
 	| { type: 'toast'; message: string; error?: boolean };
 

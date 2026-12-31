@@ -1,9 +1,10 @@
 // Layout from ForWebsquare5 2d25d28 (src/core/dataFlow.ts).
 // 화면의 서버 통신 흐름을 ERD 그림으로 만든다: 요청 Dataset → URL → 응답 Dataset.
-import { analyzeFormCalls, parseDatasetBindings, type TransactionWrapperConfig } from './calls';
+import { analyzeFormCalls, parseDatasetBindings } from './calls';
 import { dataObjectSources, formScopes } from './nexacroData';
 import { layoutFlat, occupiedBoxes, snap, snapUp, textCols } from './erdLayout';
 import type { NoteColor, ShapeKind, TableLink, UsedGroup, UsedShape, UsedTables } from './tables';
+import type { TransactionWrapper } from './wrappers';
 
 interface FlowDataset {
 	id: string;
@@ -28,7 +29,7 @@ export interface TransactionFlow {
 export function nexacroDataFlow(
 	xfdlXml: string,
 	script: string,
-	wrappers: readonly TransactionWrapperConfig[] = [],
+	wrappers: readonly TransactionWrapper[] = [],
 	globalDatasets: readonly string[] = [],
 ): TransactionFlow[] {
 	const scopes = formScopes(xfdlXml);

@@ -317,42 +317,6 @@
           ],
           "default": "standard",
           "description": "연결 탭에서 연 MyBatis 매퍼 XML과 .sql 파일의 SQL 색상 표시와 키워드 자동완성에 적용할 방언입니다."
-        },
-        "for-nexacro-n.transactionWrappers": {
-          "type": "array",
-          "default": [],
-          "description": "사내 공통 transaction 래퍼 함수 매핑(예: { \"name\": \"gfnTransaction\", \"svcId\": 0, \"url\": 1, \"inDs\": 2, \"outDs\": 3 })",
-          "items": {
-            "type": "object",
-            "required": [
-              "name",
-              "svcId",
-              "url"
-            ],
-            "properties": {
-              "name": {
-                "type": "string"
-              },
-              "svcId": {
-                "type": "number"
-              },
-              "url": {
-                "type": "number"
-              },
-              "inDs": {
-                "type": "number"
-              },
-              "outDs": {
-                "type": "number"
-              },
-              "args": {
-                "type": "number"
-              },
-              "callback": {
-                "type": "number"
-              }
-            }
-          }
         }
       }
     }

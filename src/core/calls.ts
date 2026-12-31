@@ -1,19 +1,6 @@
-import * as acorn from 'acorn';
-import * as acornLoose from 'acorn-loose';
+import type * as acorn from 'acorn';
+import { calledName, childNodes, isFunction, member, objectFields, parseLooseJs, TRANSACTION_FIELDS, withLocalWrappers, wrapperArgument, type Node, type TransactionField, type TransactionWrapper } from './wrappers';
 import { preprocessXscript, type PreprocessedXscript } from './xscript';
-
-export interface TransactionWrapperConfig {
-	name: string;
-	svcId: number;
-	url: number;
-	inDs?: number;
-	outDs?: number;
-	args?: number;
-	callback?: number;
-	async?: number;
-	dataType?: number;
-	compress?: number;
-}
 
 interface TransactionCall {
 	callee: string;
@@ -87,15 +74,6 @@ export function parseDatasetBindings(raw: string, direction: 'in' | 'out' = 'in'
 	return bindings;
 }
 
-const DEFAULT_TRANSACTION: TransactionWrapperConfig = {
-	name: 'transaction', svcId: 0, url: 1, inDs: 2, outDs: 3, args: 4, callback: 5, async: 6, dataType: 7, compress: 8,
-};
-
-type Node = acorn.AnyNode;
-function member(node?: Node) {
-	if (node?.type === 'MemberExpression' && !node.computed && node.property.type === 'Identifier') { return node.property.name; }
-}
-
 function formPath(node?: Node): string | undefined {
 	if (node?.type === 'ThisExpression') { return ''; }
 	const key = member(node);
@@ -105,32 +83,17 @@ function formPath(node?: Node): string | undefined {
 	}
 }
 
-function parseLooseJs(js: string) {
-	const options = { ecmaVersion: 'latest', sourceType: 'script', allowReturnOutsideFunction: true, locations: true } as const;
-	try { return acorn.parse(js, options); }
-	catch { return acornLoose.parse(js, options); }
-}
-
-function objectFields(node?: Node) {
-	if (node?.type !== 'ObjectExpression') { return undefined; }
-	const fields = new Map<string, Node>();
-	for (const prop of node.properties) {
-		if (prop.type !== 'Property' || prop.computed || prop.kind !== 'init') { return undefined; }
-		const key = prop.key.type === 'Identifier' ? prop.key.name : prop.key.type === 'Literal' ? prop.key.value : undefined;
-		if (typeof key !== 'string') { return undefined; }
-		fields.set(key, prop.value);
-	}
-	return fields;
-}
-
 /** Strings and simple options are read from the AST only. Never execute form expressions. */
 export function analyzeFormCalls(
 	source: string,
-	wrappers: readonly TransactionWrapperConfig[] = [],
+	wrappers: readonly TransactionWrapper[] = [],
 	preprocessed?: PreprocessedXscript,
 ): FormCallAnalysis {
 	const ast = parseLooseJs((preprocessed ?? preprocessXscript(source)).js);
-	const wrapperMap = new Map([DEFAULT_TRANSACTION, ...wrappers].map(spec => [spec.name, spec]));
+	const { local, wrappers: known } = withLocalWrappers(ast, wrappers);
+	/** 이 Script에서 부른 공통 함수와, 이 Script에 정의된 공통 함수 안의 transaction() */
+	const called = new Set<string>();
+	const inner = new Map<TransactionCall, string>();
 	const result: FormCallAnalysis = { transactions: [], popups: [], symbols: [], dataObjects: [], bindings: [] };
 	const { transactions, popups, symbols, dataObjects, bindings } = result;
 	const scopes: Map<string, Node | undefined>[] = [new Map()];
@@ -200,8 +163,8 @@ export function analyzeFormCalls(
 		const { callee, arguments: args, start, end } = node;
 		const receiver = callee.type === 'MemberExpression' ? callee.object : undefined;
 		const name = member(callee);
-		const methodName = callee.type === 'Identifier' ? callee.name : receiver?.type === 'ThisExpression' ? name : undefined;
-		const spec = methodName && wrapperMap.get(methodName);
+		const direct = callee.type === 'Identifier' ? callee.name === 'transaction' : receiver?.type === 'ThisExpression' && name === 'transaction';
+		const wrapper = direct ? undefined : known.get(calledName(node) ?? '');
 		const dynamic: Record<string, string> = {};
 		function read<T>(key: string, arg: Node | undefined, value: T): T {
 			if (arg && value === undefined && literal(arg) !== null && expr(arg) !== 'undefined') { dynamic[key] = expr(arg); }
@@ -212,21 +175,24 @@ export function analyzeFormCalls(
 			const value = literal(arg);
 			return read(key, arg, typeof value === 'boolean' ? value : undefined);
 		};
-		if (spec) {
-			const arg = (index?: number) => index === undefined ? undefined : args[index];
-			const url = arg(spec.url);
-			const dataType = literal(arg(spec.dataType));
+		if (direct || wrapper) {
+			const arg = (field: TransactionField) => wrapper ? wrapperArgument(wrapper.fields[field], node, resolve) : args[TRANSACTION_FIELDS.indexOf(field)];
+			const url = arg('url');
+			const dataType = literal(arg('dataType'));
 			const urlText = str('url', url);
 			const urlTemplate = urlText === undefined ? template(url) : undefined;
-			transactions.push({
-				callee: spec.name, start, end, urlRange: url && { from: url.start, to: url.end },
-				svcId: str('svcId', arg(spec.svcId)), url: urlText, ...urlTemplate && { urlTemplate },
-				inDatasets: str('inDatasets', arg(spec.inDs)), outDatasets: str('outDatasets', arg(spec.outDs)),
-				arguments: str('arguments', arg(spec.args)), callback: str('callback', arg(spec.callback)),
-				async: bool('async', arg(spec.async)), compress: bool('compress', arg(spec.compress)),
-				dataType: read('dataType', arg(spec.dataType), typeof dataType === 'number' ? dataType : undefined),
+			const call: TransactionCall = {
+				callee: wrapper?.name ?? 'transaction', start, end, urlRange: url && { from: url.start, to: url.end },
+				svcId: str('svcId', arg('svcId')), url: urlText, ...urlTemplate && { urlTemplate },
+				inDatasets: str('inDatasets', arg('inDs')), outDatasets: str('outDatasets', arg('outDs')),
+				arguments: str('arguments', arg('args')), callback: str('callback', arg('callback')),
+				async: bool('async', arg('async')), compress: bool('compress', arg('compress')),
+				dataType: read('dataType', arg('dataType'), typeof dataType === 'number' ? dataType : undefined),
 				...Object.keys(dynamic).length && { dynamic },
-			});
+			};
+			transactions.push(call);
+			if (wrapper) { called.add(wrapper.name); }
+			if (handler && urlText === undefined && local.has(handler)) { inner.set(call, handler); }
 		}
 
 		const objectId = formPath(receiver);
@@ -273,8 +239,8 @@ export function analyzeFormCalls(
 	};
 
 	const visit = (node: Node, handler?: string) => {
-		const fn = node.type === 'FunctionDeclaration' || node.type === 'FunctionExpression' || node.type === 'ArrowFunctionExpression';
-		if (fn) {
+		const fn = isFunction(node);
+		if (fn && 'params' in node) {
 			scopes.push(new Map(node.params.filter(p => p.type === 'Identifier').map(p => [p.name, undefined])));
 		}
 		const scope = scopes[scopes.length - 1];
@@ -302,15 +268,13 @@ export function analyzeFormCalls(
 		} else if (node.type === 'CallExpression') {
 			readCall(node, handler);
 		}
-		for (const value of Object.values(node)) {
-			if (Array.isArray(value)) {
-				for (const item of value) { if (item?.type) { visit(item, handler); } }
-			} else if (value?.type) { visit(value, handler); }
-		}
+		for (const child of childNodes(node)) { visit(child, handler); }
 		if (fn) { scopes.pop(); }
 	};
 
 	visit(ast);
+	// 공통 함수를 부른 자리에서 실제 값을 읽었으므로 본문의 `transaction(id, url)`은 뺀다
+	result.transactions = transactions.filter(call => !called.has(inner.get(call) ?? ''));
 	return result;
 }
 

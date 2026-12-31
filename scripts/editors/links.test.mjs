@@ -50,7 +50,8 @@ export default async function (page) {
 				setTimeout(() => window.send({ type: 'linked', kind: msg.kind }));
 			}
 		};
-		window.send({ type: 'linkOptions', sqlDialect: 'oracle', transactionWrappers: [{ name: 'gfnTran', svcId: 0, url: 1, inDs: 2, outDs: 3 }] });
+		window.send({ type: 'linkOptions', sqlDialect: 'oracle' });
+		window.send({ type: 'transactionWrappers', wrappers: [{ name: 'gfnTran', fields: { svcId: [{ arg: 0 }], url: ['svc::', { arg: 1 }], inDs: [{ arg: 2 }], outDs: [{ arg: 3 }] } }] });
 	}, JAVA, XML);
 
 	// 1. 연결 안 한 탭: 흐리게, 이름 추천과 검색 결과에서 연결
@@ -191,7 +192,7 @@ export default async function (page) {
 	await page.click('[data-testid="editor-script"] .cm-content');
 	await chord('End');
 	await page.keyboard.press('Enter');
-	await page.keyboard.type('this.gfnTran("list", "svc::user/list.do", "dsIn=dsSearch", "dsList=out");');
+	await page.keyboard.type('this.gfnTran("list", "user/list.do", "dsIn=dsSearch", "dsList=out");');
 	await page.keyboard.press('Escape');
 	await page.keyboard.press('F12');
 	assert.deepEqual(await sent('openTransaction'), []);
