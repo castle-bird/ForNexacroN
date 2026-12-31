@@ -22,6 +22,7 @@
 - **보조 레이아웃(Multi-Layout)과 Step**: 캔버스 위 Layout 막대에서 보조 레이아웃을 추가하거나 전환해 기존 컴포넌트의 위치·속성 오버라이드를 편집할 수 있습니다. 보조 레이아웃에서는 신규 컴포넌트 삽입·삭제와 상대좌표 연결을 차단하고 상단 안내 배너에서 기본 레이아웃으로 돌아갈 수 있습니다. 기본 Layout에 `stepcount`가 2 이상이면 Step 전환 막대가 나타나며, `positionstep="-1"` 컴포넌트는 모든 Step에 고정 표시됩니다.
 - **Panel과 Fluid Layout**: `<Layout type="horizontal|vertical|table">`과 `Panel`(비소유 `<PanelItem>` 참조)의 흐름·표 배치를 캔버스에 반영합니다. `spacing`·`horizontalgap`·`verticalgap`·정렬·`flexwrap`·`flexgrow`·`flexshrink`·`layoutorder`·`tabletemplate`·`tablecellarea`를 지원하며, Outline이나 캔버스에서 `Panel` 안팎으로 컴포넌트를 끌어 `PanelItem` 연결을 추가·해제·재정렬할 수 있습니다.
 - **컨테이너 이동**: 컴포넌트를 끌어 `Div`·`PopupDiv`·열린 `Tabpage`·`Panel` 안으로 넣거나 바깥으로 뺄 수 있습니다. 이동하면 새 컨테이너 기준으로 좌표와 `BindItem`의 `compid` 경로를 함께 바꿉니다. 컨테이너 경계 밖으로 가려진 자식도 선택하거나 끌 때 윤곽이 표시됩니다.
+- **CSS 보기**: 컴포넌트를 우클릭하면 적용되는 `.xcss` 규칙을 강한 순서로 보여 줍니다. 고르면 원본 파일의 해당 줄을 엽니다. Grid 셀을 고르고 우클릭하면 그 셀의 규칙을 보여 줍니다.
 - **겹친 컴포넌트**: `PopupDiv`도 Design에서 선언된 위치와 순서에 따라 표시합니다. 겹친 곳에 마우스를 올리면 가려진 컴포넌트의 윤곽과 이름이 나타납니다. 이름을 누르면 그 컴포넌트가 선택됩니다. 실제 순서를 바꿀 때는 도구 줄이나 우클릭 메뉴의 **순서**를 쓰거나 Outline에서 끕니다.
 - **글자 고치기**: Button, Static처럼 글자가 있는 컴포넌트를 고르고 Enter를 누르면 캔버스에서 바로 입력합니다.
 - **배지**: 바인딩된 컴포넌트와 이벤트 함수가 연결된 컴포넌트에 작은 점이 표시됩니다.
@@ -107,6 +108,8 @@ Tab은 위쪽 탭 버튼을 클릭해 페이지를 바꿉니다. Tab이나 탭 �
 
 ## Script · Source
 
+VS Code 기본 편집기에서 `.xcss`를 열면 바깥쪽 태그는 XML 색상으로, 스타일 영역은 CSS 색상으로 표시합니다. `-nexa-` 속성도 CSS 속성처럼 강조합니다. 탐색기에는 CSS 아이콘을 표시합니다.
+
 - **이동**: F12 또는 Ctrl+클릭으로 컴포넌트 태그와 `this.Div00.form.Edit00` 같은 참조는 Design의 컴포넌트로, 이벤트 함수와 공통 함수는 정의로, `Base::Popup.xfdl` 같은 주소는 해당 화면으로 이동합니다.
 - **자동완성과 설명**: `this.` 뒤에 현재 화면의 컴포넌트·Dataset ID와 하위 멤버(`this.Grid00.`, `this.Div00.form.`), `set_formatid`/`formatid`의 Format ID를 우선 제안하고, SDK의 속성·메서드·이벤트와 include한 `.xjs` 함수를 함께 제안합니다. 함수의 인자를 입력하는 동안 설명을 보여 줍니다.
 - **JS API 패널**: Script 탭 오른쪽에서 화면에 있는 컴포넌트의 메서드를 찾아 넣습니다. 즐겨찾기를 지원합니다.
@@ -123,7 +126,7 @@ Tab은 위쪽 탭 버튼을 클릭해 페이지를 바꿉니다. Tab이나 탭 �
 
 | 위치 | F12 또는 Ctrl+클릭 |
 | --- | --- |
-| Script의 `this.transaction(...)` 또는 `transactionWrappers`에 등록한 함수의 URL 인자 | 요청을 처리하는 Spring Controller 메서드 |
+| Script의 `this.transaction(...)` 또는 `gfnTransaction` 같은 공통 함수의 URL 인자 | 요청을 처리하는 Spring Controller 메서드 |
 | Mapper 인터페이스의 메서드 또는 인터페이스 이름 | 매퍼 XML의 문 `id` 또는 `namespace` |
 | 매퍼 XML의 문 `id` 또는 `namespace` | Mapper 인터페이스의 메서드 또는 인터페이스 이름 |
 | 연결 파일(Java·XML 등) 안의 클래스·메서드·기호 | VS Code 언어 서버가 찾은 정의(이 화면에 연결된 파일이면 해당 탭으로 이동) |
@@ -134,7 +137,9 @@ Mapper 이동은 연결 탭의 줄 옆 **M** 아이콘과 VS Code 편집기의 C
 
 ## API
 
-Script의 `transaction`(`transactionWrappers`에 등록한 함수와 `nDataType`·GET/POST 판별 포함)과 `DataObject`(`load`·`request` 정적 옵션 포함) 호출을 읽어 왼쪽 **화면 API** 목록에 요청 초안을 만듭니다. 목록·요청·응답 영역 사이의 구분선을 끌어 크기를 조절할 수 있고, **Ctrl+Enter**로 어디서나 바로 전송합니다. `서비스::경로`는 `typedefinition.xml`의 서비스 주소로 풀고, 입력 Dataset은 `:N`/`:A`/`:U` 필터에 맞춰 본문에 넣으며 동적 URL·인자나 찾지 못한 Dataset은 안내로 표시합니다.
+Script의 `transaction`(`gfnTransaction` 같은 공통 함수와 `nDataType`·GET/POST 판별 포함)과 `DataObject`(`load`·`request` 정적 옵션 포함) 호출을 읽어 왼쪽 **화면 API** 목록에 요청 초안을 만듭니다. 목록·요청·응답 영역 사이의 구분선을 끌어 크기를 조절할 수 있고, **Ctrl+Enter**로 어디서나 바로 전송합니다. `서비스::경로`는 `typedefinition.xml`의 서비스 주소로 풀고, 입력 Dataset은 `:N`/`:A`/`:U` 필터에 맞춰 본문에 넣으며 동적 URL·인자나 찾지 못한 Dataset은 안내로 표시합니다.
+
+공통 함수는 설정 없이 자동으로 인식합니다. 함수 이름은 상관없습니다. 프로젝트와 서비스 폴더의 `.js`·`.xjs`·`.xadl`, `typedefinition.xml`에 등록한 모듈, 현재 화면의 Script에서 인자로 받은 URL을 `transaction()`에 넘기는 함수를 찾습니다. 이름이 같으면 화면의 함수, 화면이 `include`한 파일 순서로 우선합니다. 본문에서 URL을 따라갈 수 없으면 `url`, `svcId`, `callback` 같은 인자 이름으로 찾습니다. 요청을 모아 두고 다른 함수에서 보내거나 축소된 `.min.js`에만 있는 함수는 인식하지 못합니다.
 
 - **본문**: `Body`, `Params`, `Headers`, `Cookies` 4개 탭으로 구성되며, SSV·Platform XML·Nexacro JSON은 `Dataset | 원문` 전환으로 표와 원문을 오가며 편집합니다. 형식을 바꾸면 Dataset과 변수를 새 형식으로 옮깁니다. 일반 JSON, XML, 폼, 원문도 보낼 수 있으며 **Dataset 가져오기**에서 열 미리보기와 함께 현재 화면의 Dataset을 넣을 수 있습니다.
 - **응답**: `Body`(Dataset 표·Pretty/SSV 보기·Raw), `Headers`(클릭으로 활성 환경 변수 저장), `Cookies`(파싱된 `Set-Cookie` 표) 3개 탭으로 보여 주며, HTTP 200이어도 `ErrorCode`가 음수면 `ErrorMsg`와 함께 오류로 표시합니다. 본문은 20MB까지 표시하고 더 크면 전체를 파일로 엽니다. 바이너리 형식(`nDataType=1`)은 지원하지 않습니다.
@@ -161,7 +166,7 @@ Nexacro Studio에서 같은 화면을 열어 두면 파일 잠금(`EBUSY`)으로
 
 ## 프로젝트 설정과 Generate
 
-왼쪽 활동 막대의 **ForNexacroN** 아이콘을 누르면 사이드바가 열립니다. 상단에서 **현재 파일**·**전체** Generate와 저장 시 자동 Generate를 바로 실행할 수 있으며, **경로**에서 Tools·SDK(자동 인식 시 요약 행으로 표시)·`.xprj`·Generate 출력 경로를 확인하고 바꿉니다. 편집기·빌드 옵션, 백엔드·프록시, Transaction 래퍼는 평소 접혀 있어 필요할 때 펼쳐 설정합니다. 한 작업 영역에 `.xprj`가 여럿이면 목록에서 고릅니다.
+왼쪽 활동 막대의 **ForNexacroN** 아이콘을 누르면 사이드바가 열립니다. 상단에서 **현재 파일**·**전체** Generate와 저장 시 자동 Generate를 바로 실행할 수 있으며, **경로**에서 Tools·SDK(자동 인식 시 요약 행으로 표시)·`.xprj`·Generate 출력 경로를 확인하고 바꿉니다. 편집기·빌드 옵션, 백엔드·프록시는 평소 접혀 있어 필요할 때 펼쳐 설정합니다. 한 작업 영역에 `.xprj`가 여럿이면 목록에서 고릅니다.
 
 - **현재 파일 Generate**: 편집기에 열린 `.xfdl`, `.xjs`, `.xcss`를 저장한 뒤 그 파일의 결과만 출력 폴더에 넣습니다. VS Code를 켠 뒤 첫 실행은 전체 프로젝트를 빌드하므로 더 오래 걸립니다.
 - **전체 Generate**: 프로젝트 전체 결과를 출력 폴더에 넣습니다. 저장하지 않은 편집은 포함하지 않습니다.
@@ -183,7 +188,6 @@ Nexacro Studio에서 같은 화면을 열어 두면 파일 잠금(`EBUSY`)으로
 | `for-nexacro-n.autoGenerateOnSave` | `.xfdl`, `.xjs`, `.xcss`를 저장할 때 자동으로 Generate |
 | `for-nexacro-n.metaLanguage` | SDK 설명 언어(`KOR`, `ENG`, `JPN`) |
 | `for-nexacro-n.jsVersion` | Script 호환성 검사와 Generate의 기준(`es5`, `es2015`) |
-| `for-nexacro-n.transactionWrappers` | 공통 호출 함수의 이름과 서비스 ID, URL, 입력·출력 Dataset의 인자 위치(0부터 시작) |
 | `for-nexacro-n.backendRoots` | 작업 영역 밖에 있는 서버 소스 폴더 목록 |
 | `for-nexacro-n.sqlDialect` | 연결 탭의 SQL 색상과 키워드 자동완성 방언(`standard`, `oracle`, `mysql`, `mariadb`, `postgresql`, `mssql`, `sqlite`) |
 | `for-nexacro-n.codeThemeCustomizations` | 코드 테마 위에 덮어쓸 색. `[테마 이름]` 안에 넣으면 해당 테마에만 적용 |

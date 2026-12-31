@@ -2,10 +2,14 @@
 
 ## Unreleased
 
+- 컴포넌트 우클릭 메뉴에 **CSS 보기**를 추가했습니다. 적용되는 XCSS 규칙을 강한 순서로 보여 주고, 고르면 원본 파일의 해당 줄을 엽니다. Grid 셀에서도 사용할 수 있습니다.
+- 탐색기에서 `.xcss`에 CSS 아이콘을 표시합니다.
+- VS Code 기본 편집기에서 `.xcss`를 열면 XML 태그와 스타일 영역에 문법 색상을 적용합니다. 스타일 영역은 현재 테마의 CSS 색상을 사용합니다.
 - **Design 탭**에서 `PopupDiv`를 선언된 순서대로 표시합니다. 겹친 곳에 마우스를 올리면 가려진 컴포넌트의 윤곽과 이름이 나타나며, 이름을 눌러 선택할 수 있습니다. 화면을 열 때 프로젝트 XCSS의 색·글꼴·배경과 `ImageViewer`의 로컬 이미지를 불러옵니다.
 - **QuickView**를 다시 열 때 바뀐 파일만 빌드하고, 바뀐 것이 없으면 빌드 없이 바로 엽니다. VS Code 밖에서 바뀐 파일과 저장하지 않은 편집, 되돌린 편집도 찾아 반영합니다. 같은 초에 두 번 저장한 파일이 이전 결과로 남거나, 테마 XCSS만 바꾸면 기본 스타일이 빠지던 문제도 QuickView와 Generate에서 함께 수정했습니다.
-- **프로젝트 설정 · Generate 사이드바**를 추가하고 가독성을 정돈했습니다. 왼쪽 활동 막대의 ForNexacroN 아이콘에서 상단 Generate 버튼과 상태 줄, 자동 인식된 Tools·SDK 요약 행, 접을 수 있는 보조 설정(편집기·빌드 옵션, 백엔드·프록시, Transaction 래퍼)을 한눈에 확인하고 `settings.json`을 열지 않고 바꿀 수 있습니다. 현재 파일이나 전체 프로젝트를 `for-nexacro-n.generatePath` 폴더로 Generate하고 저장할 때 자동으로 실행하며, 출력 폴더의 다른 파일은 지우지 않고 스크립트 문법 오류가 있으면 이전 결과를 유지합니다.
-- **API 탭**을 추가하고 `ForWebsquare5`의 2분할 크기 조절 레이아웃·2구간 목록(`화면 API`·`공용 API`)·400ms 자동 저장·`Ctrl+Enter` 전송·응답 헤더 환경 변수 저장·쿠키 파싱 편집·탭 내부 팝업 UI/UX에 맞췄습니다. Script의 `transaction`(인자 7~9 `nDataType`·GET/POST 판별 및 등록 래퍼 포함)과 `DataObject`(`load`/`request`)에서 초안을 만들고, 빈 Dataset에 가짜 행을 넣지 않으며 `:N`/`:A`/`:U` 전송 필터, SSV `US` 구분 변수·`ErrorCode` 판정, Nexacro JSON 숫자 정밀도·`null` 보존, 쿠키 미리보기 일치를 반영했습니다.
+- **프로젝트 설정 · Generate 사이드바**를 추가하고 가독성을 정돈했습니다. 왼쪽 활동 막대의 ForNexacroN 아이콘에서 상단 Generate 버튼과 상태 줄, 자동 인식된 Tools·SDK 요약 행, 접을 수 있는 보조 설정(편집기·빌드 옵션, 백엔드·프록시)을 한눈에 확인하고 `settings.json`을 열지 않고 바꿀 수 있습니다. 현재 파일이나 전체 프로젝트를 `for-nexacro-n.generatePath` 폴더로 Generate하고 저장할 때 자동으로 실행하며, 출력 폴더의 다른 파일은 지우지 않고 스크립트 문법 오류가 있으면 이전 결과를 유지합니다.
+- `gfnTransaction`처럼 `this.transaction()`을 대신 부르는 **공통 함수를 자동으로 인식**합니다. 함수 이름과 관계없이 프로젝트의 `.js`·`.xjs`·`.xadl`과 등록한 모듈에서 함수 본문을 읽어 서비스 ID, URL(본문에서 붙이는 `svc::` 포함), Dataset, 콜백, 기본값을 찾고 API 탭, ERD, Controller 이동에 사용합니다. 함수 이름과 인자 위치를 직접 넣던 `for-nexacro-n.transactionWrappers` 설정은 제거했습니다.
+- **API 탭**을 추가하고 `ForWebsquare5`의 2분할 크기 조절 레이아웃·2구간 목록(`화면 API`·`공용 API`)·400ms 자동 저장·`Ctrl+Enter` 전송·응답 헤더 환경 변수 저장·쿠키 파싱 편집·탭 내부 팝업 UI/UX에 맞췄습니다. Script의 `transaction`(인자 7~9 `nDataType`·GET/POST 판별 포함)과 `DataObject`(`load`/`request`)에서 초안을 만들고, 빈 Dataset에 가짜 행을 넣지 않으며 `:N`/`:A`/`:U` 전송 필터, SSV `US` 구분 변수·`ErrorCode` 판정, Nexacro JSON 숫자 정밀도·`null` 보존, 쿠키 미리보기 일치를 반영했습니다.
 - **ERD 탭**을 탭 줄 오른쪽 고정 아이콘(`type-hierarchy`)으로 배치했습니다. 화면이 쓰는 테이블, 메모, 도형을 그림으로 잇고, 연결한 MyBatis 매퍼의 SQL에서 테이블·컬럼·조인을 읽어 오거나 화면의 데이터 흐름(요청 Dataset, `transaction`·`DataObject`, 응답 Dataset·Grid·BindItem)을 Nexacro 전용 카드 색으로 그립니다. 캔버스 우상단 버튼으로 PNG 저장과 전체 화면을 실행할 수 있습니다.
 - **연결 파일 언어 서버 연동과 정의 이동**을 확장했습니다. 연결 탭(Java·XML 등)에서 Ctrl+클릭·F12로 정의를 따라갈 때 현재 화면에 연결된 파일이면 해당 탭으로 바로 열고, 아니면 VS Code 편집기에서 엽니다. VS Code 언어 서버의 자동완성·호버·인자 도움말·진단(탭 오류 표시)·Java 붙여넣기 자동 import와 Script·Source Ctrl+호버 밑줄, 앞·뒤 이동 기록을 지원합니다.
 - **SDK 메타정보 활용과 우측 패널 사용성**을 개선했습니다. Palette 기본 크기, `Bind` 대상(`ListView`·`DateRangePicker` 포함), Dataset 컬럼 타입, 속성 복합 열거형(`enuminfo2`·구분자)을 SDK `.info`에서 직접 읽고 `unused`/`deprecated` 메서드·이벤트를 새 제안에서 제외했습니다. 오른쪽 위·아래 패널 탭 순서를 끌어 바꿔 저장하며 Outline·Objects 전환 시 검색어와 선택 상태를 유지합니다.
