@@ -5,7 +5,6 @@ import { toLf } from '../core/mergeText';
 
 const scheme = 'fnx-format';
 const sources = new Map<string, string>();
-let serial = 0;
 
 export function registerFormatDocuments() {
 	return vscode.workspace.registerTextDocumentContentProvider(scheme, {
@@ -13,10 +12,10 @@ export function registerFormatDocuments() {
 	});
 }
 
-async function formatDocument(doc: vscode.TextDocument) {
+async function formatDocument(doc: vscode.TextDocument, given?: vscode.FormattingOptions) {
 	const version = doc.version;
 	const config = vscode.workspace.getConfiguration('editor', doc);
-	const options = { tabSize: config.get<number>('tabSize', 4), insertSpaces: config.get<boolean>('insertSpaces', true) };
+	const options = given ?? { tabSize: config.get<number>('tabSize', 4), insertSpaces: config.get<boolean>('insertSpaces', true) };
 	const run = () => vscode.commands.executeCommand<vscode.TextEdit[] | undefined>('vscode.executeFormatDocumentProvider', doc.uri, options);
 	let edits = await run();
 	if (!edits && doc.uri.scheme === scheme) {
@@ -35,7 +34,8 @@ async function formatDocument(doc: vscode.TextDocument) {
 	return toLf(text);
 }
 
-export async function formatCode(text: string, linked?: vscode.TextDocument) {
+/** options가 없으면 편집기 설정의 들여쓰기를 쓴다 */
+export async function formatCode(text: string, linked?: vscode.TextDocument, options?: vscode.FormattingOptions) {
 	if (linked) {
 		if (toLf(linked.getText()) !== text) { throw new Error('입력이 반영된 뒤 다시 시도해 주세요.'); }
 		if (/\.xml$/i.test(linked.uri.path) && isMapperXml(text)) { return formatMapper(text); }
@@ -43,11 +43,11 @@ export async function formatCode(text: string, linked?: vscode.TextDocument) {
 	}
 	if (!text.trim()) { return text; }
 	const script = prepareScript(toLf(text));
-	const uri = vscode.Uri.from({ scheme, path: '/' + ++serial + '.ts' });
+	const uri = vscode.Uri.from({ scheme, path: `/${crypto.randomUUID()}.ts` });
 	sources.set(uri.path, script.text);
 	try {
 		const doc = await vscode.workspace.openTextDocument(uri);
-		const formatted = script.restore(await formatDocument(doc));
+		const formatted = script.restore(await formatDocument(doc, options));
 		if (formatted === undefined) { throw new Error('코드가 달라질 수 있어 포맷을 적용하지 않았습니다.'); }
 		return formatted;
 	} finally {

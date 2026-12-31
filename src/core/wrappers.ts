@@ -1,7 +1,6 @@
 // 공통 함수(gfnTransaction 등)의 본문을 따라가, 호출한 쪽 인자가 this.transaction()의 어느 값이 되는지 찾는다
-import * as acorn from 'acorn';
-import * as acornLoose from 'acorn-loose';
-import { preprocessXscript } from './xscript';
+import type * as acorn from 'acorn';
+import { childNodes, isFunction, member, objectFields, type Node, type ParsedScripts } from './jsAst';
 
 type Constant = string | number | boolean;
 /** 호출한 쪽의 arg번째 인자. 객체로 받으면 그 안의 key, 비워 두면 fallback */
@@ -17,25 +16,6 @@ export interface TransactionWrapper {
 	name: string;
 	fields: Partial<Record<TransactionField, WrapperPart[]>>;
 }
-
-export type Node = acorn.AnyNode;
-
-export function parseLooseJs(js: string) {
-	const options = { ecmaVersion: 'latest', sourceType: 'script', allowReturnOutsideFunction: true, locations: true } as const;
-	try { return acorn.parse(js, options); }
-	catch { return acornLoose.parse(js, options); }
-}
-
-export function member(node?: Node | null) {
-	if (node?.type === 'MemberExpression' && !node.computed && node.property.type === 'Identifier') { return node.property.name; }
-}
-
-export function childNodes(node: Node): Node[] {
-	return Object.values(node).flatMap(value => (Array.isArray(value) ? value : [value]).filter(item => typeof item?.type === 'string'));
-}
-
-export const isFunction = (node: Node) =>
-	node.type === 'FunctionDeclaration' || node.type === 'FunctionExpression' || node.type === 'ArrowFunctionExpression';
 
 /** `this.ds.load()`처럼 화면 객체의 메서드를 부른 것은 공통 함수가 아니다 */
 export function calledName({ callee }: acorn.CallExpression): string | undefined {
@@ -178,19 +158,6 @@ function readParts(node: Node | null | undefined, scope: FunctionScope, before: 
 	}
 }
 
-/** 정적으로 읽을 수 있는 객체 리터럴의 속성 */
-export function objectFields(node?: Node) {
-	if (node?.type !== 'ObjectExpression') { return undefined; }
-	const fields = new Map<string, Node>();
-	for (const prop of node.properties) {
-		if (prop.type !== 'Property' || prop.computed || prop.kind !== 'init') { return undefined; }
-		const key = prop.key.type === 'Identifier' ? prop.key.name : prop.key.type === 'Literal' ? prop.key.value : undefined;
-		if (typeof key !== 'string') { return undefined; }
-		fields.set(key, prop.value);
-	}
-	return fields;
-}
-
 const literalNode = (value: Constant, { start, end }: acorn.Node): Node => ({ type: 'Literal', value, start, end } as acorn.Literal);
 
 /** 공통 함수를 부른 식에서 transaction()의 한 값에 해당하는 식을 만든다. 인자 하나면 원문의 그 식이다 */
@@ -275,31 +242,19 @@ export function withLocalWrappers(ast: Node, known: readonly TransactionWrapper[
 	return { local: new Set(local.map(item => item.name)), wrappers: new Map([...names, ...local.map(item => [item.name, item] as const)]) };
 }
 
-/** 표준 JS로 바로 읽히면 느린 타입 표기 처리를 건너뛴다 */
-function parseCommon(source: string): Node {
-	try {
-		return acorn.parse(source.replace(/^[ \t]*include[ \t]+(["'])[^"'\r\n]+\1[ \t]*;?/gm, ''), { ecmaVersion: 'latest', sourceType: 'script', allowReturnOutsideFunction: true });
-	} catch {
-		return parseLooseJs(preprocessXscript(source).js);
-	}
-}
-
-/** 공통 스크립트마다 그 안에 있는 공통 함수. pause는 큰 프로젝트에서 다른 일이 멈추지 않게 파일 사이에 쉰다 */
-export async function findTransactionWrappers(sources: readonly string[], pause?: () => Promise<void>): Promise<TransactionWrapper[][]> {
-	const found = sources.map(() => new Map<string, TransactionWrapper>());
+/** 공통 스크립트마다 그 안에 있는 공통 함수 */
+export async function findTransactionWrappers(scripts: ParsedScripts): Promise<TransactionWrapper[][]> {
+	const found = scripts.texts.map(() => new Map<string, TransactionWrapper>());
 	const known = new Map<string, TransactionWrapper>();
 	const parsed = new Map<number, ScopedCall[]>();
 	// 원문에서 이 이름을 부르는 스크립트만 해석한다. 다른 파일의 공통 함수를 다시 감싼 함수도 찾는다
 	for (let names = ['transaction']; names.length;) {
 		const pattern = new RegExp(`(?:${names.map(name => name.replace(/\$/g, '\\$&')).join('|')})\\s*\\(`);
 		const fresh = new Set<string>();
-		for (const [index, source] of sources.entries()) {
+		for (const [index, source] of scripts.texts.entries()) {
 			if (!pattern.test(source)) { continue; }
 			let calls = parsed.get(index);
-			if (!calls) {
-				await pause?.();
-				parsed.set(index, calls = scopedCalls(parseCommon(source)));
-			}
+			if (!calls) { parsed.set(index, calls = scopedCalls(await scripts.ast(index))); }
 			for (const wrapper of wrappersIn(calls, known)) {
 				if (found[index].has(wrapper.name)) { continue; }
 				found[index].set(wrapper.name, wrapper);

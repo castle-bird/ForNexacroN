@@ -1,6 +1,7 @@
 import { forwardRef, useEffect, useImperativeHandle, useRef } from 'react';
 import { autocompletion, startCompletion } from '@codemirror/autocomplete';
 import { isolateHistory, redo, undo } from '@codemirror/commands';
+import { lintGutter } from '@codemirror/lint';
 import { baseExtensions } from './baseExtensions';
 import { EditorSymbols } from '../ui/symbolPicker';
 import type { TextEditPlan } from '../../core/xfdl';
@@ -10,8 +11,9 @@ import { EditorView } from '@codemirror/view';
 import type { SdkMetaIndex } from '../../core/metainfoTypes';
 import type { IncludedScriptInfo, JsVersion, ToExtension, ToWebview } from '../../core/protocol';
 import { scriptDefinition, sourceDefinition } from '../../core/definition';
-import { planMinimalReplace } from '../../core/xfdl';
-import { createSourceCompletion } from './completions';
+import { createSourceCompletion } from './sourceCompletion';
+import { skipExistingCloseTag, xmlHover, xmlLint } from './xmlSupport';
+import { changesTo } from './changeModel';
 import { definitionKeys } from './definitions';
 import { scriptExtensions } from './scriptExtensions';
 
@@ -38,6 +40,20 @@ interface CodeEditorProps {
 }
 
 let globalRequestId = 0;
+
+/** 밖에서 바뀐 글을 보여 준다. 되돌리기 기록에 남기지 않고, 문서로 다시 보내지도 않는다 */
+function showExternal(view: EditorView, sync: { remote: boolean }, value: string) {
+	const changes = changesTo(view.state.doc.toString(), value.replace(/\r\n/g, '\n'));
+	if (!changes.length) {
+		return;
+	}
+	sync.remote = true;
+	try {
+		view.dispatch({ changes, annotations: Transaction.addToHistory.of(false) });
+	} finally {
+		sync.remote = false;
+	}
+}
 
 export const CodeEditor = forwardRef<CodeEditorHandle, CodeEditorProps>(function CodeEditor(
 	{ mode, value, version, readOnly = false, jsVersion, meta, includes, formXml, post, onDefinition, onDraft },
@@ -122,26 +138,6 @@ export const CodeEditor = forwardRef<CodeEditorHandle, CodeEditorProps>(function
 		if (!container) {
 			return;
 		}
-		const applyExternal = (view: EditorView, nextValue: string, nextVersion: number) => {
-			const s = syncRef.current;
-			s.base = nextVersion;
-			const current = view.state.doc.toString();
-			const normalizedNext = nextValue.replace(/\r\n/g, '\n');
-			const diff = planMinimalReplace(current, normalizedNext);
-			if (!diff) {
-				return;
-			}
-			s.remote = true;
-			try {
-				view.dispatch({
-					changes: { from: diff.start, to: diff.end, insert: diff.text },
-					annotations: Transaction.addToHistory.of(false),
-				});
-			} finally {
-				s.remote = false;
-			}
-		};
-
 		const sendText = (nextText: string) => {
 			const requestId = ++globalRequestId;
 			syncRef.current.inFlightId = requestId;
@@ -200,6 +196,10 @@ export const CodeEditor = forwardRef<CodeEditorHandle, CodeEditorProps>(function
 		if (mode === 'source') {
 			extensions.push(
 				xml(),
+				skipExistingCloseTag,
+				xmlLint,
+				lintGutter(),
+				xmlHover(() => metaRef.current),
 				autocompletion({
 					activateOnTyping: true,
 					activateOnTypingDelay: 0,
@@ -259,7 +259,8 @@ export const CodeEditor = forwardRef<CodeEditorHandle, CodeEditorProps>(function
 				if (s.pendingExternal) {
 					const ext = s.pendingExternal;
 					s.pendingExternal = undefined;
-					applyExternal(view, ext.value, ext.version);
+					s.base = ext.version;
+					showExternal(view, s, ext.value);
 				}
 				return;
 			}
@@ -275,7 +276,8 @@ export const CodeEditor = forwardRef<CodeEditorHandle, CodeEditorProps>(function
 				// The acknowledgement can arrive before the matching document snapshot.
 				onDraft?.({ text: view.state.doc.toString(), version: data.version });
 				if (ext && ext.version > s.base) {
-					applyExternal(view, ext.value, ext.version);
+					s.base = ext.version;
+					showExternal(view, s, ext.value);
 				}
 			}
 		};
@@ -313,21 +315,7 @@ export const CodeEditor = forwardRef<CodeEditorHandle, CodeEditorProps>(function
 			return;
 		}
 		s.base = version;
-		const current = view.state.doc.toString();
-		const normalizedNext = value.replace(/\r\n/g, '\n');
-		const diff = planMinimalReplace(current, normalizedNext);
-		if (!diff) {
-			return;
-		}
-		s.remote = true;
-		try {
-			view.dispatch({
-				changes: { from: diff.start, to: diff.end, insert: diff.text },
-				annotations: Transaction.addToHistory.of(false),
-			});
-		} finally {
-			s.remote = false;
-		}
+		showExternal(view, s, value);
 	}, [value, version]);
 
 	return <div className="fnx-cm-host code-editor" ref={hostRef} data-testid={`editor-${mode}`}><EditorSymbols editor={viewRef} file={mode} /></div>;

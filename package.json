@@ -94,7 +94,11 @@
         ],
         "extensions": [
           ".xjs"
-        ]
+        ],
+        "icon": {
+          "light": "./media/icons/xjs-light.svg",
+          "dark": "./media/icons/xjs-dark.svg"
+        }
       },
       {
         "id": "xcss",
@@ -147,6 +151,38 @@
         "embeddedLanguages": {
           "meta.embedded.block.css": "css"
         }
+      },
+      {
+        "language": "xjs",
+        "scopeName": "text.xml.nexacro",
+        "path": "./media/syntaxes/nexacro.tmLanguage.json",
+        "embeddedLanguages": {
+          "meta.embedded.block.javascript": "javascript"
+        }
+      },
+      {
+        "language": "xadl",
+        "scopeName": "text.xml.nexacro",
+        "path": "./media/syntaxes/nexacro.tmLanguage.json",
+        "embeddedLanguages": {
+          "meta.embedded.block.javascript": "javascript"
+        }
+      },
+      {
+        "language": "xfdl",
+        "scopeName": "text.xml.nexacro",
+        "path": "./media/syntaxes/nexacro.tmLanguage.json",
+        "embeddedLanguages": {
+          "meta.embedded.block.javascript": "javascript"
+        }
+      },
+      {
+        "language": "xprj",
+        "scopeName": "text.xml.nexacro",
+        "path": "./media/syntaxes/nexacro.tmLanguage.json",
+        "embeddedLanguages": {
+          "meta.embedded.block.javascript": "javascript"
+        }
       }
     ],
     "customEditors": [
@@ -173,6 +209,12 @@
         "key": "ctrl+shift+o",
         "mac": "cmd+shift+o",
         "when": "activeCustomEditorId == for-nexacro-n.designer"
+      },
+      {
+        "command": "editor.action.formatDocument",
+        "key": "ctrl+alt+l",
+        "mac": "cmd+alt+l",
+        "when": "editorTextFocus && !editorReadonly && editorLangId == xjs"
       }
     ],
     "commands": [
@@ -207,6 +249,11 @@
         "category": "ForNexacroN"
       },
       {
+        "command": "for-nexacro-n.createScript",
+        "title": "새 Nexacro N 스크립트(.xjs)...",
+        "category": "ForNexacroN"
+      },
+      {
         "command": "for-nexacro-n.openProjectPanel",
         "title": "프로젝트 설정 열기",
         "category": "ForNexacroN"
@@ -228,6 +275,11 @@
           "command": "for-nexacro-n.createForm",
           "when": "explorerResourceIsFolder && resourceScheme == file && isWorkspaceTrusted",
           "group": "navigation@20"
+        },
+        {
+          "command": "for-nexacro-n.createScript",
+          "when": "explorerResourceIsFolder && resourceScheme == file && isWorkspaceTrusted",
+          "group": "navigation@21"
         }
       ]
     },
@@ -395,6 +447,7 @@
     "react": "^19.3.0",
     "react-dom": "^19.3.0",
     "react-resizable-panels": "^4.28.2",
+    "saxes": "^6.0.0",
     "tldts": "^7.6.10",
     "zustand": "^5.0.15"
   }

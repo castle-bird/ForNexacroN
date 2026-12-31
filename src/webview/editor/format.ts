@@ -1,10 +1,10 @@
 import { isolateHistory } from '@codemirror/commands';
 import { type EditorView, ViewPlugin } from '@codemirror/view';
 import type { EditorTarget, ToWebview } from '../../core/protocol';
-import { planMinimalReplace } from '../../core/xfdl';
 import { planXfdlFormat } from '../../core/xfdlFormat';
 import { notify } from '../store';
 import { post } from '../host';
+import { changesTo } from './changeModel';
 
 let serial = 0;
 
@@ -33,9 +33,9 @@ export function format(target: EditorTarget) {
 			pending = undefined;
 			if (view.state.doc !== doc || view.state.readOnly) { return notify('문서가 바뀌어 포맷을 취소했습니다.'); }
 			if (data.text === undefined) { return notify(data.error ?? '포맷하지 못했습니다.', true); }
-			const edit = planMinimalReplace(doc.toString(), data.text);
-			if (edit) {
-				view.dispatch({ changes: { from: edit.start, to: edit.end, insert: edit.text }, annotations: isolateHistory.of('full'), userEvent: 'format' });
+			const changes = changesTo(doc.toString(), data.text);
+			if (changes.length) {
+				view.dispatch({ changes, annotations: isolateHistory.of('full'), userEvent: 'format' });
 			}
 		};
 		window.addEventListener('formatKey', run);

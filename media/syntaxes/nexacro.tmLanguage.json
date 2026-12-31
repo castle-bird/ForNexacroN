@@ -1,0 +1,38 @@
+{
+  "name": "Nexacro XML",
+  "scopeName": "text.xml.nexacro",
+  "patterns": [
+    {
+      "comment": "Script of .xjs, .xadl and .xfdl. Parameter types such as obj:nexacro.Button are TypeScript.",
+      "begin": "<!\\[CDATA\\[",
+      "end": "\\]\\]>",
+      "beginCaptures": {
+        "0": {
+          "name": "punctuation.definition.string.begin.xml"
+        }
+      },
+      "endCaptures": {
+        "0": {
+          "name": "punctuation.definition.string.end.xml"
+        }
+      },
+      "contentName": "meta.embedded.block.javascript",
+      "patterns": [
+        {
+          "match": "\\b(include)(?=\\s+[\"'])",
+          "captures": {
+            "1": {
+              "name": "keyword.control.import.ts"
+            }
+          }
+        },
+        {
+          "include": "source.ts"
+        }
+      ]
+    },
+    {
+      "include": "text.xml"
+    }
+  ]
+}

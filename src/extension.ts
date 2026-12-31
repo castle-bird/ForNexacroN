@@ -10,6 +10,7 @@ import { ProjectPanelProvider, renderWebview } from './vscode/projectPanel';
 import { ScreenSession, VIEW_TYPE } from './vscode/screenSession';
 import { registerSetupCommands } from './vscode/setup';
 import { ViewSettingsStore } from './vscode/viewSettings';
+import { registerXjsLanguage } from './vscode/xjsLanguage';
 import { registerXjsSupport } from './vscode/xjsSupport';
 
 const sessions = new Set<ScreenSession>();
@@ -27,6 +28,7 @@ export function activate(context: vscode.ExtensionContext): void {
 		projectPanel.refresh(true);
 	});
 	registerXjsSupport(context);
+	registerXjsLanguage(context);
 	registerCodeTheme(context, message => {
 		for (const session of sessions) { session.post(message); }
 	});

@@ -12,12 +12,17 @@ export type BuildStatus = 'idle' | 'building' | 'ready' | 'failed' | 'blocked';
 export interface IncludedScriptInfo {
 	specifier: string;
 	resolvedPath?: string;
-	symbols: Array<{
-		name: string;
-		params: string[];
-		doc: string;
-		line: number;
-	}>;
+	symbols: ScriptSymbolInfo[];
+}
+
+export interface ScriptSymbolInfo {
+	name: string;
+	params: string[];
+	/** JSDoc 전체 */
+	doc: string;
+	line: number;
+	/** `this.` 없이 부르는 전역 함수 */
+	global?: boolean;
 }
 
 export interface DatasetSummary {
@@ -121,7 +126,9 @@ export type ToWebview =
 	| IncludesPayload
 	| TransactionWrappersPayload
 	| { type: 'buildStatus'; status: BuildStatus; message?: string }
-	| { type: 'toast'; message: string; error?: boolean };
+	| { type: 'toast'; message: string; error?: boolean }
+	/** Answer to `paste`. Without a clip the clipboard holds something else. */
+	| { type: 'clip'; clip?: string };
 
 /** Entries of the settings menu that VS Code shows: pickers, the setup and its own settings. */
 export type SettingItem = 'setup' | 'codeTheme' | 'importCodeTheme' | 'themeColors' | 'sqlDialect' | 'all';
@@ -138,6 +145,9 @@ export type ToExtension =
 	| { type: 'ready' }
 	| { type: 'setCode'; requestId: number; target: 'source' | 'script'; version: number; text: string }
 	| { type: 'openInclude'; specifier: string; line?: number }
+	/** `text` is for other programs. `clip` is what a screen needs to paste it, and the host does not read it. */
+	| { type: 'copy'; text: string; clip: string }
+	| { type: 'paste' }
 	| { type: 'openQuickView' }
 	/** Mouse back and forward past the ends of the tab history move through the history of VS Code. */
 	| { type: 'navigate'; back: boolean }

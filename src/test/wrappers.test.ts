@@ -3,8 +3,10 @@ import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { analyzeFormCalls } from '../core/calls';
+import { ParsedScripts } from '../core/jsAst';
 import { findTransactionWrappers } from '../core/wrappers';
-import { projectWrappers } from '../project/commonScripts';
+import { chooseWrappers, loadCommonScripts, withCommonSymbols } from '../project/commonScripts';
+import { readIncludes } from '../project/includes';
 import { loadNexacroProject } from '../project/xprj';
 
 const COMMON = `
@@ -21,7 +23,7 @@ pForm.gfnTransaction = function (strSvcId, strSvcUrl, inData, outData, strArg, c
 	strArg = strArg + " lang=ko";
 	this.transaction(JSON.stringify(svcid), strUrl, inData, outData, strArg, "gfnCallback", isAsync, nType, false);
 };`;
-const find = async (...common: string[]) => (await findTransactionWrappers(common)).flat();
+const find = async (...common: string[]) => (await findTransactionWrappers(new ParsedScripts(common))).flat();
 const calls = async (script: string, ...common: string[]) => analyzeFormCalls(script, await find(...common)).transactions;
 
 suite('common transaction functions', () => {
@@ -99,12 +101,23 @@ suite('common transaction functions', () => {
 			await write('nexacrolib/component/My.json', '{ "scripts": ["My/my.js"] }');
 			await write('nexacrolib/component/My/my.js', define('gfnModule', 'module/'));
 			const project = await loadNexacroProject(path.join(root, 'App.xprj'));
-			const names = async (first: string[] = []) => Object.fromEntries((await projectWrappers(project, undefined, first)).map(({ name, fields }) => [name, fields.url![0]]));
+			const names = async (first: string[] = []) => Object.fromEntries(chooseWrappers(await loadCommonScripts(project), first.map(resolvedPath => ({ specifier: '', resolvedPath, symbols: [] }))).map(({ name, fields }) => [name, fields.url![0]]));
 			const all = { gfnApp: 'app/', gfnExt: 'ext/', gfnModule: 'module/', gfnWork: 'work/', send: 'plain/' };
 			assert.deepEqual(await names(), { ...all, gfnSame: 'a/' });
 			assert.deepEqual(await names([path.join(root, 'lib', 'b.xjs')]), { ...all, gfnSame: 'b/' });
 			await write('lib/a.xjs', xjs(define('gfnSame', 'changed/')));
 			assert.deepEqual(await names(), { ...all, gfnSame: 'changed/' });
+
+			// include한 파일은 다시 include한 파일까지 읽고, 나머지는 Form.prototype과 .js의 전역 함수만 보인다
+			await write('../ext/c.xjs', xjs('include "ext::e.xjs";\ninclude "ext::gone.xjs";\nthis.gfnDeep = function() {};'));
+			await write('../ext/e.xjs', xjs('include "ext::c.xjs";\n/** 끝 */\nthis.gfnEnd = function(a) {};\nnexacro.Form.prototype.gfnProto = function() {};'));
+			await write('script/plain.js', '/** 전역 */\nfunction toDate(v) {}\n(function() { var p = nexacro.Form.prototype;\np.gfnAll = function(x) {}; function hidden() {} })();');
+			const includes = await readIncludes(project, 'include "ext::c.xjs";');
+			assert.deepEqual(includes.map(file => [file.specifier, !!file.resolvedPath, file.symbols.map(symbol => symbol.name)]),
+				[['ext::c.xjs', true, ['gfnDeep']], ['ext::e.xjs', true, ['gfnEnd']], ['ext::gone.xjs', false, []]]);
+			assert.deepEqual(withCommonSymbols(includes, await loadCommonScripts(project)).flatMap(file => file.symbols.map(symbol => [file.specifier, symbol.name, symbol.line, symbol.global])), [
+				['ext::c.xjs', 'gfnDeep', 3, undefined], ['ext::e.xjs', 'gfnEnd', 3, undefined], ['ext::e.xjs', 'gfnProto', 4, undefined],
+				['script/plain.js', 'toDate', 2, true], ['script/plain.js', 'gfnAll', 4, undefined]]);
 		} finally {
 			await rm(dir, { recursive: true, force: true });
 		}

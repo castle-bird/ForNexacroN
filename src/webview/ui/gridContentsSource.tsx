@@ -7,7 +7,7 @@ import type { SdkMetaIndex } from '../../core/metainfoTypes';
 import { planXfdlFormat } from '../../core/xfdlFormat';
 import { gridControls } from '../design/propertyModel';
 import { baseExtensions } from '../editor/baseExtensions';
-import { createSourceCompletion } from '../editor/completions';
+import { createSourceCompletion } from '../editor/sourceCompletion';
 import { useEditorStore } from '../store';
 
 /** The draft is not a file, so the host has no Git base or formatter for it. */

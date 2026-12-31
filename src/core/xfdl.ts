@@ -53,6 +53,9 @@ export function newFormXml(name: string, width: number, height: number, screenId
 }
 
 /** UTF-8 BOM이 있으면 제거한 문자열을 반환한다. */
+/** 빈 `.xjs`. 바깥 태그가 없으면 nexacrodeploy가 빌드하지 못한다 */
+export const newScriptXml = () => '\ufeff' + ['<?xml version="1.0" encoding="utf-8"?>', '<Script type="xscript5.1"><![CDATA[', '', ']]></Script>', ''].join('\r\n');
+
 export function stripBom(text: string): string {
 	return text.charCodeAt(0) === 0xfeff ? text.slice(1) : text;
 }

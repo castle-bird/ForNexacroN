@@ -1,13 +1,25 @@
 import { readFile, stat } from 'node:fs/promises';
 import path from 'node:path';
+import { commonSymbols } from '../core/commonSymbols';
+import { ParsedScripts } from '../core/jsAst';
+import type { IncludedScriptInfo, ScriptSymbolInfo } from '../core/protocol';
 import { findTransactionWrappers, type TransactionWrapper } from '../core/wrappers';
 import { extractScriptBlock, stripBom } from '../core/xfdl';
 import { skipSource } from './deploy';
 import { scanTree } from './fileTree';
 import { mapLimit } from './mapLimit';
-import { isWithinDir, type NexacroProject } from './xprj';
+import { isWithinDir, reverseServiceUri, type NexacroProject } from './xprj';
 
-interface CommonFile { file: string; wrappers: TransactionWrapper[] }
+/** 공통 스크립트 하나에서 찾은 것 */
+export interface CommonFile {
+	file: string;
+	/** 서비스 주소. 서비스 폴더 밖이면 프로젝트 기준 경로 */
+	specifier: string;
+	/** this.transaction()을 대신 부르는 함수 */
+	wrappers: TransactionWrapper[];
+	/** include하지 않아도 부를 수 있는 함수 */
+	symbols: ScriptSymbolInfo[];
+}
 
 /** 빌드 결과(`a.xfdl.js`)와 축소 번들은 뺀다 */
 const isCommon = (name: string) => /\.(?:js|xjs|xadl)$/i.test(name) && !/\.(?:xfdl|xjs|xadl|xml|min)\.js$/i.test(name);
@@ -31,7 +43,9 @@ async function scanScripts(project: NexacroProject, nexacrolibPath?: string): Pr
 		for (const url of library ? project.modules : []) {
 			const manifest = path.resolve(library!, 'component', url);
 			try {
-				const { scripts } = JSON.parse(stripBom(await readFile(manifest, 'utf8'))) as { scripts?: string[] };
+				const { scripts, objInfo } = JSON.parse(stripBom(await readFile(manifest, 'utf8'))) as { scripts?: string[]; objInfo?: string[] };
+				// 컴포넌트를 담은 모듈은 엔진이라 크기만 하고 공통 함수가 없다
+				if (objInfo?.length) { continue; }
 				for (const script of scripts ?? []) {
 					const file = path.resolve(path.dirname(manifest), script);
 					const { size, mtimeMs } = await stat(file);
@@ -47,31 +61,57 @@ async function scanScripts(project: NexacroProject, nexacrolibPath?: string): Pr
 
 const cache = new Map<string, { stamp: string; files: Promise<CommonFile[]> }>();
 
-async function readFiles(files: readonly string[]): Promise<CommonFile[]> {
-	const sources = await mapLimit(files, 32, async file => {
+async function readFiles(project: NexacroProject, files: readonly string[]): Promise<CommonFile[]> {
+	const isJs = (file: string) => /\.js$/i.test(file);
+	const texts = await mapLimit(files, 32, async file => {
 		const text = stripBom(await readFile(file, 'utf8').catch(() => ''));
-		return /\.js$/i.test(file) ? text : extractScriptBlock(text)?.text ?? '';
+		return isJs(file) ? text : extractScriptBlock(text)?.text ?? '';
 	});
-	const found = await findTransactionWrappers(sources, () => new Promise(resolve => setImmediate(resolve)));
-	return found.map((wrappers, index) => ({ file: files[index], wrappers })).filter(({ wrappers }) => wrappers.length);
+	const scripts = new ParsedScripts(texts, () => new Promise(resolve => setImmediate(resolve)));
+	const wrappers = await findTransactionWrappers(scripts);
+	const found: CommonFile[] = [];
+	for (const [index, file] of files.entries()) {
+		const text = texts[index];
+		const symbols = isJs(file) || /\.prototype\b/.test(text) ? commonSymbols(await scripts.ast(index), text, isJs(file)) : [];
+		if (wrappers[index].length || symbols.length) {
+			const specifier = reverseServiceUri(project, file) ?? path.relative(project.rootDir, file).replaceAll(path.sep, '/');
+			found.push({ file, specifier, wrappers: wrappers[index], symbols });
+		}
+	}
+	return found;
 }
 
-/** 화면에서 쓸, this.transaction()을 대신 부르는 공통 함수. 이름이 같으면 화면이 include한 파일의 것을 쓴다 */
-export async function projectWrappers(project: NexacroProject, nexacrolibPath: string | undefined, included: readonly string[]): Promise<TransactionWrapper[]> {
+/** 프로젝트의 공통 스크립트. 여러 화면이 같이 열려도 바뀐 파일이 없으면 다시 읽지 않는다 */
+export async function loadCommonScripts(project: NexacroProject, nexacrolibPath?: string): Promise<CommonFile[]> {
 	const scripts = await scanScripts(project, nexacrolibPath);
 	const files = [...scripts.keys()].sort((a, b) => a.localeCompare(b));
 	const stamp = files.map(file => file + scripts.get(file)).join('\0');
-	// 여러 화면이 같이 열려도 바뀐 파일이 없으면 다시 읽지 않는다
 	let cached = cache.get(project.xprjPath);
 	if (cached?.stamp !== stamp) {
-		cached = { stamp, files: readFiles(files) };
+		cached = { stamp, files: readFiles(project, files) };
 		cache.set(project.xprjPath, cached);
 	}
-	const found = await cached.files;
-	const own = (item: CommonFile) => included.includes(item.file);
+	return cached.files;
+}
+
+/** 화면에서 쓸 공통 함수. 이름이 같으면 화면이 include한 파일의 것을 쓴다 */
+export function chooseWrappers(files: readonly CommonFile[], includes: readonly IncludedScriptInfo[]): TransactionWrapper[] {
+	const own = ({ file }: CommonFile) => includes.some(({ resolvedPath }) => resolvedPath === file);
 	const wrappers = new Map<string, TransactionWrapper>();
-	for (const item of [...found.filter(own), ...found.filter(file => !own(file))].flatMap(file => file.wrappers)) {
+	for (const item of [...files.filter(own), ...files.filter(file => !own(file))].flatMap(file => file.wrappers)) {
 		if (!wrappers.has(item.name)) { wrappers.set(item.name, item); }
 	}
 	return [...wrappers.values()];
+}
+
+/** include한 파일 뒤에, include하지 않아도 부를 수 있는 함수의 파일을 잇는다 */
+export function withCommonSymbols(includes: readonly IncludedScriptInfo[], files: readonly CommonFile[]): IncludedScriptInfo[] {
+	const common = new Map(files.filter(({ symbols }) => symbols.length).map(item => [item.file, item]));
+	const merged = includes.map(item => {
+		const extra = item.resolvedPath && common.get(item.resolvedPath);
+		if (!extra) { return item; }
+		common.delete(extra.file);
+		return { ...item, symbols: [...item.symbols, ...extra.symbols.filter(({ name }) => !item.symbols.some(symbol => symbol.name === name))] };
+	});
+	return [...merged, ...[...common.values()].map(({ file, specifier, symbols }) => ({ specifier, resolvedPath: file, symbols }))];
 }

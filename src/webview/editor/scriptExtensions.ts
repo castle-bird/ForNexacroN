@@ -5,9 +5,12 @@ import type { Extension } from '@codemirror/state';
 import { hoverTooltip } from '@codemirror/view';
 import type { SdkMetaIndex } from '../../core/metainfoTypes';
 import type { IncludedScriptInfo, JsVersion, ToExtension } from '../../core/protocol';
+import { scriptCompletions } from '../../core/scriptCompletion';
+import { scriptHover, scriptSignature } from '../../core/scriptHelp';
+import type { ScriptScope } from '../../core/scriptScope';
 import { lintXscript, preprocessXscript } from '../../core/xscript';
-import { createScriptCompletion, resolveScriptHover } from './completions';
-import { scriptSignature } from './scriptSignature';
+import { helpDom } from './helpDom';
+import { signatureHelp } from './signatureHelp';
 import { transactionLinks } from './transactionLinks';
 
 export function scriptExtensions(
@@ -17,11 +20,13 @@ export function scriptExtensions(
 	getJsVersion: () => JsVersion,
 	post: (msg: ToExtension) => void,
 ): Extension[] {
+	const scope = (): ScriptScope => ({ meta: getMeta(), includes: getIncludes(), formXml: getFormXml() });
 	return [
 		javascript({ typescript: true }),
 		transactionLinks(post),
 		lintGutter(),
-		scriptSignature(getMeta, getIncludes),
+		signatureHelp((view, pos) => scriptSignature(view.state.doc.toString(), pos, scope()),
+			(_, text) => Object.assign(document.createElement('div'), { className: 'ws-doc-desc', textContent: text })),
 		linter((view) => {
 			const code = view.state.doc.toString();
 			const pre = preprocessXscript(code);
@@ -49,18 +54,11 @@ export function scriptExtensions(
 		autocompletion({
 			activateOnTyping: true,
 			activateOnTypingDelay: 0,
-			override: [createScriptCompletion(getMeta, getIncludes, getFormXml)],
+			override: [context => scriptCompletions(context.state.doc.toString(), context.pos, scope(), context.explicit) ?? null],
 		}),
 		hoverTooltip((view, pos) => {
-			const line = view.state.doc.lineAt(pos);
-			return resolveScriptHover(
-				line.text,
-				line.from,
-				pos,
-				getMeta(),
-				getIncludes(),
-				getFormXml(),
-			);
+			const help = scriptHover(view.state.doc.toString(), pos, scope());
+			return help ? { pos: help.from, end: help.to, above: true, create: () => ({ dom: helpDom(help) }) } : null;
 		}),
 	];
 }

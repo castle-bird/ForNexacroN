@@ -1,12 +1,12 @@
 import { readFile } from 'node:fs/promises';
 import * as vscode from 'vscode';
-import { analyzeFormCalls } from '../core/calls';
 import type { IncludedScriptInfo, ToWebview } from '../core/protocol';
 import { extractScriptBlock } from '../core/xfdl';
 import { parseXcss, type XcssFile } from '../core/xcss';
 import { preprocessXscript } from '../core/xscript';
 import { designImageReferences, readDesignImages } from '../project/designImages';
-import { projectWrappers } from '../project/commonScripts';
+import { chooseWrappers, loadCommonScripts, withCommonSymbols, type CommonFile } from '../project/commonScripts';
+import { readIncludes } from '../project/includes';
 import { loadSdkMetaIndex } from '../project/metainfo';
 import {
 	loadNexacroProject,
@@ -17,6 +17,7 @@ import {
 } from '../project/xprj';
 import type { DeployController } from './deploy';
 import { getEditorSettings, getMetaCacheDir, pickProjectRoot, resolveInstall } from './setup';
+import { symbolPosition } from './symbolPosition';
 
 export class ScreenResources {
 	project?: NexacroProject;
@@ -29,6 +30,10 @@ export class ScreenResources {
 	private styles: XcssFile[] = [];
 	private lastIncludeKey = '';
 	private nexacrolibPath?: string;
+	/** 마지막으로 찾은 프로젝트의 공통 스크립트 */
+	private common: CommonFile[] = [];
+	/** 웹뷰에 보낸 파일 목록 */
+	private scripts: IncludedScriptInfo[] = [];
 
 	constructor(
 		private readonly context: vscode.ExtensionContext,
@@ -56,6 +61,9 @@ export class ScreenResources {
 		}
 		if (this.disposed || gen !== this.resourceGen) {
 			return;
+		}
+		if (project?.xprjPath !== this.project?.xprjPath) {
+			this.common = [];
 		}
 		this.project = project;
 		this.styles = [];
@@ -172,45 +180,27 @@ export class ScreenResources {
 		this.lastIncludeKey = includeKey;
 		const gen = ++this.includeGen;
 
-		const files: IncludedScriptInfo[] = [];
-		for (const inc of pre.includes) {
-			const resolved = this.project ? await resolveServiceUriSafe(this.project, inc.specifier) : undefined;
-			if (this.disposed || gen !== this.includeGen) {
-				return;
-			}
-			let symbols: IncludedScriptInfo['symbols'] = [];
-			let validPath: string | undefined;
-			if (resolved) {
-				try {
-					const rawXjs = await readFile(resolved, 'utf8');
-					const xjsScript = extractScriptBlock(rawXjs);
-					const code = xjsScript ? xjsScript.text : rawXjs;
-					const analyzed = analyzeFormCalls(code);
-					symbols = analyzed.symbols.map(sym => ({
-						name: sym.name,
-						params: sym.params,
-						doc: sym.doc,
-						line: sym.line,
-					}));
-					validPath = resolved;
-				} catch {
-					validPath = undefined;
-				}
-			}
-			files.push({ specifier: inc.specifier, resolvedPath: validPath, symbols });
+		const includes = await readIncludes(this.project, scriptBlock.text);
+		if (this.disposed || gen !== this.includeGen) {
+			return;
 		}
+		this.sendScripts(includes);
+		// 큰 프로젝트를 훑는 동안 SDK 메타정보를 기다리게 하지 않는다
+		void this.refreshCommon(gen, includes);
+	}
+
+	private async refreshCommon(gen: number, includes: IncludedScriptInfo[]): Promise<void> {
+		const common = this.project ? await loadCommonScripts(this.project, this.nexacrolibPath).catch(() => []) : [];
 		if (!this.disposed && gen === this.includeGen) {
-			this.post({ type: 'includes', files });
-			// 큰 프로젝트를 훑는 동안 SDK 메타정보를 기다리게 하지 않는다
-			void this.sendWrappers(gen, files.flatMap(file => file.resolvedPath ?? []));
+			this.common = common;
+			this.sendScripts(includes);
+			this.post({ type: 'transactionWrappers', wrappers: chooseWrappers(common, includes) });
 		}
 	}
 
-	private async sendWrappers(gen: number, included: string[]): Promise<void> {
-		const wrappers = this.project ? await projectWrappers(this.project, this.nexacrolibPath, included).catch(() => []) : [];
-		if (!this.disposed && gen === this.includeGen) {
-			this.post({ type: 'transactionWrappers', wrappers });
-		}
+	private sendScripts(includes: IncludedScriptInfo[]): void {
+		this.scripts = withCommonSymbols(includes, this.common);
+		this.post({ type: 'includes', files: this.scripts });
 	}
 
 	async openIncludeFile(specifier: string, line?: number): Promise<void> {
@@ -218,7 +208,7 @@ export class ScreenResources {
 			void vscode.window.showWarningMessage('프로젝트(.xprj)를 찾지 못해 파일을 열 수 없습니다.');
 			return;
 		}
-		const resolved = await resolveServiceUriSafe(this.project, specifier);
+		const resolved = this.scripts.find(file => file.specifier === specifier)?.resolvedPath ?? await resolveServiceUriSafe(this.project, specifier);
 		if (!resolved) {
 			void vscode.window.showWarningMessage(`서비스 경로에서 파일을 찾지 못했거나 접근할 수 없습니다: ${specifier}`);
 			return;
@@ -232,9 +222,7 @@ export class ScreenResources {
 			const doc = await vscode.workspace.openTextDocument(vscode.Uri.file(resolved));
 			const editor = await vscode.window.showTextDocument(doc, { preview: false });
 			if (line && line > 0) {
-				const block = extractScriptBlock(doc.getText());
-				const baseLine = block && !block.readonlyReason ? doc.positionAt(block.contentStart).line : 0;
-				const pos = new vscode.Position(baseLine + line - 1, 0);
+				const pos = symbolPosition(doc, line);
 				editor.selection = new vscode.Selection(pos, pos);
 				editor.revealRange(new vscode.Range(pos, pos), vscode.TextEditorRevealType.InCenter);
 			}

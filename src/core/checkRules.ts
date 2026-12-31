@@ -1,3 +1,4 @@
+import { datasetId } from './datasetId';
 import { isTag, type Element } from 'domhandler';
 import type { ScreenIssue } from './check';
 import { decodeAttribute } from './designEdit';
@@ -112,8 +113,6 @@ export function columnsOf(dataset: Element): Element[] {
 
 const listTags = new Set(['Combo', 'Radio', 'MultiCombo', 'ListBox', 'CheckBoxSet', 'SelectField', 'Menu']);
 const columnIds = (dataset: Element) => new Set(columnsOf(dataset).map(column => attribute(column, 'id')));
-// A Dataset reference can be written as `@dsList`.
-const datasetId = (raw: string) => raw.replace(/^@/, '');
 const isDynamic = (value: string) => /^(?:bind|expr):/.test(value);
 
 function cellsOf(parent: Element): Element[] {

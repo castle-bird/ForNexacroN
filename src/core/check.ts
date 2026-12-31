@@ -245,7 +245,7 @@ function checkHandlers(xml: string, form: Element, scopes: readonly ScreenScope[
 	if (source.includes.some(({ specifier }) => !loaded.has(specifier))) {
 		return;
 	}
-	const functions = new Set([...analyzeFormCalls(script, [], source).symbols, ...includes.flatMap(file => file.symbols)].map(symbol => symbol.name));
+	const functions = new Set([...analyzeFormCalls(script, [], source).symbols, ...includes.flatMap(file => file.symbols.filter(symbol => !symbol.global))].map(symbol => symbol.name));
 	const id = attribute(form, 'id');
 	const nodes: ScreenNode[] = [{ element: form, id, key: id }, ...scopes.flatMap(scope => [...scope.components, ...scope.pages])];
 	for (const node of nodes) {

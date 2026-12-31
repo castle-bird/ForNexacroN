@@ -7,6 +7,7 @@ import type { SqlDialect } from '../../core/codeOptions';
 import { javaSupport } from './java';
 import { mybatisCompletions } from './mybatis';
 import { sqlFile, sqlOrXmlCompletion, xmlWithSql } from './sql';
+import { skipExistingCloseTag, xmlLint } from './xmlSupport';
 
 interface LinkLanguage {
 	lang: LanguageSupport;
@@ -14,6 +15,7 @@ interface LinkLanguage {
 }
 
 const NONE = completeFromList([]);
+const withXml = ({ language, support }: LanguageSupport) => new LanguageSupport(language, [support, skipExistingCloseTag, xmlLint]);
 
 /** 확장자로 편집기 언어를 고른다. MyBatis 매퍼가 아닌 XML에는 SQL 색을 칠하지 않는다 */
 export function linkLanguage(file: string, text: string, dialect: SqlDialect): LinkLanguage {
@@ -23,7 +25,7 @@ export function linkLanguage(file: string, text: string, dialect: SqlDialect): L
 		case 'css': return { lang: new LanguageSupport(cssLanguage), complete: NONE };
 		case 'js': return { lang: new LanguageSupport(javascriptLanguage), complete: NONE };
 		default: return text.includes('<mapper')
-			? { lang: xmlWithSql(dialect), complete: sqlOrXmlCompletion(dialect, mybatisCompletions) }
-			: { lang: xml(), complete: NONE };
+			? { lang: withXml(xmlWithSql(dialect)), complete: sqlOrXmlCompletion(dialect, mybatisCompletions) }
+			: { lang: withXml(xml()), complete: NONE };
 	}
 }

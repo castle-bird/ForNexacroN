@@ -1,3 +1,4 @@
+import { parseJsDoc } from './jsDoc';
 import { available, type MetaArgument, type MetaObject, type SdkMetaIndex } from './metainfoTypes';
 import type { IncludedScriptInfo } from './protocol';
 
@@ -52,10 +53,13 @@ export function jsApiGroups(includes: readonly IncludedScriptInfo[], meta: SdkMe
 	const files = includes.map(({ specifier, resolvedPath, symbols }): JsApiGroup => ({
 		key: specifier, label: specifier.split(/::|\//).at(-1)!, hint: specifier.includes('::') ? specifier.split('::')[0] : undefined,
 		kind: 'file', missing: !resolvedPath,
-		items: symbols.map(({ name, params, doc, line }) => ({
-			id: `${specifier}#${name}`, scope: 'this.', name, params: params.join(', '), call: `this.${name}(${params.join(', ')})`,
-			syntax: '', returnType: '', description: doc, args: [], location: { specifier, line },
-		})),
+		items: symbols.map(({ name, params, doc, line, global }) => {
+			const scope = global ? '' : 'this.';
+			return {
+				id: `${specifier}#${name}`, scope, name, params: params.join(', '), call: `${scope}${name}(${params.join(', ')})`,
+				syntax: '', returnType: '', ...parseJsDoc(doc, params), location: { specifier, line },
+			};
+		}),
 	}));
 	if (!meta) {
 		return files;

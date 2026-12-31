@@ -114,3 +114,7 @@ export const changes = StateField.define<ChangesData | null>({
 		return value;
 	},
 });
+
+/** before를 after로 바꾸는 편집을 바뀐 곳만 잘게 나눈다. 한 번에 바꾸면 그 안에 있던 커서가 맨 앞으로 튄다 */
+export const changesTo = (before: string, after: string) =>
+	diff(before, after, { timeout: 300 }).map(({ fromA, toA, fromB, toB }) => ({ from: fromA, to: toA, insert: after.slice(fromB, toB) }));

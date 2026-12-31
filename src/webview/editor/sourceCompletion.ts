@@ -1,6 +1,7 @@
 import type { Completion, CompletionContext, CompletionResult } from '@codemirror/autocomplete';
 import { available, enumChoices, type SdkMetaIndex } from '../../core/metainfoTypes';
-import { classOption, isRegisteredObject, resolveMetaObject } from './completionMeta';
+import { isRegisteredObject, resolveMetaObject } from '../../core/metaLookup';
+import { classOption } from '../../core/scriptCompletion';
 
 /** Source 탭(`.xfdl` XML)용 SDK `.info` 기반 태그·속성·열거형 자동완성 */
 export function createSourceCompletion(getMeta: () => SdkMetaIndex | undefined) {

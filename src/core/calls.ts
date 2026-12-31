@@ -1,6 +1,9 @@
 import type * as acorn from 'acorn';
-import { calledName, childNodes, isFunction, member, objectFields, parseLooseJs, TRANSACTION_FIELDS, withLocalWrappers, wrapperArgument, type Node, type TransactionField, type TransactionWrapper } from './wrappers';
+import { childNodes, isFunction, member, objectFields, parseLooseJs, type Node } from './jsAst';
+import { precedingJsDoc } from './jsDoc';
+import { calledName, TRANSACTION_FIELDS, withLocalWrappers, wrapperArgument, type TransactionField, type TransactionWrapper } from './wrappers';
 import { preprocessXscript, type PreprocessedXscript } from './xscript';
+import type { ScriptSymbolInfo } from './protocol';
 
 interface TransactionCall {
 	callee: string;
@@ -82,6 +85,10 @@ function formPath(node?: Node): string | undefined {
 		if (base !== undefined) { return base ? base + '.' + key : key; }
 	}
 }
+
+/** Script에 정의한 함수의 이름, 인자, 설명 */
+export const scriptFunctions = (script: string): ScriptSymbolInfo[] =>
+	analyzeFormCalls(script).symbols.map(({ name, params, doc, line }) => ({ name, params, doc, line }));
 
 /** Strings and simple options are read from the AST only. Never execute form expressions. */
 export function analyzeFormCalls(
@@ -249,7 +256,7 @@ export function analyzeFormCalls(
 				const p = param.type === 'AssignmentPattern' ? param.left : param;
 				return p.type === 'Identifier' ? p.name : '?';
 			});
-			symbols.push({ name, params: names, doc: extractPrecedingJsDoc(source, node.start),
+			symbols.push({ name, params: names, doc: precedingJsDoc(source, node.start),
 				line: node.loc!.start.line, start: node.start, end: node.end });
 			handler = name;
 		};
@@ -276,21 +283,4 @@ export function analyzeFormCalls(
 	// 공통 함수를 부른 자리에서 실제 값을 읽었으므로 본문의 `transaction(id, url)`은 뺀다
 	result.transactions = transactions.filter(call => !called.has(inner.get(call) ?? ''));
 	return result;
-}
-
-function extractPrecedingJsDoc(source: string, nodeStart: number): string {
-	const before = source.slice(0, nodeStart).trimEnd();
-	if (!before.endsWith('*/')) {
-		return '';
-	}
-	const docStart = before.lastIndexOf('/**');
-	if (docStart < 0) {
-		return '';
-	}
-	const raw = before.slice(docStart + 3, -2);
-	const lines = raw
-		.split(/\r?\n/)
-		.map(line => line.replace(/^\s*\*\s?/, '').trim())
-		.filter(Boolean);
-	return lines[0] ?? '';
 }
