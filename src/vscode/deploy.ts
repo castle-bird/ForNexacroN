@@ -11,7 +11,8 @@ import { resolveInstall } from './setup';
 interface Preview {
 	build: ProjectBuild;
 	server: QuickViewServer;
-	files: Set<string>;
+	/** Saved or moved files wait for a build. */
+	pending: boolean;
 	forms: Set<string>;
 	timer?: ReturnType<typeof setTimeout>;
 	task?: Promise<boolean>;
@@ -33,9 +34,9 @@ export class DeployController implements vscode.Disposable {
 				this.schedule([doc.uri.fsPath]);
 			}
 		}),
-		vscode.workspace.onDidCreateFiles(event => this.schedule(event.files.map(file => file.fsPath), true)),
-		vscode.workspace.onDidDeleteFiles(event => this.schedule(event.files.map(file => file.fsPath), true)),
-		vscode.workspace.onDidRenameFiles(event => this.schedule(event.files.flatMap(file => [file.oldUri.fsPath, file.newUri.fsPath]), true)),
+		vscode.workspace.onDidCreateFiles(event => this.schedule(event.files.map(file => file.fsPath))),
+		vscode.workspace.onDidDeleteFiles(event => this.schedule(event.files.map(file => file.fsPath))),
+		vscode.workspace.onDidRenameFiles(event => this.schedule(event.files.flatMap(file => [file.oldUri.fsPath, file.newUri.fsPath]))),
 	];
 	private disposed = false;
 
@@ -69,7 +70,7 @@ export class DeployController implements vscode.Disposable {
 			if (!preview) {
 				preview = {
 					build: new ProjectBuild(path.join(this.context.globalStorageUri.fsPath, 'quickview')),
-					server: new QuickViewServer(), status: 'idle', files: new Set(), forms: new Set(), diagnosticUris: [],
+					server: new QuickViewServer(), status: 'idle', pending: false, forms: new Set(), diagnosticUris: [],
 				};
 				this.previews.set(projectPath, preview);
 			}
@@ -95,15 +96,12 @@ export class DeployController implements vscode.Disposable {
 		}
 	}
 
-	private schedule(files: string[], full = false): void {
+	private schedule(files: string[]): void {
 		for (const [project, preview] of this.previews) {
-			const changed = files.filter(file => relativeInside(path.dirname(project), file));
-			if (!changed.length) {
+			if (!files.some(file => relativeInside(path.dirname(project), file))) {
 				continue;
 			}
-			for (const file of changed) {
-				preview.files.add(full ? project : file);
-			}
+			preview.pending = true;
 			clearTimeout(preview.timer);
 			preview.timer = setTimeout(() => {
 				void this.run(project, preview).catch(() => undefined);
@@ -114,11 +112,10 @@ export class DeployController implements vscode.Disposable {
 	private run(projectPath: string, preview: Preview): Promise<boolean> {
 		if (!preview.task) {
 			clearTimeout(preview.timer);
-			const changes = [...preview.files];
-			preview.files.clear();
-			preview.task = this.build(projectPath, preview, changes).finally(() => {
+			preview.pending = false;
+			preview.task = this.build(projectPath, preview).finally(() => {
 				preview.task = undefined;
-				if (preview.files.size && !this.disposed) {
+				if (preview.pending && !this.disposed) {
 					clearTimeout(preview.timer);
 					void this.run(projectPath, preview).catch(() => undefined);
 				}
@@ -127,7 +124,7 @@ export class DeployController implements vscode.Disposable {
 		return preview.task;
 	}
 
-	private async build(projectPath: string, preview: Preview, changes: string[]): Promise<boolean> {
+	private async build(projectPath: string, preview: Preview): Promise<boolean> {
 		this.setStatus(projectPath, preview, 'building');
 		try {
 			const project = await loadNexacroProject(projectPath);
@@ -155,7 +152,7 @@ export class DeployController implements vscode.Disposable {
 					drafts.set(doc.uri.fsPath, doc.getText());
 				}
 			}
-			const output = await preview.build.build(project, install.deployExePath, install.sdk, changes, drafts);
+			const output = await preview.build.build(project, install.deployExePath, install.sdk, undefined, drafts, { detectChanges: true });
 			if (this.disposed) {
 				return false;
 			}

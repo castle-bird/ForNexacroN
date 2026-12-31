@@ -40,6 +40,10 @@ export class QuickViewServer {
 	private proxies = new Map<string, ProxyService>();
 
 	publish(output: string, proxies: ProxyService[]): void {
+		// Open pages keep their state when a build had nothing to do.
+		if (output === this.output && JSON.stringify(proxies) === JSON.stringify([...this.proxies.values()])) {
+			return;
+		}
 		this.output = output;
 		const previous = this.proxies;
 		this.proxies = new Map(proxies.map(service => {
