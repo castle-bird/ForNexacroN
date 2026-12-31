@@ -105,6 +105,11 @@ export default async function (page) {
 	assert.equal(await page.evaluate(() => document.activeElement?.getAttribute('aria-label')), '2행 FULL_NAME');
 
 	// Paste Excel TSV fills cells and appends rows in one undo step.
+	// The new row can render before the host has saved it to the document.
+	await page.waitForFunction(() => {
+		const xml = new DOMParser().parseFromString(window.getMockState().docText, 'application/xml');
+		return xml.querySelectorAll('Dataset[id="dsMember"] > Rows > Row').length === 3;
+	});
 	const beforePaste = await text();
 	await page.focus(label('2행 FULL_NAME'));
 	await page.evaluate(() => {
