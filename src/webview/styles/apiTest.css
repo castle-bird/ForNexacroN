@@ -1,454 +1,267 @@
-.api-test, .api-test-pop {
-	--api-line: var(--vscode-panel-border, var(--ctl-border));
-	--api-surface: var(--vscode-editorWidget-background, var(--vscode-editor-background));
-	--api-hover: var(--vscode-toolbar-hoverBackground, color-mix(in srgb, currentColor 8%, transparent));
+/* From ForWebsquare5 2d25d28 (src/webview/style.css).
+ * API 탭(ui/testPane.tsx): 왼쪽 얇은 목록(화면·공용, 아래 환경·쿠키), 오른쪽 요청·응답 카드.
+ * 테두리는 줄이고 면(옅은 배경)과 여백으로 나눈다. 강조색은 메서드·보내기·상태에만 */
+.canvas-frame > .tab-body:has(> .api-test) { padding: 0; overflow: hidden; }
+.api-test {
+	--api-surface: color-mix(in srgb, var(--vscode-foreground) 3.5%, var(--vscode-editor-background));
+	--api-line: color-mix(in srgb, var(--vscode-foreground) 9%, transparent);
+	--api-hover: color-mix(in srgb, var(--vscode-foreground) 7%, transparent);
 	--api-accent: var(--vscode-button-background, var(--vscode-focusBorder));
 	--api-mono: var(--vscode-editor-font-family, monospace);
-	font-size: 12px;
+	position: relative; display: flex; flex-direction: column; height: 100%; min-height: 0; font-size: 12px; background: var(--vscode-editor-background);
 }
-.api-test {
-	display: grid;
-	grid-template-columns: minmax(174px, 230px) minmax(0, 1fr);
-	height: 100%;
-	min-height: 0;
-	overflow: hidden;
-	background: var(--vscode-editor-background);
-}
-.api-test.api-sidebar-closed { grid-template-columns: minmax(0, 1fr); }
+.api-test:focus { outline: none; }
+.api-test-layout { flex: 1; min-height: 0; }
 .api-test-spacer { flex: 1; }
-:is(.api-test, .api-test-pop) :is(button, select, input, textarea):focus-visible {
-	outline: 1px solid var(--vscode-focusBorder);
-	outline-offset: -1px;
-}
-:is(.api-test, .api-test-pop) :is(h2, h3, p) { margin: 0; }
-:is(.api-test, .api-test-pop) textarea {
-	box-sizing: border-box;
-	min-width: 0;
-	padding: 5px 7px;
-	border: 1px solid var(--ctl-border);
-	border-radius: var(--ctl-radius);
-	background: var(--vscode-input-background);
-	color: var(--vscode-input-foreground);
-	font-family: var(--api-mono);
-}
-.api-muted { color: var(--vscode-descriptionForeground); font-size: 11px; line-height: 1.45; }
-.api-test-badge, .api-test-tab-count {
-	display: inline-block;
-	min-width: 14px;
-	max-width: 76px;
-	overflow: hidden;
-	padding: 0 5px;
-	border-radius: 8px;
-	font-size: 10px;
-	line-height: 15px;
-	text-overflow: ellipsis;
-	white-space: nowrap;
-	text-align: center;
-	background: var(--vscode-badge-background);
-	color: var(--vscode-badge-foreground);
-}
-.api-icon, .api-ghost, .api-foot-btn, .api-test-add, .api-item-run {
-	flex: none;
-	display: inline-flex;
-	align-items: center;
-	justify-content: center;
-	gap: 5px;
-	height: 26px;
-	padding: 0 7px;
-	border: 0;
-	border-radius: 6px;
-	color: var(--vscode-foreground);
-	background: transparent;
-	cursor: pointer;
-}
-.api-icon { width: 24px; height: 24px; padding: 0; }
-:is(.api-icon, .api-ghost, .api-foot-btn, .api-test-add):hover:not(:disabled),
-.api-ghost[aria-pressed="true"] { background: var(--api-hover); }
-:is(.api-test, .api-test-pop) button:disabled { opacity: .48; cursor: default; }
-.api-ghost .codicon, .api-test-add .codicon, .api-foot-btn .codicon, .api-test .btn .codicon { font-size: 14px; }
-.api-side {
-	display: flex;
-	flex-direction: column;
-	min-height: 0;
-	background: var(--vscode-sideBar-background, var(--vscode-editor-background));
-	border-right: 1px solid var(--api-line);
-}
-.api-side-actions, .api-side-foot {
-	display: flex;
-	flex-wrap: wrap;
-	align-items: center;
-	justify-content: space-between;
-	gap: 2px;
-	padding: 7px 6px;
-}
-.api-side-actions { border-bottom: 1px solid var(--api-line); }
-.api-side-foot { border-top: 1px solid var(--api-line); }
-.api-side-scroll {
-	display: flex;
-	flex: 1;
-	flex-direction: column;
-	gap: 13px;
-	min-height: 0;
-	overflow: auto;
-	padding: 9px 6px;
-}
-.api-side-head {
-	display: flex;
-	align-items: center;
-	justify-content: space-between;
-	gap: 3px;
-	min-height: 24px;
-	padding: 0 4px;
-	font-size: 11px;
-	font-weight: 600;
-	color: var(--vscode-descriptionForeground);
-}
-.api-side-empty {
-	padding: 1px 5px;
-	font-size: 11px;
-	color: var(--vscode-descriptionForeground);
-}
-.api-item {
-	display: flex;
-	align-items: center;
-	border: 1px solid transparent;
-	border-radius: 6px;
-}
+.api-test .icon.codicon { flex: none; }
+.api-test .icon.codicon.active { opacity: 1; }
+.api-test :is(button, select, input):focus-visible { outline: none; box-shadow: 0 0 0 2px var(--ctl-ring); }
+.api-test-badge { min-width: 14px; padding: 0 5px; border-radius: 8px; font-size: 10px; line-height: 15px; text-align: center; background: var(--vscode-badge-background); color: var(--vscode-badge-foreground); }
+
+/* 왼쪽 목록 */
+.api-side { display: flex; flex-direction: column; height: 100%; box-sizing: border-box; background: var(--vscode-sideBar-background, var(--vscode-editor-background)); }
+.api-side-scroll { flex: 1; min-height: 0; overflow: auto; padding: 10px 8px; display: flex; flex-direction: column; gap: 16px; }
+.api-side-section { display: flex; flex-direction: column; gap: 1px; }
+.api-side-head { display: flex; align-items: center; gap: 2px; height: 22px; padding: 0 4px 4px 8px; font-size: 11px; font-weight: 600; letter-spacing: .04em; color: var(--vscode-descriptionForeground); }
+.api-side-head > span:first-child { flex: 1; }
+.api-side-empty { margin: 2px 8px; font-size: 11px; line-height: 1.5; color: var(--vscode-descriptionForeground); }
+.api-item { position: relative; display: flex; align-items: center; border-radius: 6px; }
 .api-item:hover { background: var(--api-hover); }
-.api-item.active {
-	border-color: color-mix(in srgb, var(--api-accent) 40%, transparent);
-	border-left-color: var(--api-accent);
-	background: color-mix(in srgb, var(--api-accent) 13%, transparent);
-}
-.api-item-main {
-	display: flex;
-	flex: 1;
-	align-items: center;
-	gap: 6px;
-	min-width: 0;
-	padding: 5px 5px 5px 7px;
-	border: 0;
-	border-radius: 6px;
-	color: inherit;
-	background: transparent;
-	cursor: pointer;
-	text-align: left;
-}
-.api-item-text { display: grid; min-width: 0; }
-.api-item-name { display: flex; align-items: center; gap: 4px; font-weight: 600; }
-.api-item-name > span:first-child, .api-item-sub {
-	min-width: 0;
-	overflow: hidden;
-	text-overflow: ellipsis;
-	white-space: nowrap;
-}
-.api-item-name .codicon { color: var(--vscode-charts-blue); font-size: 9px; }
-.api-item-sub { margin-top: 1px; font-family: var(--api-mono); font-size: 10px; color: var(--vscode-descriptionForeground); }
-.api-method, .api-bar-method { font: 700 11px var(--api-mono); color: var(--vscode-charts-purple, var(--vscode-foreground)); }
-.api-method { width: 42px; flex: none; overflow: hidden; text-overflow: ellipsis; }
-:is(.api-method, .api-bar-method).get { color: var(--vscode-charts-green, var(--vscode-foreground)); }
-:is(.api-method, .api-bar-method).post { color: var(--vscode-charts-yellow, var(--vscode-foreground)); }
-:is(.api-method, .api-bar-method):is(.put, .patch) { color: var(--vscode-charts-blue, var(--vscode-foreground)); }
-:is(.api-method, .api-bar-method).delete { color: var(--vscode-errorForeground); }
+.api-item.active { background: color-mix(in srgb, var(--api-accent) 16%, transparent); }
+.api-item.active::before { content: ''; position: absolute; left: 0; top: 7px; bottom: 7px; width: 2px; border-radius: 2px; background: var(--api-accent); }
+.api-item-main { flex: 1; min-width: 0; display: flex; align-items: center; gap: 8px; padding: 5px 8px; border: 0; border-radius: 6px; background: none; color: inherit; text-align: left; cursor: pointer; }
+.api-item-text { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.api-item-name { display: flex; align-items: center; gap: 5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 500; line-height: 17px; }
+.api-item-sub { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-family: var(--api-mono); font-size: 10.5px; line-height: 14px; color: var(--vscode-descriptionForeground); }
+.api-item-actions { display: none; gap: 1px; padding-right: 2px; }
+.api-item:is(:hover, :focus-within) .api-item-actions { display: inline-flex; }
 .api-item-run {
-	width: 25px;
-	height: 25px;
-	margin-right: 2px;
-	padding: 0;
-	border-radius: 50%;
-	color: var(--vscode-descriptionForeground);
+	flex: none; width: 24px; height: 24px; margin-right: 4px; border: 0; border-radius: 50%; cursor: pointer; font-size: 13px;
+	color: var(--vscode-charts-green, var(--vscode-foreground)); background: none;
 }
-.api-item-run:hover:not(:disabled) { background: color-mix(in srgb, currentColor 17%, transparent); }
-.api-item-actions, .api-item-rename { display: flex; flex-wrap: wrap; gap: 3px; padding: 4px; }
-.api-item-rename input { flex: 1; min-width: 65px; }
-.api-item-actions .api-ghost { font-size: 11px; }
-.api-main {
-	display: grid;
-	grid-template-rows: auto minmax(195px, 1fr) minmax(160px, .92fr);
-	gap: 8px;
-	min-width: 0;
-	min-height: 0;
-	overflow: auto;
-	padding: 7px 10px 10px;
-}
-.api-main-tools { display: flex; }
-.api-card {
-	display: flex;
-	flex-direction: column;
-	gap: 7px;
-	min-width: 0;
-	min-height: 0;
-	padding: 9px 10px 0;
-	border: 1px solid var(--api-line);
-	border-radius: 9px;
-	background: var(--api-surface);
-}
-.api-card-head, .api-test-res-head, .api-test-row, .api-section-head {
-	display: flex;
-	align-items: center;
-	flex-wrap: wrap;
-	gap: 6px;
-	min-width: 0;
-}
-.api-card-head { flex-wrap: nowrap; }
-.api-card-title {
-	overflow: hidden;
-	text-overflow: ellipsis;
-	white-space: nowrap;
-	font-size: 13px;
-	font-weight: 600;
-}
-.api-kind { flex: none; padding: 2px 7px; border-radius: 9px; background: var(--api-hover); color: var(--vscode-descriptionForeground); }
-.api-env-select { max-width: 112px; min-width: 64px; }
-.api-test .api-test-small { display: inline-flex; align-items: center; gap: 4px; min-width: 0; padding-inline: 6px; }
-.api-bar {
-	display: flex;
-	flex: none;
-	height: 34px;
-	overflow: hidden;
-	border: 1px solid var(--ctl-border);
-	border-radius: 7px;
-	background: var(--vscode-input-background);
-}
-.api-bar:focus-within { border-color: var(--vscode-focusBorder); }
-.api-test .api-bar :is(select, input) { height: auto; border: 0; border-radius: 0; background-color: transparent; box-shadow: none; }
-.api-test .api-bar .api-bar-method { width: 85px; flex: none; border-right: 1px solid var(--api-line); }
-.api-test-url { flex: 1; min-width: 0; padding: 0 8px; font-family: var(--api-mono); }
-.api-bar-send {
-	display: inline-flex;
-	align-items: center;
-	gap: 5px;
-	flex: none;
-	padding: 0 10px;
-	border: 0;
-	color: var(--vscode-button-foreground);
-	background: var(--api-accent);
-	font-weight: 600;
-	cursor: pointer;
-}
+/* 줄마다 동그라미가 있으면 목록이 무거워 보인다 → 올리거나 고른 줄에서만 */
+.api-item:is(:hover, .active) .api-item-run { background: color-mix(in srgb, currentColor 12%, transparent); }
+.api-item .api-item-run:hover:not(:disabled) { background: color-mix(in srgb, currentColor 24%, transparent); }
+.api-item-run.s4xx { color: var(--vscode-charts-orange, var(--vscode-foreground)); }
+.api-item-run:is(.s5xx, .failed) { color: var(--vscode-charts-red, var(--vscode-errorForeground)); }
+.api-item-rename { flex: 1; min-width: 0; height: 26px; margin: 2px 4px; }
+.api-method { flex: none; width: 32px; font-family: var(--api-mono); font-size: 10px; font-weight: 700; letter-spacing: .02em; color: var(--vscode-charts-purple, var(--vscode-foreground)); }
+.api-method.get { color: var(--vscode-charts-green, var(--vscode-foreground)); }
+.api-method.post { color: var(--vscode-charts-yellow, var(--vscode-foreground)); }
+.api-method:is(.put, .patch) { color: var(--vscode-charts-blue, var(--vscode-foreground)); }
+.api-method.delete, .api-method.del { color: var(--vscode-charts-red, var(--vscode-foreground)); }
+.api-side-foot { display: flex; align-items: center; gap: 4px; padding: 8px; border-top: 1px solid var(--api-line); }
+.api-env { flex: 1; min-width: 0; display: flex; align-items: center; gap: 6px; padding-left: 4px; color: var(--vscode-descriptionForeground); }
+.api-env select { flex: 1; min-width: 0; height: 26px; border-color: transparent; background: var(--api-hover); color: var(--vscode-foreground); }
+.api-foot-btn { display: inline-flex; align-items: center; gap: 4px; height: 26px; padding: 0 7px; border: 0; border-radius: 6px; background: none; color: var(--vscode-foreground); cursor: pointer; }
+.api-foot-btn:hover:not(:disabled), .api-foot-btn.active { background: var(--api-hover); }
+.api-foot-btn:disabled { opacity: .45; cursor: default; }
+
+/* 오른쪽 카드 */
+.api-main { padding: 10px 12px 12px 8px; box-sizing: border-box; }
+.api-card { display: flex; flex-direction: column; height: 100%; min-height: 0; box-sizing: border-box; border-radius: 10px; background: var(--api-surface); border: 1px solid var(--api-line); }
+.api-test-request.api-card { padding: 10px 14px 0; gap: 10px; }
+.api-main > [data-separator], .api-main > .resizer { margin: 3px 0; }
+.api-card-head { display: flex; align-items: center; gap: 8px; min-width: 0; min-height: 26px; }
+.api-card-title { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13px; font-weight: 600; }
+.api-card-title.editable { cursor: text; padding: 1px 4px; margin: -1px -4px; border-radius: 4px; }
+.api-card-title.editable:hover { background: var(--api-hover); }
+.api-card-rename { flex: 1; min-width: 0; height: 26px; font-size: 13px; font-weight: 600; }
+.api-kind { flex: none; padding: 1px 7px; border-radius: 10px; font-size: 10.5px; font-weight: 600; color: var(--vscode-descriptionForeground); background: var(--api-hover); }
+.api-kind:is(.transaction, .dataObject) { color: var(--vscode-charts-blue, var(--vscode-foreground)); background: color-mix(in srgb, var(--vscode-charts-blue, #3794ff) 14%, transparent); }
+.api-kind.shared { color: var(--vscode-charts-green, var(--vscode-foreground)); background: color-mix(in srgb, var(--vscode-charts-green, #388a34) 14%, transparent); }
+.api-chip { flex: none; display: inline-flex; align-items: center; gap: 4px; height: 22px; padding: 0 8px; border: 0; border-radius: 11px; background: var(--api-hover); color: var(--vscode-descriptionForeground); font-size: 11px; cursor: pointer; }
+.api-chip:hover { color: var(--vscode-foreground); }
+.api-chip.warn { color: var(--vscode-editorWarning-foreground, var(--vscode-charts-orange)); background: color-mix(in srgb, var(--vscode-editorWarning-foreground, #d18616) 12%, transparent); }
+.api-test .api-chip .codicon { font-size: 12px; }
+.api-ghost { flex: none; display: inline-flex; align-items: center; gap: 5px; height: 26px; padding: 0 9px; border: 0; border-radius: 6px; background: none; color: var(--vscode-foreground); font-size: 12px; cursor: pointer; }
+.api-ghost:hover:not(:disabled) { background: var(--api-hover); }
+.api-ghost:disabled { opacity: .45; cursor: default; }
+.api-test .api-ghost .codicon { font-size: 14px; }
+/* 메서드·주소·보내기를 한 덩어리로 */
+.api-bar { display: flex; align-items: stretch; height: 34px; border-radius: 8px; border: 1px solid var(--ctl-border); background: var(--vscode-input-background); overflow: hidden; transition: border-color .15s ease, box-shadow .15s ease; }
+.api-bar:focus-within { border-color: var(--vscode-focusBorder); box-shadow: 0 0 0 2px var(--ctl-ring); }
+.api-test .api-bar :is(select, input) { height: auto; border: 0; border-radius: 0; background: transparent; box-shadow: none; }
+.api-test .api-bar .api-bar-method { border-right: 1px solid var(--api-line); }
+.api-bar-method { flex: none; width: 92px; padding: 0 10px; font-family: var(--api-mono); font-weight: 700; color: var(--vscode-charts-purple, var(--vscode-foreground)); }
+.api-bar-method.get { color: var(--vscode-charts-green, var(--vscode-foreground)); }
+.api-bar-method.post { color: var(--vscode-charts-yellow, var(--vscode-foreground)); }
+.api-bar-method:is(.put, .patch) { color: var(--vscode-charts-blue, var(--vscode-foreground)); }
+.api-bar-method.delete { color: var(--vscode-charts-red, var(--vscode-foreground)); }
+.api-test-url { flex: 1; min-width: 0; padding: 0 10px; font-family: var(--api-mono); }
+.api-bar-send { flex: none; display: inline-flex; align-items: center; gap: 6px; padding: 0 16px; border: 0; background: var(--api-accent); color: var(--vscode-button-foreground); font-weight: 600; cursor: pointer; }
 .api-bar-send:hover:not(:disabled) { background: var(--vscode-button-hoverBackground, var(--api-accent)); }
-.api-bar-send.cancel { color: var(--vscode-button-secondaryForeground); background: var(--vscode-button-secondaryBackground); }
-.api-tls { display: flex; align-items: center; gap: 5px; color: var(--vscode-descriptionForeground); }
-.api-tls.warn { color: var(--vscode-editorWarning-foreground, var(--vscode-descriptionForeground)); }
-.api-test-warn, .api-test-error {
-	display: flex;
-	align-items: center;
-	flex-wrap: wrap;
-	gap: 5px;
-	padding: 5px 7px;
-	border-radius: 6px;
-	overflow-wrap: anywhere;
+.api-bar-send:disabled { opacity: .45; cursor: default; }
+.api-bar-send.cancel { background: var(--vscode-button-secondaryBackground); color: var(--vscode-button-secondaryForeground); }
+.api-test .btn .codicon, .api-test .api-bar-send .codicon { font-size: 14px; }
+.api-test .btn-icon.codicon { font-size: 15px; }
+.api-test-warn {
+	display: flex; align-items: center; gap: 6px; flex-wrap: wrap; margin: 0; padding: 6px 10px; border-radius: 8px;
+	background: color-mix(in srgb, var(--vscode-editorWarning-foreground, #d18616) 10%, transparent);
+	color: var(--vscode-editorWarning-foreground, var(--vscode-charts-yellow));
 }
-.api-test-warn { color: var(--vscode-editorWarning-foreground, var(--vscode-charts-orange)); background: color-mix(in srgb, currentColor 10%, transparent); }
-.api-test-error { color: var(--vscode-errorForeground); background: color-mix(in srgb, currentColor 9%, transparent); white-space: pre-wrap; }
-.api-test-link {
-	padding: 0 4px;
-	border: 0;
-	color: var(--vscode-textLink-foreground);
-	background: none;
-	text-decoration: underline;
-	cursor: pointer;
-}
-.api-test-tablist {
-	display: flex;
-	flex: none;
-	align-self: flex-start;
-	align-items: center;
-	flex-wrap: wrap;
-	gap: 2px;
-	min-width: 0;
-	padding: 2px;
-	border-radius: 7px;
-	background: var(--api-hover);
-}
+.api-test-link { border: 0; padding: 0 4px; background: none; color: var(--vscode-textLink-foreground); text-decoration: underline; cursor: pointer; font-size: 12px; }
+.api-test-note { margin: 0; color: var(--vscode-descriptionForeground); line-height: 1.5; }
+.api-test-error { display: inline-flex; align-items: center; gap: 8px; flex-wrap: wrap; color: var(--vscode-errorForeground); white-space: pre-wrap; }
+/* 탭: 알약 */
+.api-test-tabs { display: flex; align-items: center; gap: 6px; min-height: 30px; }
+.api-test-tablist { display: flex; align-items: center; flex-wrap: wrap; gap: 2px; padding: 2px; border-radius: 8px; background: var(--api-hover); }
 .api-test-tablist button {
-	display: inline-flex;
-	align-items: center;
-	gap: 5px;
-	min-width: 0;
-	min-height: 24px;
-	padding: 0 8px;
-	border: 0;
-	border-radius: 5px;
-	color: var(--vscode-descriptionForeground);
-	background: none;
-	cursor: pointer;
-	overflow-wrap: anywhere;
+	display: inline-flex; align-items: center; gap: 5px; height: 24px; padding: 0 10px; border: 0; border-radius: 6px;
+	background: none; cursor: pointer; color: var(--vscode-descriptionForeground); font-size: 12px; font-weight: 500;
 }
 .api-test-tablist button:hover { color: var(--vscode-foreground); }
-.api-test-tablist button.active {
-	color: var(--vscode-foreground);
-	background: var(--vscode-editor-background);
-	font-weight: 600;
-	box-shadow: 0 1px 2px var(--vscode-widget-shadow, rgba(0, 0, 0, .14));
-}
-.api-test-tab-count {
-	min-width: 0;
-	color: var(--vscode-descriptionForeground);
-	background: var(--api-hover);
-}
-.api-test-tab-body, .api-test-res-body {
-	display: flex;
-	flex: 1;
-	flex-direction: column;
-	gap: 7px;
-	min-height: 0;
-	min-width: 0;
-}
-.api-test-tab-body { overflow: auto; padding: 1px 1px 9px; }
-.api-test-res-body .segmented { align-self: flex-start; }
-.api-test-kv, .api-test-cookies, .api-dataset, .api-dataset-section, .api-test-cookie-form {
-	display: flex;
-	flex-direction: column;
-	gap: 7px;
-}
-.api-test-kv-row { display: flex; align-items: center; gap: 5px; }
+.api-test-tablist button.active { color: var(--vscode-foreground); background: var(--vscode-editor-background); font-weight: 600; box-shadow: 0 1px 2px var(--vscode-widget-shadow, rgba(0, 0, 0, .2)); }
+.api-test-tab-count { padding: 0 5px; border-radius: 8px; font-size: 10px; line-height: 15px; background: var(--api-hover); color: var(--vscode-descriptionForeground); }
+.api-test-tabs-end { display: inline-flex; align-items: center; gap: 6px; margin-left: auto; }
+.api-test-tabs-end .segmented { height: 24px; }
+.api-test-tab-body { flex: 1; min-height: 0; overflow: auto; display: flex; flex-direction: column; gap: 8px; padding-bottom: 12px; }
+.api-test-kv { display: flex; flex-direction: column; gap: 5px; }
+.api-test-kv-row { display: flex; align-items: center; gap: 6px; }
 .api-test-kv-row > input:not([type="checkbox"]) { flex: 1; min-width: 0; font-family: var(--api-mono); }
-.api-test-kv-row.off > input:not([type="checkbox"]) { opacity: .6; }
-.api-test-add { align-self: flex-start; color: var(--vscode-textLink-foreground); }
-.api-body-tools > select { min-width: 88px; max-width: 100%; }
-.api-test-editor {
-	flex: 1;
-	min-height: 72px;
-	height: auto;
-	overflow: hidden;
-	border: 1px solid var(--api-line);
-	border-radius: 7px;
-	background: var(--vscode-editor-background);
+.api-test-kv-row.off > input:not([type="checkbox"]) { opacity: .55; }
+.api-test-add { align-self: flex-start; display: inline-flex; align-items: center; gap: 4px; height: 26px; padding: 0 8px; border: 0; border-radius: 6px; background: none; cursor: pointer; color: var(--vscode-textLink-foreground); }
+.api-test-add:hover { background: var(--api-hover); }
+.api-test-row { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.api-test-small.btn { min-width: 0; height: 26px; padding: 0 9px; font-size: 12px; border-radius: 6px; }
+.api-test-body-editor { display: flex; flex-direction: column; gap: 8px; flex: 1; min-height: 0; }
+.api-test-picker { position: relative; }
+.api-test-picker-menu {
+	position: absolute; top: calc(100% + 4px); left: 0; z-index: 25; min-width: 280px; max-width: 420px; max-height: 260px; overflow: auto;
+	padding: 4px; border-radius: 8px; border: 1px solid var(--vscode-editorWidget-border, var(--vscode-panel-border));
+	background: var(--vscode-menu-background, var(--vscode-editorWidget-background)); color: var(--vscode-menu-foreground, var(--vscode-foreground));
+	box-shadow: 0 6px 18px var(--vscode-widget-shadow, rgba(0, 0, 0, .4));
 }
-.api-test-editor:not(.readonly):focus-within { border-color: var(--vscode-focusBorder); }
-.api-test-editor .cm-editor { height: 100%; min-height: 0; }
+.api-test-picker-menu.end { left: auto; right: 0; }
+.api-test-picker-hint { padding: 4px 8px 6px; font-size: 11px; color: var(--vscode-descriptionForeground); border-bottom: 1px solid var(--api-line); margin-bottom: 4px; }
+.api-test-picker-item { display: flex; align-items: center; gap: 8px; width: 100%; padding: 5px 8px; border: 0; border-radius: 6px; background: none; color: inherit; text-align: left; cursor: pointer; }
+.api-test-picker-item:hover { background: var(--vscode-list-hoverBackground); }
+.api-test-dc-badge {
+	flex: none; padding: 1px 6px; border-radius: 10px; font-size: 10px; font-weight: 700;
+	background: color-mix(in srgb, var(--vscode-charts-green, #388a34) 16%, transparent); color: var(--vscode-charts-green, var(--vscode-foreground));
+}
+.api-test-picker-id { flex: none; font-family: var(--api-mono); font-weight: 600; }
+.api-test-picker-fields { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 11px; color: var(--vscode-descriptionForeground); }
+.api-test-code { flex: 1; min-height: 120px; width: 100%; font-family: var(--api-mono); font-size: var(--vscode-editor-font-size, 13px); tab-size: 2; white-space: pre; }
+.api-test-code.short { flex: none; min-height: 60px; height: 60px; white-space: pre-wrap; }
+.api-test-editor { flex: 1; min-height: 120px; height: auto; border: 1px solid var(--api-line); border-radius: 8px; overflow: hidden; background: var(--vscode-editor-background); }
+.api-test-editor:not(.readonly):focus-within { border-color: var(--vscode-focusBorder); box-shadow: 0 0 0 2px var(--ctl-ring); }
+.api-test-editor .cm-editor { flex: 1; min-height: 0; height: 100%; }
 .api-test-editor .cm-focused { outline: none; }
-.api-test-editor .cm-specialChar { color: var(--vscode-editorWarning-foreground, var(--vscode-editor-foreground)); }
-.api-test-label, .api-section-head h3 { color: var(--vscode-foreground); font-size: 12px; font-weight: 600; }
-.api-test-cookie-line, .api-test-jar-item code { font-family: var(--api-mono); overflow-wrap: anywhere; }
-.api-test-res-head { min-height: 26px; }
-.api-test-res-empty { flex: 1; display: flex; align-items: center; justify-content: center; padding: 0 8px 8px; }
-.api-test-status, .api-logical, .api-rowtype {
-	display: inline-flex;
-	align-items: center;
-	gap: 4px;
-	padding: 2px 7px;
-	border-radius: 10px;
-	background: var(--api-hover);
-	font-weight: 600;
-}
-.api-logical { min-width: 0; max-width: 100%; overflow-wrap: anywhere; }
-.api-logical .codicon { flex: none; font-size: 13px; }
-:is(.api-test-status, .api-item-run).s2xx, .api-logical.ok, .api-rowtype.row-I { color: var(--vscode-charts-green, var(--vscode-foreground)); }
-:is(.api-test-status, .api-item-run).s3xx, .api-rowtype.row-U { color: var(--vscode-charts-blue, var(--vscode-textLink-foreground)); }
-:is(.api-test-status, .api-item-run).s4xx, .api-logical.warn { color: var(--vscode-editorWarning-foreground, var(--vscode-charts-orange)); }
-:is(.api-test-status, .api-item-run):is(.s5xx, .failed), .api-logical.error, .api-rowtype.row-D { color: var(--vscode-errorForeground); }
-.api-test-status, .api-logical, .api-rowtype { background: color-mix(in srgb, currentColor 13%, transparent); }
+.api-test-cookies { display: flex; flex-direction: column; gap: 8px; }
+.api-test-label { display: flex; align-items: baseline; flex-wrap: wrap; gap: 6px 8px; margin: 4px 0 0; font-size: 12px; font-weight: 600; }
+.api-test-label .api-test-item-sub { font-weight: 400; white-space: normal; }
+.api-test-label input { width: 120px; font-weight: 400; }
+.api-test-item-sub { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 11px; line-height: 14px; color: var(--vscode-descriptionForeground); }
+.api-test-cookie-line { font-family: var(--api-mono); word-break: break-all; }
+.api-test-cookie-line .api-test-item-sub { margin-left: 8px; }
+/* 응답 */
+.api-test-response.api-card { padding: 0 14px; }
+.api-test-res-head { display: flex; align-items: center; gap: 10px; min-height: 40px; flex-wrap: wrap; }
+.api-test-response .api-test-tabs { padding-bottom: 8px; }
+.api-test-res-empty { flex: 1; display: flex; align-items: center; justify-content: center; }
+.api-test-pending { display: inline-flex; align-items: center; gap: 6px; color: var(--vscode-descriptionForeground); }
+.api-test-status { display: inline-flex; align-items: center; gap: 6px; padding: 2px 9px 2px 8px; border-radius: 11px; font-weight: 700; color: var(--vscode-foreground); background: var(--api-hover); }
+.api-test-status::before { content: ''; width: 7px; height: 7px; border-radius: 50%; background: var(--vscode-descriptionForeground); }
+.api-test-status.s2xx { color: var(--vscode-charts-green, var(--vscode-foreground)); background: color-mix(in srgb, var(--vscode-charts-green, #388a34) 14%, transparent); }
+.api-test-status.s3xx { color: var(--vscode-charts-blue, var(--vscode-foreground)); background: color-mix(in srgb, var(--vscode-charts-blue, #1a85ff) 14%, transparent); }
+.api-test-status.s4xx { color: var(--vscode-charts-orange, var(--vscode-foreground)); background: color-mix(in srgb, var(--vscode-charts-orange, #d18616) 14%, transparent); }
+.api-test-status:is(.s5xx, .failed) { color: var(--vscode-charts-red, var(--vscode-errorForeground)); background: color-mix(in srgb, var(--vscode-charts-red, #f14c4c) 14%, transparent); }
+.api-test-status::before { background: currentColor; }
 .api-test-meta { font-size: 11px; color: var(--vscode-descriptionForeground); }
-.api-dataset { gap: 12px; }
-.api-section-head { justify-content: flex-start; }
-.api-section-head h3 { margin-right: 5px; }
-.api-grid-tools > input { width: min(140px, 100%); font-family: var(--api-mono); }
-.api-table-scroll { min-width: 0; overflow: auto; border: 1px solid var(--api-line); border-radius: 6px; }
-.api-test-table { width: 100%; border-collapse: collapse; font: 11px var(--api-mono); }
-.api-test-table :is(th, td) {
-	padding: 5px 6px;
-	border-bottom: 1px solid var(--api-line);
-	text-align: left;
-	vertical-align: top;
-	overflow-wrap: anywhere;
+.api-test-res-body { display: flex; flex-direction: column; gap: 8px; flex: 1; min-height: 0; }
+.api-test-table { width: 100%; border-collapse: collapse; font-family: var(--api-mono); }
+.api-test-table :is(th, td) { padding: 5px 6px; border-bottom: 1px solid var(--api-line); text-align: left; vertical-align: middle; word-break: break-all; }
+.api-test-table tbody th { width: 30%; font-weight: 600; }
+.api-test-table td.api-test-item-sub { display: table-cell; }
+.api-test-cell-action { width: 24px; }
+.api-test-jar { display: flex; flex-direction: column; }
+.api-test-jar-item { display: flex; flex-direction: column; gap: 4px; padding: 7px 0; border-bottom: 1px solid var(--api-line); }
+.api-test-jar-item:first-child { padding-top: 2px; }
+.api-test-jar-head { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.api-test-jar-name { flex: none; max-width: 45%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-family: var(--api-mono); font-weight: 600; }
+.api-test-jar-meta { flex: 1; min-width: 0; text-align: right; }
+.api-test-jar input { width: 100%; height: 26px; box-sizing: border-box; font-family: var(--api-mono); }
+/* 환경·쿠키·cURL 팝업 */
+.api-test-pop {
+	position: absolute; z-index: 20; top: 50%; left: 50%; transform: translate(-50%, -50%); display: flex; flex-direction: column; box-sizing: border-box;
+	width: min(620px, calc(100% - 24px)); max-height: calc(100% - 24px); border-radius: 10px; border: 1px solid var(--vscode-editorWidget-border, var(--api-line));
+	background: var(--vscode-editorWidget-background, var(--vscode-sideBar-background)); box-shadow: 0 10px 28px var(--vscode-widget-shadow, rgba(0, 0, 0, .45));
 }
-.api-test-table tr:last-child td { border-bottom: 0; }
-.api-test-table thead { background: var(--vscode-sideBar-background, var(--api-hover)); }
-.api-test-table tbody tr:hover { background: var(--api-hover); }
-.api-response-headers th { width: 30%; }
-.api-data-grid :is(th, td):not(:first-child, :last-child) { min-width: 110px; }
-.api-data-grid th:last-child:not(:first-child) { min-width: 32px; }
-.api-test-table input { box-sizing: border-box; width: 100%; min-width: 75px; font-family: var(--api-mono); }
-.api-test-table textarea { flex: 1; width: 100%; min-width: 64px; height: 25px; resize: vertical; }
-.api-test-table select { margin-bottom: 3px; }
-.api-column {
-	display: grid;
-	grid-template-columns: minmax(80px, 1fr) 24px;
-	grid-template-rows: auto auto;
-	gap: 3px;
-	align-items: center;
-}
-.api-column input:nth-child(2) { grid-row: 2; color: var(--vscode-descriptionForeground); }
+.api-test-pop.wide { width: min(740px, calc(100% - 24px)); }
+.api-test-pop-head { display: flex; align-items: center; gap: 8px; padding: 10px 10px 10px 14px; border-bottom: 1px solid var(--api-line); font-weight: 600; }
+.api-test-pop:focus { outline: none; }
+.api-test-pop-title { flex: 1; }
+.api-test-pop-body { display: flex; flex-direction: column; gap: 8px; padding: 12px 14px; overflow: auto; min-height: 0; }
+.api-test-pop-body .api-test-code:not(.short) { min-height: 180px; }
+.api-test-pop-foot { display: flex; align-items: center; gap: 8px; padding: 10px 14px; border-top: 1px solid var(--api-line); }
+.api-test-cookie-form input { flex: 1 1 110px; min-width: 0; }
+
+/* 경고 여러 줄: 카드에서 본문 자리를 다 차지하지 않게 스크롤한다 */
+.api-test-notices { flex: none; flex-wrap: nowrap; align-items: flex-start; max-height: 66px; overflow: auto; box-sizing: border-box; }
+.api-test-notices > .codicon { flex: none; }
+.api-test-notices > span:last-child { display: flex; flex-direction: column; gap: 2px; min-width: 0; overflow-wrap: anywhere; line-height: 16px; }
+/* 본문 형식 8가지: 좁으면 줄을 나눈다. 줄이 나뉘어도 칸 사이 선이 이어지게 그림자로 긋는다 */
+.api-body-tools .segmented { flex-wrap: wrap; height: auto; min-width: 0; }
+.api-body-tools .segmented button { height: 24px; padding: 0 10px; border: 0; box-shadow: 1px 1px 0 var(--ctl-border); }
+.api-test .api-body-tools .segmented button:focus-visible { box-shadow: inset 0 0 0 2px var(--ctl-ring), 1px 1px 0 var(--ctl-border); }
+.api-test-small.active { background: color-mix(in srgb, var(--api-accent) 24%, transparent); }
+.api-test-editor .cm-specialChar { color: var(--vscode-editorWarning-foreground, var(--vscode-editor-foreground)); }
+
+/* Nexacro 처리 결과(ErrorCode). HTTP 상태 옆에 네모로 구분한다 */
+.api-logical { display: inline-flex; align-items: center; gap: 5px; min-width: 0; padding: 2px 8px; border-radius: 5px; font-weight: 600; overflow-wrap: anywhere; background: color-mix(in srgb, currentColor 13%, transparent); }
+.api-logical .codicon { flex: none; font-size: 13px; }
+.api-logical-text { font-weight: 400; }
+.api-logical.ok { color: var(--vscode-charts-green, var(--vscode-foreground)); }
+.api-logical.warn { color: var(--vscode-editorWarning-foreground, var(--vscode-charts-orange)); }
+.api-logical.error { color: var(--vscode-charts-red, var(--vscode-errorForeground)); }
+
+/* Dataset 표(ui/apiDatasetEditor.tsx) */
+.api-muted { font-size: 11px; color: var(--vscode-descriptionForeground); }
+.api-dataset, .api-dataset-section { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.api-dataset { gap: 14px; }
+.api-section-head { display: flex; align-items: center; gap: 6px; }
+.api-section-head h3 { margin: 0; font-size: 12px; font-weight: 600; }
+.api-dataset-tabs { align-self: flex-start; }
+.api-grid-tools > input { width: min(150px, 100%); height: 26px; font-family: var(--api-mono); }
+.api-table-scroll { min-width: 0; overflow: auto; border: 1px solid var(--api-line); border-radius: 8px; background: var(--vscode-editor-background); }
+.api-table-scroll .api-test-table { font-size: 11.5px; }
+.api-table-scroll .api-test-table :is(th, td) { padding: 4px 6px; vertical-align: top; }
+.api-table-scroll .api-test-table tr:last-child td { border-bottom: 0; }
+.api-table-scroll thead { background: var(--api-surface); }
+.api-table-scroll thead th { font-weight: 600; white-space: nowrap; }
+.api-table-scroll tbody tr:hover { background: var(--api-hover); }
+.api-test .api-table-scroll :is(input, textarea, select) { height: 24px; border-color: transparent; border-radius: 4px; background: transparent; font-family: var(--api-mono); }
+.api-test .api-table-scroll :is(input, textarea, select):hover { border-color: var(--ctl-border); }
+.api-test .api-table-scroll :is(input, textarea, select):focus { border-color: var(--vscode-focusBorder); background: var(--vscode-input-background); }
+.api-table-scroll input { width: 100%; min-width: 75px; }
+.api-table-scroll textarea { flex: 1; min-width: 64px; padding: 3px 8px; line-height: 16px; resize: none; }
+.api-table-scroll textarea:focus { resize: vertical; }
+.api-parameter-table :is(th, td):nth-child(-n+2) { width: 22%; }
+.api-table-scroll :is(th, td):last-child:has(> button), .api-table-scroll th:last-child:empty { width: 26px; }
+.api-data-grid th:first-child { width: 78px; }
+.api-data-grid :is(th, td):not(:first-child, :has(> button), :empty) { min-width: 120px; }
+.api-column { display: grid; grid-template-columns: minmax(80px, 1fr) 24px; align-items: center; }
+.api-column input:first-child { font-weight: 600; }
+.api-column input:nth-child(2) { grid-row: 2; font-size: 10.5px; color: var(--vscode-descriptionForeground); }
 .api-column button { grid-column: 2; grid-row: 1; }
 .api-cell { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 4px; white-space: pre-wrap; }
-.api-cell.changed { background: color-mix(in srgb, var(--vscode-charts-blue) 12%, transparent); }
-.api-null {
-	height: 24px;
-	padding: 0 3px;
-	border: 1px solid transparent;
-	border-radius: 4px;
-	color: var(--vscode-descriptionForeground);
-	background: transparent;
-	font: 10px var(--api-mono);
-	cursor: pointer;
-}
-.api-null:hover, .api-null[aria-pressed="true"] { border-color: var(--api-line); background: var(--api-hover); }
-.api-org { display: block; width: 100%; color: var(--vscode-descriptionForeground); }
-.api-error-param td:first-child { color: var(--vscode-textLink-foreground); font-weight: 600; }
+.api-cell.changed { border-radius: 4px; background: color-mix(in srgb, var(--vscode-charts-blue, #3794ff) 12%, transparent); }
+.api-null { height: 24px; padding: 0 4px; border: 0; border-radius: 4px; background: none; color: var(--vscode-descriptionForeground); font: 10px var(--api-mono); opacity: 0; cursor: pointer; }
+.api-null:is(:focus-visible, [aria-pressed="true"]), tr:hover .api-null { opacity: 1; }
+.api-null:hover, .api-null[aria-pressed="true"] { background: var(--api-hover); }
+.api-org { display: block; width: 100%; font-size: 10.5px; color: var(--vscode-descriptionForeground); }
+.api-rowtype { display: inline-flex; padding: 1px 7px; border-radius: 10px; font-weight: 600; background: color-mix(in srgb, currentColor 13%, transparent); }
+.api-rowtype.row-I { color: var(--vscode-charts-green, var(--vscode-foreground)); }
+.api-rowtype.row-U { color: var(--vscode-charts-blue, var(--vscode-foreground)); }
+.api-rowtype.row-D { color: var(--vscode-charts-red, var(--vscode-errorForeground)); }
+.api-error-param td:first-child { font-weight: 600; color: var(--vscode-textLink-foreground); }
 .api-const-strip { display: flex; align-items: center; flex-wrap: wrap; gap: 5px; color: var(--vscode-descriptionForeground); }
-.api-const { padding: 3px 5px; border-radius: 5px; background: var(--api-hover); font: 11px var(--api-mono); overflow-wrap: anywhere; }
+.api-const { padding: 2px 6px; border-radius: 5px; background: var(--api-hover); font: 11px var(--api-mono); overflow-wrap: anywhere; }
 .api-page { align-self: flex-end; color: var(--vscode-descriptionForeground); }
-.api-test-pop {
-	position: fixed;
-	inset: 0;
-	width: min(520px, calc(100vw - 24px));
-	max-width: calc(100vw - 16px);
-	max-height: calc(100vh - 16px);
-	box-sizing: border-box;
-	overflow: hidden;
-	margin: auto;
-	padding: 0;
-	border: 1px solid var(--vscode-widget-border, var(--api-line));
-	border-radius: 8px;
-	color: var(--vscode-foreground);
-	background: var(--vscode-editor-background);
-	box-shadow: 0 8px 30px var(--vscode-widget-shadow, rgba(0, 0, 0, .35));
-}
-.api-test-pop[open] { display: flex; flex-direction: column; }
-.api-test-pop:focus { outline: none; }
-.api-test-pop.wide { width: min(700px, calc(100vw - 24px)); }
-.api-test-pop-head, .api-test-pop-foot {
-	display: flex;
-	flex: none;
-	align-items: center;
-	gap: 7px;
-	padding: 8px 11px;
-}
-.api-test-pop-head { border-bottom: 1px solid var(--api-line); background: var(--api-surface); cursor: move; touch-action: none; user-select: none; }
-.api-test-pop-title { flex: 1; font-weight: 600; }
-.api-test-pop-foot { justify-content: flex-end; flex-wrap: wrap; border-top: 1px solid var(--api-line); }
-.api-test-pop-body { display: flex; flex-direction: column; gap: 8px; min-height: 0; padding: 10px 11px; overflow: auto; }
-.api-test-env-tools label { display: flex; align-items: center; gap: 5px; min-width: 0; }
-.api-test-env-tools input:not([type="checkbox"]), .api-test-env-tools select { min-width: 70px; max-width: 150px; }
-.api-test-env-tools input[type="number"] { width: 92px; }
-.api-secret { display: flex; flex: none; align-items: center; color: var(--vscode-descriptionForeground); }
-.api-test-cookie-form label { display: grid; gap: 4px; }
-.api-test-cookie-form .btn { align-self: flex-start; }
-.api-test-code { min-height: 140px; width: 100%; font-family: var(--api-mono); resize: vertical; }
-.api-test-jar { display: grid; }
-.api-test-jar-item { display: grid; gap: 4px; padding: 5px 0; border-bottom: 1px solid var(--api-line); }
-.api-test-jar-head { display: flex; align-items: center; gap: 5px; }
-.api-test-jar-head .api-muted { flex: 1; text-align: right; overflow-wrap: anywhere; }
-.api-test-jar-name { overflow-wrap: anywhere; font-family: var(--api-mono); }
 
-@media (max-width: 660px) {
-	.api-test { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(90px, 24%) minmax(0, 1fr); }
-	.api-test.api-sidebar-closed { grid-template-rows: minmax(0, 1fr); }
-	.api-side {
-		display: grid;
-		grid-template-columns: minmax(0, 1fr) auto;
-		grid-template-rows: auto minmax(0, 1fr);
-		border-right: 0;
-		border-bottom: 1px solid var(--api-line);
-	}
-	.api-side-scroll { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(3, minmax(120px, 1fr)); gap: 9px; }
-	.api-side-actions, .api-side-foot { grid-row: 1; justify-content: flex-start; padding-block: 3px; border: 0; }
-	.api-main { padding: 4px 5px 7px; }
-}
-@media (max-width: 400px) {
-	.api-card { padding-inline: 6px; }
-	.api-kind { display: none; }
-	.api-test .api-bar .api-bar-method { width: 72px; }
-}
+/* 좁고 낮은 창: 카드를 찌그러뜨리지 않고 오른쪽 전체를 스크롤한다. 좁으면 목록은 접어 둔다(testPane.tsx) */
+.api-test-layout .api-main { min-height: 520px; }
+.api-card > :is(.api-card-head, .api-bar, .api-test-tabs, .api-test-res-head, .api-test-warn) { flex: none; }
+.api-test-tabs { flex-wrap: wrap; }
+.api-test-tabs-end .segmented button { white-space: nowrap; }

@@ -75,7 +75,9 @@ function App() {
 				<Panel id="editor" minSize={200}>
 					<div className="canvas-frame" data-tabs={position}>
 						<Notices />
-						<EditorTabs start={<><PaletteButton /><TabPositionButton /></>} end={<><JsApiButton /><QuickViewButton /><SettingsButton />{toggleRight}</>} />
+						<EditorTabs start={<><PaletteButton /><TabPositionButton /></>}
+							beforePinned={<><JsApiButton /><QuickViewButton /></>}
+							end={<><SettingsButton />{toggleRight}</>} />
 					</div>
 				</Panel>
 				<Separator className={clsx('resizer', { collapsed: !rightOpen })} />

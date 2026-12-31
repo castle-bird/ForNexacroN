@@ -3,20 +3,22 @@
 import { Fragment, type ReactNode } from 'react';
 import { Panel } from '@xyflow/react';
 import { clsx } from 'clsx';
-import { SHAPES } from '../../core/tables';
+import { isCardShape, SHAPES } from '../../core/tables';
 import { shapeIcon } from './usedTablesCards';
 import type { Tool } from './usedTablesEdit';
 
 const codicon = (name: string) => <span className={`codicon codicon-${name}`} aria-hidden="true" />;
-/** 앞의 아홉 개는 숫자 키 1~9 */
+/** 앞의 여덟 개는 숫자 키 1~8(테이블·메모·그룹 + 그림 도형 5종) */
 export const TOOLS: { tool: Tool; label: string; icon: ReactNode }[] = [
 	{ tool: 'table', label: '테이블', icon: codicon('table') },
 	{ tool: 'memo', label: '메모', icon: codicon('note') },
 	{ tool: 'group', label: '그룹', icon: codicon('layers') },
 	...SHAPES.map(([kind, label]) => ({ tool: kind, label, icon: shapeIcon(kind) })),
 ];
-/** 아이콘만 보이는 그림 도형의 자리. 앞은 박스, 뒤는 Nexacro 카드 */
-const SHAPES_FROM = 3, CARDS_FROM = 8, KEYS = 9;
+const SHAPES_FROM = 3;
+const KEYS = 8;
+const isCardTool = (tool: Tool) => tool !== 'table' && tool !== 'memo' && tool !== 'group' && isCardShape(tool);
+const CARDS_FROM = TOOLS.findIndex(({ tool }) => isCardTool(tool));
 
 export function Toolbar({ placing, onPick, undo, redo, help, onHelp }: {
 	placing?: Tool;
@@ -29,10 +31,10 @@ export function Toolbar({ placing, onPick, undo, redo, help, onHelp }: {
 }) {
 	return <Panel position="top-left" className="flow-toolbar">
 		{TOOLS.map(({ tool, label, icon }, i) => {
-			const withText = i < SHAPES_FROM || i >= CARDS_FROM;
+			const withText = i < SHAPES_FROM || isCardTool(tool);
 			return <Fragment key={tool}>
 				{(i === SHAPES_FROM || i === CARDS_FROM) && <span className="flow-sep" />}
-				<button type="button" className={clsx('flow-tool', { 'with-text': withText })} title={`${label}${i < KEYS ? ` (${i + 1})` : ''}: 그림을 클릭한 자리에 놓습니다.`}
+				<button type="button" className={clsx('flow-tool', { 'with-text': withText })} title={`${label}${i < KEYS ? ` (${i + 1})` : ''} — 그림을 클릭한 자리에`}
 					aria-label={label} aria-pressed={placing === tool} onClick={() => onPick(tool)}>
 					{icon}{withText && <span>{label}</span>}{i < KEYS && <span className="tool-key">{i + 1}</span>}
 				</button>
@@ -53,7 +55,7 @@ export function HelpPanel() {
 		<header className="flow-help-header">{codicon('lightbulb')}<div><strong>ERD 사용 안내</strong><span>주요 조작과 단축키</span></div></header>
 		<div className="flow-help-content">
 			<section><h3>시작하기</h3>
-				<Row name="도구 선택 후 클릭"><kbd>1–9</kbd> 선택 · <kbd>Esc</kbd> 해제</Row>
+				<Row name="도구 선택 후 클릭"><kbd>1–8</kbd> 선택 · <kbd>Esc</kbd> 해제</Row>
 				<Row name="빈 곳 더블클릭">테이블 추가</Row>
 				<Row name="우클릭">추가 · 색 · 화살표 · 삭제 · 이미지로 저장</Row>
 			</section>

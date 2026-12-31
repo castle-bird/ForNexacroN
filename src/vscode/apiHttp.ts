@@ -5,7 +5,8 @@ import * as fs from 'node:fs/promises';
 import type { FileHandle } from 'node:fs/promises';
 import type { Readable } from 'node:stream';
 import { MAX_BODY_BYTES, type ApiResponse, type ResolvedRequest } from '../core/apiTest';
-import { isNexacroBinary } from '../core/nexacroData';
+import { detectNexacroFormat, isNexacroBinary } from '../core/nexacroData';
+import { effectiveCookieHeader } from '../core/apiCookies';
 
 const MAX_REDIRECTS = 10;
 const MAX_FULL_BYTES = 512 * 1024 * 1024;
@@ -51,7 +52,7 @@ export async function executeRequest(req: ResolvedRequest, options: SendOptions)
 			if (target.protocol !== 'http:' && target.protocol !== 'https:') { throw new Error('http·https 주소만 보낼 수 있습니다.'); }
 			if (!/^https?:\/\/[^/\\]/i.test(url)) { throw new Error('올바른 URL이 아닙니다.'); }
 			abort.signal.throwIfAborted();
-			const cookie = sameOrigin ? manual || options.cookies.header(url, explicit) : '';
+			const cookie = sameOrigin ? effectiveCookieHeader(options.cookies, url, Date.now(), manual, explicit) : '';
 			const sent = [...headers.filter(([k]) => k.toLowerCase() !== 'cookie'), ...cookie ? [['Cookie', cookie] as [string, string]] : []];
 			const res = incoming = await requestOnce(target, method, sent, body, sameOrigin ? agent : undefined, abort.signal);
 			const received = res.headers['set-cookie'] ?? [];
@@ -83,7 +84,10 @@ export async function executeRequest(req: ResolvedRequest, options: SendOptions)
 			}
 			const type = String(res.headers['content-type'] ?? '');
 			const read = await readBody(res, Math.max(0, Math.min(options.maxBytes ?? MAX_BODY_BYTES, MAX_FULL_BYTES)), method === 'HEAD', options.fullFile && (() => options.fullFile!(type)));
-			const binary = isNexacroBinary(type, read.bytes) || (!!type && !TEXT_TYPE.test(type) && read.bytes.length > 0);
+			const opaque = !!type && !TEXT_TYPE.test(type) && read.bytes.length > 0;
+			const prefix = opaque ? decodeText(read.bytes.subarray(0, 4096), type, true).trimStart() : '';
+			const wire = /^(?:SSV|<)/.test(prefix) && !prefix.includes('\0') && detectNexacroFormat(prefix);
+			const binary = isNexacroBinary(undefined, read.bytes) || (opaque && !wire);
 			return {
 				status: res.statusCode ?? 0, statusText: res.statusMessage ?? '', url, setCookies, redirects,
 				headers: pairs(res.rawHeaders), body: binary ? '' : decodeText(read.bytes, type, read.truncated), size: read.size, truncated: read.truncated, fullFile: read.file, binary,

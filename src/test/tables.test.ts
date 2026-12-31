@@ -87,12 +87,31 @@ suite('Nexacro data flow', () => {
 			this.transaction("search", "svc::/users/list.do", "inDs=dsSearch:U in2 = dsList:A dsOut:N", "dsList=outDs dsOut = dsSearch2", "a=1", "fnCallback");
 		};`);
 		assert.deepEqual({ ...flow, request: ids(flow.request), response: ids(flow.response) }, {
-			kind: 'transaction', id: 'search', url: 'svc::/users/list.do', request: ['dsSearch', 'dsList', 'dsOut'], response: ['dsList', 'dsOut'], callback: 'fnCallback',
+			kind: 'transaction', id: 'search', url: 'svc::/users/list.do', request: ['dsSearch', 'dsList'], response: ['dsList', 'dsOut'], callback: 'fnCallback',
 		});
 		assert.deepEqual(dataObject, { kind: 'dataObject', id: 'doUser', url: 'svc::users.json?a=1&b=2', request: [], response: [], callback: '' });
 		assert.deepEqual(rest, []);
 	});
 
+	test('follows load, request and local inline data through datasets to Grid and BindItem', () => {
+		const xml = '<FDL><Form><Layouts><Layout><Grid id="list" binddataset="@rows"/></Layout></Layouts>'
+			+ '<Objects><DataObject id="remote" url="../q"/><DataObject id="local"><Contents>{"x":1}</Contents></DataObject>'
+			+ '<Dataset id="rows" binddataobject="remote" dataobjectpath="$.data"/><Dataset id="detail"/></Objects>'
+			+ '<Bind><BindItem id="b" datasetid="detail" compid="edit" propid="text" columnid="x"/></Bind></Form></FDL>';
+		const flows = nexacroDataFlow(xml, 'this.remote.load(false);this.remote.request("save","POST",url);'
+			+ 'this.detail.set_binddataobject(this.local);this.detail.set_dataobjectpath("$.item");');
+		assert.equal(flows.length, 3);
+		assert.deepEqual(ids(flows.find(f => f.id === 'save')!.response), ['rows']);
+		const data = applyDataFlow(emptyTables(), flows).data;
+		assert.deepEqual(data.shapes.filter(s => s.kind === 'controller').map(s => s.text), ['../q']);
+		const text = new Map(data.shapes.map(s => [s.id, s.text]));
+		const edges = data.links.map(link => [text.get(link.from), text.get(link.to), link.label]);
+		for (const [a, b, label] of [['../q', 'remote', ''], ['remote', 'rows', '$.data'], ['rows', 'Grid list', ''],
+			['local', 'detail', '$.item'], ['detail', 'BindItem b', 'x → edit.text']]) {
+			assert.ok(edges.some(([from, to, value]) => from === a && to === b && label === value), a + ' to ' + b);
+		}
+		assert.deepEqual(applyDataFlow(data, flows).data, data);
+	});
 	test('marks Datasets that neither the form nor the application has', () => {
 		const [flow] = nexacroDataFlow(form(), 'this.transaction("s", "u", "a=gdsUser b=dsGone c=Div00.form.dsSub", "outDs=dsList");', [], ['gdsUser']);
 		assert.deepEqual([ids(flow.request), ids(flow.response)], [['gdsUser', '!dsGone', 'Div00.form.dsSub'], ['!outDs']]);
@@ -123,12 +142,12 @@ suite('Nexacro data flow', () => {
 		assert.deepEqual(data.shapes.map(({ kind, text, color }) => [kind, text, color]), [
 			['controller', 'svc::/users/list.do', 'blue'], ['dataset', 'dsSearch', 'gray'], ['rect', '[미등록 Dataset]\ndsGone', 'orange'], ['dataset', 'dsList', 'gray'],
 			['transaction', 'this.url', 'blue'],
-			['controller', 'svc::users.json?a=1&b=2', 'blue'], ['dataObject', 'doUser', 'gray'],
+			['dataObject', 'doUser', 'gray'], ['controller', 'svc::users.json?a=1&b=2', 'blue'],
 		]);
 		const text = new Map(data.shapes.map(shape => [shape.id, shape.text]));
 		assert.deepEqual(data.links.map(({ from, to, arrow }) => [text.get(from), text.get(to), arrow]), [
 			['dsSearch', 'svc::/users/list.do', 'end'], ['[미등록 Dataset]\ndsGone', 'svc::/users/list.do', 'end'], ['svc::/users/list.do', 'dsList', 'end'],
-			['doUser', 'svc::users.json?a=1&b=2', 'end'],
+			['svc::users.json?a=1&b=2', 'doUser', 'end'],
 		]);
 		assert.equal(drawn.length, data.groups.length + data.shapes.length);
 		assert.equal(new Set(drawn).size, drawn.length);
@@ -159,14 +178,14 @@ suite('Nexacro data flow', () => {
 
 	test('redraws a changed flow in place, or below the others when it no longer fits', () => {
 		const run = (data: UsedTables, inputs: string) => applyDataFlow(data, flowsOf(`this.transaction("a", "/a", "${inputs}", "dsList=o"); this.transaction("b", "/b");`)).data;
-		const first = run(emptyTables(), 'dsSearch');
+		const first = run(emptyTables(), 'a=dsSearch');
 		const [a, b] = outers(first);
-		const same = outers(run(first, 'dsList'));
+		const same = outers(run(first, 'a=dsList'));
 		assert.deepEqual(same, [a, b]);
-		const grown = outers(run(first, 'dsSearch dsList dsSearch dsList'));
+		const grown = outers(run(first, 'a=dsSearch b=dsList c=dsSearch d=dsList'));
 		assert.deepEqual(grown[1], b);
 		assert.ok(grown[0].h > a.h && apart(grown[0], b));
-		const removed = run(run(first, 'dsSearch dsList'), 'dsSearch');
+		const removed = run(run(first, 'a=dsSearch b=dsList'), 'a=dsSearch');
 		assert.equal(removed.shapes.length, first.shapes.length);
 	});
 

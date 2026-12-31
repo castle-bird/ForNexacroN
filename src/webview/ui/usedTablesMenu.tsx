@@ -61,7 +61,7 @@ export function nodeMenu(target: MenuTarget, node: FlowNode, nodes: FlowNode[]):
 			];
 		}
 		case 'shape': {
-			const s = node.data.shape, url = s.kind === 'controller' ? s.text.trim() : '';
+			const s = node.data.shape, url = s.kind === 'controller' ? s.text.split('\n')[0]?.trim() : '';
 			return [
 				...url ? [{ label: 'Controller로 이동', run: () => post({ type: 'openTransaction', url }) }, 'separator' as const] : [],
 				rename(s.text ? '글자 편집' : '글자 넣기', 'text'),

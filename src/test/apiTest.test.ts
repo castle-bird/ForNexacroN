@@ -11,7 +11,7 @@ import {
 	readConfig, readRequest, resolveRequest, withBodyMode, withParams,
 	type ApiCookie, type ApiRequest,
 } from '../core/apiTest';
-import { cookieHeader, matchCookies, parseCookieString, parseSetCookie, readCookies, storeCookies } from '../core/apiCookies';
+import { cookieHeader, effectiveCookieHeader, matchCookies, parseCookieString, parseSetCookie, readCookies, storeCookies } from '../core/apiCookies';
 import { parseCurl } from '../core/apiCurl';
 import {
 	convertRequestBodyFormat, insertDatasetIntoRequest, parseDatasetBindings, parseTransactionArgs,
@@ -48,7 +48,7 @@ suite('API test request core', () => {
 	test('wire body modes install a single UTF-8 charset and display SSV separators', () => {
 		const req = { ...emptyRequest(), headers: [{ key: 'content-TYPE', value: 'text/plain; charset="euc-kr"; mode=test', enabled: false }] };
 		const patch = withBodyMode(req, 'platform-xml');
-		assert.equal(patch.headers[0].value, 'text/xml; charset=utf-8; mode=test');
+		assert.equal(patch.headers[0].value, 'text/xml; charset=UTF-8; mode=test');
 		assert.equal(patch.headers[0].enabled, true);
 		assert.equal(prettyBody('SSV:utf-8\x1ea=\x03\x1e'), 'SSV:utf-8\na=<null>\n');
 		assert.equal(formatBytes(MAX_BODY_BYTES), '20.00 MB');
@@ -67,6 +67,8 @@ suite('API test request core', () => {
 		assert.deepEqual(matchCookies(jar, 'https://other.example.com/one/more', now).map(c => c.name), ['a']);
 		assert.deepEqual(matchCookies(jar, 'http://app.example.com/ones', now), []);
 		assert.equal(cookieHeader(jar, url, now, 'a=explicit'), 'a=explicit; b=two; c=one');
+		assert.equal(effectiveCookieHeader(jar, url, now, 'only=1', 'a=explicit'), 'only=1');
+		assert.equal(effectiveCookieHeader(jar, url, now, '', 'a=explicit'), 'a=explicit; b=two; c=one');
 		assert.equal(parseSetCookie('bad=1; Domain=github.io', 'https://user.github.io', now), undefined);
 		assert.equal(parseSetCookie('secure=1; Secure', 'http://external.example.com', now), undefined);
 		const local = 'http://localhost:8090/login';
@@ -85,7 +87,7 @@ suite('API test request core', () => {
 		const windows = parseCurl('curl ^"https://example.com/api^" ^\r\n  -H ^"Content-Type: text/xml^" ^\r\n  --data-raw ^"^<Root^>^<Parameters/^>^</Root^>^"');
 		assert.equal(windows.request.bodyMode, 'platform-xml');
 		assert.equal(windows.request.body, '<Root><Parameters/></Root>');
-		assert.equal(parseCurl("curl https://example.com --data-raw '{\"Datasets\":[]}'").request.bodyMode, 'nexacro-json');
+		assert.equal(parseCurl("curl https://example.com --data-raw '{\"version\":\"1.0\",\"Datasets\":[]}'").request.bodyMode, 'nexacro-json');
 		assert.throws(() => parseCurl('curl https://example.com --data @file'), /파일/);
 	});
 	test('prettyJson preserves tokens and formats large input without repeated copies', () => {
@@ -111,7 +113,7 @@ suite('API drafts', () => {
 		]);
 		assert.equal(resolveServiceUrl('svc::/items', { svc: 'https://example.com/api/' }), 'https://example.com/api/items');
 		assert.equal(resolveServiceUrl('svc::/items', { svc: '/api/' }), '{{baseUrl}}/api/items');
-		assert.equal(resolveServiceUrl('svc::/items'), '{{baseUrl}}/items');
+		assert.equal(resolveServiceUrl('svc::/items'), 'svc::/items');
 		assert.equal(resolveServiceUrl('/items'), '{{baseUrl}}/items');
 		assert.equal(resolveServiceUrl('https://example.com'), 'https://example.com');
 	});
@@ -125,19 +127,61 @@ suite('API drafts', () => {
 		assert.equal(dataObjects.length, 3);
 		assert.equal(script.slice(dataObjects[1].start, dataObjects[1].end), 'this.dynamic.request(svc, "post", url, {})');
 		assert.deepEqual([dataObjects[1].svcId, dataObjects[1].method, dataObjects[1].url], ['create', 'post', '/request']);
-		const [tx, wrapped, declared, loaded, requested] = transactionDrafts(xfdl, script, {
+		const [tx, wrapped, declared, requested] = transactionDrafts(xfdl, script, {
 			wrappers: [{ name: 'gfnTx', svcId: 1, url: 0 }], serviceUrls: { svc: '/api/' },
 		});
 		assert.deepEqual([tx.id, tx.method, tx.callback, tx.request.url], ['search', 'POST', 'callback', '{{baseUrl}}/api/find']);
 		assert.deepEqual(tx.outDatasets, [{ localId: 'local', serverId: 'output' }]);
-		const payload = decodeSsv(tx.request.body);
+		const payload = decodePlatformXml(tx.request.body);
 		assert.equal(payload.parameters[0].value, '1');
 		assert.equal(payload.datasets[0].id, 'data');
-		assert.deepEqual(payload.datasets[0].rows, [{ type: 'I', values: { term: '' } }]);
+		assert.deepEqual(payload.datasets[0].rows, []);
 		assert.equal(wrapped.id, 'wrapped');
-		assert.deepEqual([declared.kind, declared.request.url, loaded.request.url, requested.id, requested.method, requested.request.url],
-			['dataObject', '{{baseUrl}}/api/items', '{{baseUrl}}/api/items', 'create', 'POST', '{{baseUrl}}/request']);
-		assert.equal(transactionDrafts(xfdl, script).length, 4);
+		assert.deepEqual([declared.kind, declared.request.url, requested.id, requested.method, requested.request.url],
+			['dataObject', '{{baseUrl}}/api/items', 'create', 'POST', '{{baseUrl}}/request']);
+		assert.equal(transactionDrafts(xfdl, script).length, 3);
+	});
+	test('selects GET or POST, body and filters per transaction, preserving dynamic expressions', () => {
+		const script = [0, 1, 2, 3].map(n => 'this.transaction("a","../q","items = search","search = result:P","x = \'a b\'",null,false,' + n + ',true);').join('')
+			+ 'this.transaction("get","./q","","search=o"); var url="/old"; url=next(); this.transaction(id,url,inputs,"",args);';
+		const [xml, bin, ssv, json, get, dyn] = transactionDrafts('', script, {
+			formServiceUri: 'ui::forms/p.xfdl', serviceUrls: { ui: 'screen/' },
+			datasets: [{ ...testDataset, rows: [{ type: 'I', values: { term: 'x' } }, { type: 'D', values: {} }] }],
+		});
+		assert.deepEqual([xml, bin, ssv, json, get].map(d => d.request.bodyMode), ['platform-xml', 'none', 'ssv', 'nexacro-json', 'none']);
+		assert.deepEqual([xml.request.url, get.request.url, get.method, dyn.method], ['{{baseUrl}}/screen/q', '{{baseUrl}}/screen/forms/q', 'GET', 'POST']);
+		assert.deepEqual([ssv.async, ssv.dataType, ssv.compress, ssv.outDatasets[0].filter], [false, 2, true, 'P']);
+		assert.deepEqual(decodeSsv(ssv.request.body).datasets[0].rows, [{ type: 'N', values: { term: 'x' } }]);
+		assert.equal(decodeNexacroJson(json.request.body).parameters[0].value, 'a b');
+		assert.ok(bin.warnings?.length && !bin.request.url);
+		assert.deepEqual([dyn.rawUrl, dyn.request.url, dyn.dynamic?.arguments], ['url', '', 'args']);
+	});
+	test('nested datasets and global summaries resolve, missing input and service stay visible', () => {
+		const xml = '<Form><Layouts><Layout><Div id="D"><Objects><Dataset id="ds"/></Objects></Div></Layout></Layouts></Form>';
+		const [tx] = transactionDrafts(xml, 'this.transaction("s","bad::p","a=D.form.ds b=g c=missing");', {
+			globalDatasets: [{ id: 'g', columns: ['x'] }],
+		});
+		assert.deepEqual(decodePlatformXml(tx.request.body).datasets.map(ds => ds.id), ['a', 'b']);
+		assert.match(tx.warnings?.join(' ') ?? '', /missing/);
+		assert.match(tx.warnings?.join(' ') ?? '', /bad::/);
+	});
+	test('DataObject uses load async and static request options, retaining dynamic methods and URLs', () => {
+		const [load, post, dynamic] = transactionDrafts(xfdl, 'this.rest.load(false); var h={"Content-Type":"application/json"};'
+			+ 'this.dynamic.request("save","POST","p",{httpheader:h,postdata:"{}",async:false});'
+			+ 'this.dynamic.request(id,verb,this.base+"/x",{postdata:"plain"});', { serviceUrls: { svc: '/api' } });
+		assert.deepEqual([load.async, load.method, load.request.url], [false, 'GET', '{{baseUrl}}/api/items']);
+		assert.deepEqual([post.async, post.request.headers[0].value, post.request.bodyMode, post.request.body], [false, 'application/json', 'json', '{}']);
+		assert.deepEqual([dynamic.method, dynamic.dynamic?.method, dynamic.rawUrl, dynamic.request.bodyMode], ['', 'verb', '{{this.base}}/x', 'raw']);
+	});
+	test('resolves concatenated and template URL expressions into static paths or variable placeholders', () => {
+		const script = 'var base = "svc::/users"; var strServiceURL = g_strAppInfo.serverURL + "/N/Service/viewsource.jsp?fileName=";'
+			+ 'this.transaction("list", base + "/list.do", "", "ds=out"); this.transaction("detail", `${base}/${userId}`, "", "ds=out");'
+			+ 'this.transaction("tr", strServiceURL + strSampleFile, "", "ds_source=output", "", "fn_callback", true);';
+		const [list, detail, tr] = transactionDrafts('', script, { serviceUrls: { svc: '/api' } });
+		assert.deepEqual([list.rawUrl, list.request.url, list.warnings], ['svc::/users/list.do', '{{baseUrl}}/api/users/list.do', []]);
+		assert.deepEqual([detail.rawUrl, detail.request.url, detail.warnings], ['svc::/users/{{userId}}', '{{baseUrl}}/api/users/{{userId}}', []]);
+		const expected = '{{g_strAppInfo.serverURL}}/N/Service/viewsource.jsp?fileName={{strSampleFile}}';
+		assert.deepEqual([tr.rawUrl, tr.request.url, tr.warnings], [expected, expected, []]);
 	});
 	test('inserts and replaces datasets in all wire modes without losing the other datasets', () => {
 		for (const [mode, decode] of [
@@ -156,7 +200,7 @@ suite('API drafts', () => {
 	test('merges generic JSON, XML and form or switches raw and none to JSON', () => {
 		const json = insertDatasetIntoRequest(request('json', '{"exact":1234567890123456789012345678901}'), testDataset);
 		assert.ok(json.body?.includes('1234567890123456789012345678901'));
-		assert.deepEqual(JSON.parse(json.body ?? '').search, [{ term: '' }]);
+		assert.deepEqual(JSON.parse(json.body ?? '').search, []);
 		const xml = insertDatasetIntoRequest(request('xml', '<data/>'), testDataset);
 		assert.match(xml.body ?? '', /^<data>\s*<search>[\s\S]+<\/search>\s*<\/data>$/);
 		const form = [{ key: 'term', value: 'kept', enabled: true }];
@@ -171,8 +215,8 @@ suite('API drafts', () => {
 		const ssv = { ...json, ...convertRequestBodyFormat(json, 'ssv') };
 		assert.equal(decodePlatformXml(xml.body).version, '4000');
 		assert.equal(decodeNexacroJson(json.body).version, '1.0');
-		assert.equal(json.headers[0].value, 'application/json; charset=utf-8');
-		assert.equal(ssv.headers[0].value, 'text/plain; charset=utf-8');
+		assert.equal(json.headers[0].value, 'application/json; charset=UTF-8');
+		assert.equal(ssv.headers[0].value, 'text/plain; charset=UTF-8');
 		assert.deepEqual(decodeSsv(ssv.body).datasets, decodeSsv(source.body).datasets);
 	});
 });
@@ -215,6 +259,12 @@ suite('API test HTTP engine', () => {
 					})));
 					break;
 				}
+				case '/wire':
+					res.writeHead(200, { 'Content-Type': 'application/octet-stream' }).end('SSV:utf-8\x1eErrorCode=-1\x1fErrorMsg=bad\x1e');
+					break;
+				case '/xml':
+					res.writeHead(200, { 'Content-Type': 'application/other' }).end('<Root><Parameters/></Root>');
+					break;
 				case '/binary':
 					res.writeHead(200, { 'Content-Type': 'text/plain' }).end(deflateSync('binary payload'));
 					break;
@@ -277,6 +327,10 @@ suite('API test HTTP engine', () => {
 			await rm(file, { force: true });
 			await rmdir(folder);
 		}
+	});
+	test('recognizes wire signatures with unusual response types', async () => {
+		assert.equal(decodeSsv((await get('/wire')).body).parameters[1].value, 'bad');
+		assert.equal((await get('/xml')).body, '<Root><Parameters/></Root>');
 	});
 	test('marks zlib bytes as binary for text/plain and missing Content-Type', async () => {
 		for (const path of ['/binary', '/untyped-binary']) {

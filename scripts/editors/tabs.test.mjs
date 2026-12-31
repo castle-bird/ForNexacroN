@@ -35,9 +35,18 @@ export default async function (page) {
 	};
 	await drag('Controller', 'Service');
 	await drag('Design', 'Script');
-	assert.deepEqual((await labels()).slice(0, 7), ['Script', 'Design', 'Source', 'API', 'ERD', 'Service', 'Controller']);
+	assert.deepEqual((await labels()).slice(0, 6), ['Script', 'Design', 'Source', 'API', 'Service', 'Controller']);
+	assert.equal((await labels()).at(-1), 'ERD');
 	const { values } = (await sent('setViewSettings')).at(-1);
-	assert.deepEqual(values.tabOrder.slice(0, 7), ['script', 'design', 'source', 'api', 'erd', 'link:service', 'link:controller']);
+	assert.deepEqual(values.tabOrder.slice(0, 6), ['script', 'design', 'source', 'api', 'link:service', 'link:controller']);
+	assert.equal(values.tabOrder.includes('erd'), false);
+	// Right-pinned ERD icon sits after QuickView and before Settings.
+	const rightPositions = await page.evaluate(() => [
+		document.querySelector('.tab-run').getBoundingClientRect().left,
+		document.querySelector('.tab-pinned-icon[aria-label="ERD"]').getBoundingClientRect().left,
+		document.querySelector('.tab-settings').getBoundingClientRect().left,
+	]);
+	assert.ok(rightPositions[0] < rightPositions[1] && rightPositions[1] < rightPositions[2], `ERD pinned order: ${rightPositions}`);
 
 	// The bar moves to the bottom and the editors keep their content.
 	await page.click('[aria-label="탭 줄을 아래로 옮기기"]');

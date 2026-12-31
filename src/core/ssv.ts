@@ -9,12 +9,19 @@ export const SSV_ETX = '\x03';
 
 interface Separators { rs?: string; us?: string }
 
+function separators({ rs = SSV_RS, us = SSV_US }: Separators = {}) {
+	if (rs.includes(us) || us.includes(rs) || rs.includes(SSV_ETX) || us.includes(SSV_ETX)) {
+		throw new Error('SSV 레코드와 필드에 서로 다른 구분 문자를 지정해 주세요.');
+	}
+	return { rs, us };
+}
+
 function declaration(text: string): NexacroParam & { type: string } {
 	const index = text.indexOf('=');
 	const [id, rawType] = (index < 0 ? text : text.slice(0, index)).split(':');
 	const [, type, length] = /^([^()]+)(?:\((\d+)\))?$/.exec(rawType ?? '') ?? [];
 	const value = index < 0 ? undefined : text.slice(index + 1);
-	return { id, type: type ?? 'STRING', size: wireSize(length), value };
+	return { id, type: type ?? 'STRING', size: wireSize(length), value: decodeValue(value) };
 }
 
 function column(text: string): NexacroColumn {
@@ -55,7 +62,7 @@ function readDataset(id: string, records: string[], us: string, warnings: string
 }
 
 export function decodeSsv(text: string, opts?: Separators): NexacroPayload {
-	const { rs = SSV_RS, us = SSV_US } = opts ?? {};
+	const { rs, us } = separators(opts);
 	const records = text.replace(/^\ufeff/, '').split(rs);
 	const header = /^SSV(?::(.+))?$/.exec(records[0]);
 	if (!header) { throw new Error('SSV 헤더가 올바르지 않습니다.'); }
@@ -63,8 +70,8 @@ export function decodeSsv(text: string, opts?: Separators): NexacroPayload {
 	const datasets: NexacroDataset[] = [], warnings: string[] = [];
 	let i = 1;
 	for (; i < records.length && !records[i].startsWith('Dataset:'); i++) {
-		if (records[i]) {
-			const param = declaration(records[i]);
+		for (const field of records[i].split(us)) {
+			const param = declaration(field);
 			if (param.id) { params.set(param.id, param); }
 		}
 	}
@@ -84,17 +91,20 @@ function encodeDeclaration(field: NexacroParam): string {
 	return field.id + (type ? ':' + type + (field.size === undefined ? '' : '(' + field.size + ')') : '');
 }
 
-const encodeVariable = (field: NexacroParam) => encodeDeclaration(field) + (field.value === undefined ? '' : '=' + field.value);
+function encodeVariable(field: NexacroParam) {
+	if (field.value === SSV_ETX) { throw new Error('SSV의 ETX 문자는 null 값에 예약되어 있습니다.'); }
+	return encodeDeclaration(field) + '=' + (field.value ?? SSV_ETX);
+}
 
 export function encodeSsv(payload: NexacroPayload, opts?: Separators & { filters?: Record<string, NexacroFilter> }): string {
-	const { rs = SSV_RS, us = SSV_US } = opts ?? {};
+	const { rs, us } = separators(opts);
 	const check = (text: string, separator?: string): string => {
 		if (text.includes(rs) || (separator !== undefined && text.includes(separator))) {
 			throw new Error('SSV 값에 구분 문자가 포함되어 있습니다.');
 		}
 		return text;
 	};
-	const records = ['SSV:' + check(payload.codePage || 'utf-8'), ...payload.parameters.map(param => check(encodeVariable(param)))];
+	const records = ['SSV:' + check(payload.codePage || 'utf-8'), ...payload.parameters.map(param => check(encodeVariable(param), us))];
 	for (const dataset of payload.datasets) {
 		records.push('Dataset:' + check(dataset.id));
 		if (dataset.constColumns.length) {
@@ -119,6 +129,7 @@ export function encodeSsv(payload: NexacroPayload, opts?: Separators & { filters
 	return records.join(rs) + rs;
 }
 
-export function prettySsv(text: string): string {
-	return text.replaceAll(SSV_RS, '\n').replaceAll(SSV_US, ' | ').replaceAll(SSV_ETX, '<null>');
+export function prettySsv(text: string, opts?: Separators): string {
+	const { rs, us } = separators(opts);
+	return text.split(rs).map(row => row.replaceAll(us, ' | ').replaceAll(SSV_ETX, '<null>')).join('\n');
 }

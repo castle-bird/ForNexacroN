@@ -39,9 +39,9 @@ const defaultConfig = (): ApiConfig => ({
 
 // ---- 저장 값 읽기(사람이 고치거나 옛 모양일 수 있다) ----
 
-const str = (v: unknown) => typeof v === 'string' ? v : '';
-const list = (v: unknown): unknown[] => Array.isArray(v) ? v : [];
-const obj = (v: unknown): Record<string, unknown> => v && typeof v === 'object' ? v as Record<string, unknown> : {};
+export const str = (v: unknown) => typeof v === 'string' ? v : '';
+export const list = (v: unknown): unknown[] => Array.isArray(v) ? v : [];
+export const obj = (v: unknown): Record<string, unknown> => v && typeof v === 'object' ? v as Record<string, unknown> : {};
 const readKv = (v: unknown): KeyValue[] => list(v).map(obj).map(r => ({ key: str(r.key), value: str(r.value), enabled: r.enabled !== false }));
 
 export function readRequest(v: unknown): ApiRequest {
@@ -93,9 +93,9 @@ function substitute(text: string, vars: ReadonlyMap<string, string>, missing?: S
 const envVars = (env: ApiEnvironment | undefined) => new Map((env?.variables ?? []).filter(v => v.key).map(v => [v.key, v.value]));
 
 const CONTENT_TYPES: Partial<Record<BodyMode, string>> = {
-	ssv: 'text/plain; charset=utf-8',
-	'platform-xml': 'text/xml; charset=utf-8',
-	'nexacro-json': 'application/json; charset=utf-8',
+	ssv: 'text/plain; charset=UTF-8',
+	'platform-xml': 'text/xml; charset=UTF-8',
+	'nexacro-json': 'application/json; charset=UTF-8',
 	json: 'application/json',
 	xml: 'application/xml',
 	form: 'application/x-www-form-urlencoded',

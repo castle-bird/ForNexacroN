@@ -41,7 +41,7 @@ export function useDiagramKeys({ wrapper, actions, undo, redo, pick, cancel, pas
 			case 'ArrowUp': return actions.nudge(0, -step);
 			case 'ArrowDown': return actions.nudge(0, step);
 		}
-		const tool = /^[1-9]$/.test(e.key) && TOOLS[Number(e.key) - 1];
+		const tool = /^[1-8]$/.test(e.key) && TOOLS[Number(e.key) - 1];
 		return tool ? pick(tool.tool) : false;
 	};
 	const onKey = useEffectEvent((e: KeyboardEvent) => {

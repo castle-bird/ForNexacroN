@@ -1,6 +1,12 @@
 import { isTag, type Element } from 'domhandler';
 import { parseDocument } from 'htmlparser2';
 
+import { readScopes } from './checkRules';
+import type { FormCallAnalysis } from './calls';
+import { decodeSsv, encodeSsv } from './ssv';
+import { decodePlatformXml, encodePlatformXml } from './platformXml';
+import { decodeNexacroJson, encodeNexacroJson } from './nexacroJson';
+
 export type NexacroFormat = 'ssv' | 'platform-xml' | 'nexacro-json';
 export interface NexacroParam { id: string; type?: string; size?: number; value?: string }
 export interface NexacroConstColumn { id: string; type: string; size?: number; value?: string }
@@ -28,18 +34,40 @@ export interface NexacroPayload {
 export type NexacroFilter = 'U' | 'A' | 'N';
 
 export function filteredRows(dataset: NexacroDataset, filters?: Record<string, NexacroFilter>): NexacroRow[] {
-	const filter = filters && Object.hasOwn(filters, dataset.id) ? filters[dataset.id] : 'A';
-	return dataset.rows.filter(row => filter === 'U' ? row.type !== 'N' : filter !== 'N' || row.type !== 'D');
+	// A missing filter map means raw codec roundtrip. Drafts explicitly supply N for omitted suffixes.
+	if (!filters || !Object.hasOwn(filters, dataset.id)) { return dataset.rows; }
+	const filter = filters[dataset.id];
+	const current = dataset.rows.filter(row => row.type !== 'D');
+	if (filter === 'N') { return current.map(({ values }) => ({ type: 'N', values })); }
+	return [...dataset.rows.filter(row => row.type === 'D'), ...current.filter(row => filter === 'A' || row.type !== 'N')];
 }
 
-export function nexacroErrorInfo(payload: NexacroPayload): { code: number; message: string; level: 'ok' | 'warn' | 'error'; explicit: boolean } {
+export function decodeNexacroPayload(format: NexacroFormat, text: string, opts?: { rs?: string; us?: string }): NexacroPayload {
+	if (format === 'ssv') { return decodeSsv(text, opts); }
+	return format === 'platform-xml' ? decodePlatformXml(text) : decodeNexacroJson(text);
+}
+
+export function encodeNexacroPayload(payload: NexacroPayload, opts?: {
+	rs?: string; us?: string; filters?: Record<string, NexacroFilter>; pretty?: boolean;
+}): string {
+	if (payload.format === 'ssv') { return encodeSsv(payload, opts); }
+	return payload.format === 'platform-xml' ? encodePlatformXml(payload, opts) : encodeNexacroJson(payload, { pretty: true, ...opts });
+}
+
+export function nexacroErrorInfo(payload: NexacroPayload): {
+	code: number; message: string; level: 'ok' | 'warn' | 'error'; explicit: boolean; serverMessage?: string;
+} {
 	const param = (id: string) => payload.parameters.find(p => p.id === id)
 		?? payload.parameters.find(p => p.id.toLowerCase() === id.toLowerCase());
 	const errorCode = param('ErrorCode');
-	const number = Number(errorCode?.value);
-	const code = Number.isFinite(number) ? number : 0;
-	const message = param('ErrorMsg')?.value ?? (code === 0 ? 'SUCCESS' : 'FAILED');
-	return { code, message, level: code < 0 ? 'error' : code > 0 ? 'warn' : 'ok', explicit: errorCode !== undefined };
+	const raw = errorCode?.value;
+	const code = !errorCode ? 0 : /^[+-]?\d+$/.test(raw?.trim() ?? '') ? Number(raw) : NaN;
+	const serverMessage = param('ErrorMsg')?.value;
+	const valid = Number.isInteger(code);
+	const message = valid ? serverMessage ?? (code < 0 ? 'FAILED' : 'SUCCESS')
+		: 'ErrorCode 판정 불가 (' + JSON.stringify(raw) + ')' + (serverMessage ? ' ' + serverMessage : '');
+	return { code, message, level: valid && code >= 0 ? 'ok' : 'error', explicit: !!errorCode,
+		...serverMessage !== undefined && { serverMessage } };
 }
 
 export const PLATFORM_XML_NS = 'http://www.nexacroplatform.com/platform/dataset';
@@ -54,9 +82,15 @@ export function detectNexacroFormat(text: string, _contentType?: string): Nexacr
 	if (source.startsWith('{')) {
 		try {
 			const data = JSON.parse(source) as { Datasets?: unknown; Parameters?: unknown; version?: unknown };
-			if (Array.isArray(data.Datasets) || (Array.isArray(data.Parameters) && Object.hasOwn(data, 'version'))) {
-				return 'nexacro-json';
+			const { Datasets, Parameters, version } = data;
+			const hasId = (item: unknown): item is Record<string, unknown> => !!item && typeof item === 'object'
+				&& typeof (item as { id?: unknown }).id === 'string';
+			if (Datasets !== undefined && (!Array.isArray(Datasets) || !Datasets.every(item => hasId(item)
+				&& (Array.isArray(item.Rows) || (item.ColumnInfo && typeof item.ColumnInfo === 'object' && !Array.isArray(item.ColumnInfo)))))) {
+				return undefined;
 			}
+			if (Parameters !== undefined && (!Array.isArray(Parameters) || !Parameters.every(hasId))) { return undefined; }
+			if ((Datasets || Parameters) && (typeof version === 'string' || Datasets?.length || Parameters?.length)) { return 'nexacro-json'; }
 		} catch { /* 일반 본문 */ }
 	}
 	return undefined;
@@ -113,13 +147,39 @@ export function readXmlDataset(dataset: Element): NexacroDataset {
 	return { id: dataset.attribs.id, constColumns, columns, rows };
 }
 
-export function formObjects(xml: string): Element[] {
+export function formScopes(xml: string) {
 	const roots = xmlElements(xml);
 	const fdl = roots.find(el => elementName(el) === 'FDL');
 	const forms = fdl ? xmlChildren(fdl, 'Form') : roots.filter(el => elementName(el) === 'Form');
-	return forms.flatMap(form => xmlChildren(form, 'Objects')).flatMap(el => el.children.filter(isTag));
+	return forms.flatMap(readScopes);
 }
 
-export function extractFormDatasets(xfdlXml: string): NexacroDataset[] {
-	return formObjects(xfdlXml).filter(el => elementName(el) === 'Dataset' && el.attribs.id).map(readXmlDataset);
+export function extractFormDatasets(source: string | ReturnType<typeof formScopes>): NexacroDataset[] {
+	const scopes = typeof source === 'string' ? formScopes(source) : source;
+	return scopes.flatMap(scope => scope.objects).filter(({ element }) => elementName(element) === 'Dataset')
+		.map(({ element, id, path }) => ({ ...readXmlDataset(element), id: path ?? id }));
+}
+
+/** A declared URL and load() are one source. A request() has its own URL and options. */
+export function dataObjectSources(scopes: ReturnType<typeof formScopes>, calls: FormCallAnalysis['dataObjects']) {
+	type Call = typeof calls[number];
+	const sources: { objectId: string; url: string; call?: Call; inline?: boolean }[] = [];
+	const others = new Set<string>();
+	const loads = new Map(calls.filter(c => c.kind === 'load').map(c => [c.objectId, c]));
+	for (const scope of scopes) {
+		for (const { id, path, element } of [...scope.objects, ...scope.components]) {
+			const objectId = path ?? id;
+			if (elementName(element) !== 'DataObject') { others.add(objectId); continue; }
+			const url = element.attribs.url?.trim() ?? '';
+			const call = loads.get(objectId);
+			const inline = !!xmlChildren(element, 'Contents').some(el => elementText(el).trim()) || !!element.attribs.data;
+			if (url || call || inline) { sources.push({ objectId, url, call, inline }); }
+		}
+	}
+	for (const call of calls) {
+		if (call.kind === 'request' && !others.has(call.objectId)) {
+			sources.push({ objectId: call.objectId, url: call.url ?? '', call });
+		}
+	}
+	return sources;
 }

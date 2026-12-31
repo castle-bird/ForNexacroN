@@ -1,19 +1,21 @@
 // Layout from ForWebsquare5 2d25d28 (src/core/dataFlow.ts).
 // 화면의 서버 통신 흐름을 ERD 그림으로 만든다: 요청 Dataset → URL → 응답 Dataset.
-// Script의 transaction(사내 래퍼 포함)과 url이 있는 DataObject를 읽는다
-import { isTag } from 'domhandler';
-import { analyzeFormCalls, type TransactionWrapperConfig } from './calls';
-import { attribute, readScopes } from './checkRules';
+import { analyzeFormCalls, parseDatasetBindings, type TransactionWrapperConfig } from './calls';
+import { dataObjectSources, formScopes } from './nexacroData';
 import { layoutFlat, occupiedBoxes, snap, snapUp, textCols } from './erdLayout';
 import type { NoteColor, ShapeKind, TableLink, UsedGroup, UsedShape, UsedTables } from './tables';
-import { parseXmlDom } from './xfdl';
 
-/** missing: 화면과 전역 어디에도 없는 Dataset */
-interface FlowDataset { id: string; missing: boolean }
+interface FlowDataset {
+	id: string;
+	missing: boolean;
+	path?: string;
+	targets?: { text: string; label: string }[];
+}
 export interface TransactionFlow {
 	kind: 'transaction' | 'dataObject';
 	/** svcId 또는 DataObject ID. 문자열로 읽지 못하면 빈 값 */
 	id: string;
+	objectId?: string;
 	url: string;
 	/** url을 문자열로 읽지 못했을 때 Script에 적힌 식 */
 	urlSource?: string;
@@ -23,51 +25,83 @@ export interface TransactionFlow {
 	callback: string;
 }
 
-/**
- * `transaction`의 Dataset 인자에서 폼 쪽 Dataset ID만 읽는다. 요청과 응답은 좌우가 반대다.
- * - in: `서버이름=폼Dataset[:U|:A|:N]`
- * - out: `폼Dataset=서버이름`
- */
-function localDatasets(value: string | undefined, direction: 'in' | 'out'): string[] {
-	return (value ?? '').replace(/\s*=\s*/g, '=').split(/\s+/).flatMap(token => {
-		const eq = token.indexOf('=');
-		const local = eq < 0 ? token : direction === 'in' ? token.slice(eq + 1) : token.slice(0, eq);
-		return local.replace(/:[UAN]$/i, '') || [];
-	});
-}
-
-/**
- * script: 화면 Script 본문. globalDatasets: appvariables.xml의 전역 Dataset ID
- */
 export function nexacroDataFlow(
 	xfdlXml: string,
 	script: string,
 	wrappers: readonly TransactionWrapperConfig[] = [],
 	globalDatasets: readonly string[] = [],
 ): TransactionFlow[] {
-	const form = parseXmlDom(xfdlXml).filter(isTag).find(node => node.name === 'FDL')
-		?.children.filter(isTag).find(node => node.name === 'Form');
-	const objects = form ? readScopes(form).flatMap(scope => scope.objects) : [];
+	const scopes = formScopes(xfdlXml);
+	const analysis = analyzeFormCalls(script, wrappers);
+	const objects = scopes.flatMap(scope => scope.objects);
 	const known = new Set([...globalDatasets, ...objects.filter(({ element }) => element.name === 'Dataset').map(({ id, path }) => path ?? id)]);
 	const datasets = (value: string | undefined, direction: 'in' | 'out') =>
-		localDatasets(value, direction).map(id => ({ id, missing: !known.has(id) }));
-
-	const transactions = analyzeFormCalls(script, wrappers).transactions.map((call): TransactionFlow => ({
-		kind: 'transaction',
-		id: call.svcId ?? '',
-		url: call.url ?? '',
-		...(call.url === undefined && call.urlRange && { urlSource: script.slice(call.urlRange.from, call.urlRange.to).replace(/\s+/g, ' ') }),
-		request: datasets(call.inDatasets, 'in'),
-		response: datasets(call.outDatasets, 'out'),
-		callback: call.callback ?? '',
+		parseDatasetBindings(value ?? '', direction).map(({ localId: id }) => ({ id, missing: !known.has(id) }));
+	const transactions = analysis.transactions.map((call): TransactionFlow => ({
+		kind: 'transaction', id: call.svcId ?? '', url: call.url ?? '',
+		...call.dynamic?.url && { urlSource: call.dynamic.url.replace(/\s+/g, ' ') },
+		request: datasets(call.inDatasets, 'in'), response: datasets(call.outDatasets, 'out'), callback: call.callback ?? '',
 	}));
-	const dataObjects = objects.flatMap(({ element, id, path }): TransactionFlow[] => {
-		const url = attribute(element, 'url');
-		return element.name === 'DataObject' && url
-			? [{ kind: 'dataObject', id: path ?? id, url, request: [], response: [], callback: '' }]
-			: [];
-	});
-	return [...transactions, ...dataObjects];
+
+	const bound = new Map<string, FlowDataset[]>();
+	const targets = new Map<string, { text: string; label: string }[]>();
+	const reference = (prefix: string, name: string) => prefix + name.trim().replace(/^@/, '');
+	const addTarget = (dataset: string, text: string, label = '') => {
+		const list = targets.get(dataset) ?? [];
+		if (!list.some(t => t.text === text)) { list.push({ text, label }); }
+		targets.set(dataset, list);
+	};
+	for (const { prefix, components, binds } of scopes) {
+		for (const { element, path } of components) {
+			if (element.name !== 'Grid') { continue; }
+			const name = element.attribs.binddataset;
+			if (name) { addTarget(reference(prefix, name), 'Grid ' + path); }
+			for (const setter of analysis.bindings) {
+				if (setter.property === 'binddataset' && setter.target === path) { addTarget(reference('', setter.value), 'Grid ' + path); }
+			}
+		}
+		for (const { id, element } of binds) {
+			const { datasetid, columnid, compid, propid } = element.attribs;
+			if (datasetid) {
+				addTarget(reference(prefix, datasetid), 'BindItem ' + prefix + id,
+					[columnid, [compid, propid].filter(Boolean).join('.')].filter(Boolean).join(' → '));
+			}
+		}
+	}
+	for (const { prefix, objects: members } of scopes) {
+		for (const { element, path, id } of members) {
+			if (element.name !== 'Dataset') { continue; }
+			const local = path ?? id;
+			const { binddataobject, dataobjectpath } = element.attribs;
+			const sources = new Set(binddataobject ? [reference(prefix, binddataobject)] : []);
+			const paths = new Set(dataobjectpath ? [dataobjectpath] : []);
+			for (const { target, property, value, handler } of analysis.bindings) {
+				if (target !== local || !value) { continue; }
+				if (property === 'dataobjectpath') { paths.add(value); }
+				if (property !== 'binddataobject') { continue; }
+				// In a DataObject event, the first callback parameter is the sending object.
+				const param = analysis.symbols.find(s => s.name === handler)?.params[0];
+				if (handler && param && [param, param + '.id', param + '.name'].includes(value)) {
+					for (const obj of objects) {
+						if (obj.element.name === 'DataObject' && Object.entries(obj.element.attribs).some(([k, v]) => k.startsWith('on') && v === handler)) {
+							sources.add(obj.path ?? obj.id);
+						}
+					}
+				} else { sources.add(reference('', value)); }
+			}
+			for (const source of sources) {
+				const list = bound.get(source) ?? [];
+				list.push({ id: local, missing: false, path: [...paths].join(' / '), targets: targets.get(local) });
+				bound.set(source, list);
+			}
+		}
+	}
+	const flows = dataObjectSources(scopes, analysis.dataObjects).map(({ objectId, call, url }): TransactionFlow => ({
+		kind: 'dataObject', id: call?.svcId || objectId, url, request: [], response: bound.get(objectId) ?? [], callback: '',
+		...call?.kind === 'request' && { objectId },
+		...call?.dynamic?.url && { urlSource: call.dynamic.url },
+	}));
+	return [...transactions, ...flows];
 }
 
 const FLOW_PREFIX = 'flow-';
@@ -93,6 +127,8 @@ interface FlowPlan {
 	actionId: string;
 	inIds: string[];
 	outIds: string[];
+	links: TableLink[];
+	local: boolean;
 }
 interface Drawing { groups: UsedGroup[]; shapes: UsedShape[] }
 
@@ -106,19 +142,32 @@ function planFlow(flow: TransactionFlow, index: number, usedKeys: Set<string>): 
 	const card = (kind: ShapeKind, text: string, color: NoteColor): FlowCard => ({ kind, text, color });
 	const cards = (datasets: FlowDataset[]) => datasets.map(({ id, missing }) =>
 		missing ? card('rect', `[미등록 Dataset]\n${id}`, 'orange') : card('dataset', id, 'gray'));
-	const request = flow.kind === 'dataObject' ? [card('dataObject', flow.id, 'gray')] : cards(flow.request);
+	const object = flow.kind === 'dataObject';
+	const local = object && !flow.url && !flow.urlSource && !flow.objectId;
+	const endpoint = flow.url ? card('controller', flow.url, 'blue') : card('transaction', flow.urlSource ?? '(URL 없음)', 'blue');
+	const request = object ? local ? [] : [endpoint] : cards(flow.request);
 	const response = cards(flow.response);
+	const actionId = `${FLOW_PREFIX}act-${key}`;
+	const inIds = request.map((_, i) => `${FLOW_PREFIX}in-${key}/${i}`);
+	const outIds = response.map((_, i) => `${FLOW_PREFIX}out-${key}/${i}`);
+	const links = inIds.map((from): TableLink => ({ from, to: actionId, arrow: 'end', label: '' }));
+	flow.response.forEach(({ path, targets }, index) => {
+		const dataset = outIds[index];
+		links.push({ from: actionId, to: dataset, arrow: 'end', label: path ?? '' });
+		for (const target of targets ?? []) {
+			const to = `${FLOW_PREFIX}out-${key}/${outIds.length}`;
+			outIds.push(to);
+			response.push(card('rect', target.text, 'gray'));
+			links.push({ from: dataset, to, arrow: 'end', label: target.label });
+		}
+	});
 	return {
 		title: flow.id || '(svcId 없음)',
-		// 어느 Controller인지 모르면 호출 자체를 나타내는 Transaction 카드로 둔다
-		action: flow.url ? card('controller', flow.url, 'blue') : card('transaction', flow.urlSource ?? '(URL 없음)', 'blue'),
-		request, response,
+		action: object ? card('dataObject', flow.objectId ?? flow.id, 'gray') : endpoint,
+		request, response, local, links, actionId, inIds, outIds,
 		outerId: `${FLOW_PREFIX}box-${key}`,
 		requestId: `${FLOW_PREFIX}req-${key}`,
 		responseId: `${FLOW_PREFIX}res-${key}`,
-		actionId: `${FLOW_PREFIX}act-${key}`,
-		inIds: request.map((_, i) => `${FLOW_PREFIX}in-${key}/${i}`),
-		outIds: response.map((_, i) => `${FLOW_PREFIX}out-${key}/${i}`),
 	};
 }
 
@@ -132,7 +181,7 @@ function keepDrawing(plan: FlowPlan, groups: ReadonlyMap<string, UsedGroup>, sha
 	});
 	const removed = [[plan.inIds, 'in'], [plan.outIds, 'out']] as const;
 	const key = plan.outerId.slice(`${FLOW_PREFIX}box-`.length);
-	return keptGroups.length === 3 && keptShapes.length === cards.length
+	return keptGroups.length === (plan.local ? 2 : 3) && keptShapes.length === cards.length
 		&& !removed.some(([ids, side]) => shapes.has(`${FLOW_PREFIX}${side}-${key}/${ids.length}`))
 		? { groups: keptGroups, shapes: keptShapes }
 		: undefined;
@@ -145,11 +194,12 @@ const overlaps = (a: Box, b: Box) => a.x < b.x + b.w && b.x < a.x + a.w && a.y <
 function drawFlow(plan: FlowPlan, x: number, y: number, itemW: number, actionW: number): Drawing {
 	const column = (ids: string[]) => layoutFlat(ids.map(id => ({ id, w: itemW, h: ITEM_H })), [], { nodesep: ITEM_GAP });
 	const request = column(plan.inIds);
-	const response = column(plan.outIds);
+	const response = layoutFlat(plan.outIds.map(id => ({ id, w: itemW, h: ITEM_H })), plan.links, { nodesep: ITEM_GAP, ranksep: COLUMN_GAP });
 	const innerH = Math.max(request.height, response.height, ITEM_H);
 	const side = { w: PAD_X * 2 + itemW, h: snapUp(PAD_TOP + innerH + PAD_BOTTOM) };
+	const right = { ...side, w: Math.max(side.w, PAD_X * 2 + response.width) };
 	const row = layoutFlat(
-		[{ id: plan.requestId, ...side }, { id: plan.actionId, w: actionW, h: ITEM_H }, { id: plan.responseId, ...side }],
+		[...plan.local ? [] : [{ id: plan.requestId, ...side }], { id: plan.actionId, w: actionW, h: ITEM_H }, { id: plan.responseId, ...right }],
 		[{ from: plan.requestId, to: plan.actionId }, { from: plan.actionId, to: plan.responseId }],
 		{ ranksep: COLUMN_GAP },
 	);
@@ -158,6 +208,7 @@ function drawFlow(plan: FlowPlan, x: number, y: number, itemW: number, actionW: 
 		return { x: x + PAD_X + position.x, y: y + PAD_TOP + position.y };
 	};
 	const cards = (ids: string[], items: FlowCard[], groupId: string, inner: typeof request) => {
+		if (!ids.length) { return []; }
 		const group = at(groupId);
 		const offsetY = PAD_TOP + snap((innerH - inner.height) / 2);
 		return ids.map((id, i): UsedShape => {
@@ -168,8 +219,8 @@ function drawFlow(plan: FlowPlan, x: number, y: number, itemW: number, actionW: 
 	return {
 		groups: [
 			{ id: plan.outerId, title: plan.title, color: 'blue', x, y, w: snapUp(PAD_X * 2 + row.width), h: snapUp(PAD_TOP + row.height + PAD_BOTTOM) },
-			{ id: plan.requestId, title: 'Request', color: 'red', ...at(plan.requestId), ...side },
-			{ id: plan.responseId, title: 'Response', color: 'green', ...at(plan.responseId), ...side },
+			...plan.local ? [] : [{ id: plan.requestId, title: 'Request', color: 'red' as const, ...at(plan.requestId), ...side }],
+			{ id: plan.responseId, title: 'Response', color: 'green', ...at(plan.responseId), ...right },
 		],
 		shapes: [
 			{ id: plan.actionId, ...plan.action, ...at(plan.actionId), w: actionW, h: ITEM_H },
@@ -229,10 +280,7 @@ export function applyDataFlow(current: UsedTables, flows: TransactionFlow[]): { 
 		}
 		groups.push(...drawing.groups);
 		shapes.push(...drawing.shapes);
-		links.push(
-			...plan.inIds.map((from): TableLink => ({ from, to: plan.actionId, arrow: 'end', label: '' })),
-			...plan.outIds.map((to): TableLink => ({ from: plan.actionId, to, arrow: 'end', label: '' })),
-		);
+		links.push(...plan.links);
 	}
 
 	const linkable = new Set([...own.tables, ...own.memos, ...own.shapes, ...shapes].map(node => node.id));

@@ -46,10 +46,12 @@ function revealTab(viewport: HTMLElement | null, button: HTMLElement | null | un
 	}
 }
 
-export function Tabs({ items, labels = {}, actions, start, end, fixed, position = 'top', keepMounted = [], preload = [], active: activeProp, onActive, order, onReorder, hints, onTabMenu, onAdd, maximize, revealVersion }: {
+export function Tabs({ items, labels = {}, actions, start, end, beforePinned, fixed, pinned = [], pinnedIcons = {}, position = 'top', keepMounted = [], preload = [], active: activeProp, onActive, order, onReorder, hints, onTabMenu, onAdd, maximize, revealVersion }: {
 	items: Record<string, ReactNode>; labels?: Record<string, string>; actions?: Record<string, ReactNode>;
 	/** 탭 줄 맨 앞(탭 앞)에 둘 것 */
 	start?: ReactNode; end?: ReactNode;
+	/** 오른쪽 고정 탭 바로 앞(오른쪽 묶음의 맨 앞)에 둘 것 */
+	beforePinned?: ReactNode;
 	position?: 'top' | 'bottom';
 	/** 한 번 연 뒤에는 숨기기만 할 탭 */
 	keepMounted?: string[];
@@ -57,6 +59,9 @@ export function Tabs({ items, labels = {}, actions, start, end, fixed, position 
 	preload?: string[];
 	/** 왼쪽에 고정할 탭. 지정하면 나머지 탭만 스크롤하고 각 영역 안에서 순서를 바꾼다 */
 	fixed?: readonly string[];
+	/** 탭 줄 오른쪽(end 앞)에 고정할 탭(ERD 등). 끌어 순서 바꾸기·저장 순서에서 빠진다 */
+	pinned?: readonly string[];
+	pinnedIcons?: Record<string, string>;
 	active?: string; onActive?(name: string): void;
 	/** 연결 편집기가 이미 활성 상태인 경우에도 탭 위치를 다시 표시한다 */
 	revealVersion?: number;
@@ -68,10 +73,11 @@ export function Tabs({ items, labels = {}, actions, start, end, fixed, position 
 	/** 있으면 탭 줄 끝에 최대화/복원 버튼, 탭 줄 빈 곳 더블클릭도 같은 동작 */
 	maximize?: Maximize;
 }) {
-	const ordered = orderTabs(Object.keys(items), order);
+	const ordered = orderTabs(Object.keys(items).filter(n => !pinned.includes(n)), order);
 	const leftTabs = ordered.filter(n => fixed?.includes(n));
 	const otherTabs = ordered.filter(n => !fixed?.includes(n));
 	const names = [...leftTabs, ...otherTabs];
+	const all = [...names, ...pinned.filter(n => n in items)];
 	const [activeState, setActiveState] = useState(names[0]);
 	const active = activeProp ?? activeState;
 	const setActive = onActive ?? setActiveState;
@@ -149,7 +155,7 @@ export function Tabs({ items, labels = {}, actions, start, end, fixed, position 
 		}
 	};
 	useLayoutEffect(() => refresh());
-	const tabList = JSON.stringify(names.map(n => labels[n] ?? n));
+	const tabList = JSON.stringify(all.map(n => labels[n] ?? n));
 	useLayoutEffect(() => {
 		const viewport = viewportRef.current, track = trackRef.current;
 		if (!viewport?.parentElement || !track) {
@@ -242,6 +248,15 @@ export function Tabs({ items, labels = {}, actions, start, end, fixed, position 
 			</DndContext>
 			{onAdd && <button className="tab-add codicon codicon-add" title="연결 탭을 추가합니다." aria-label="탭 추가" onClick={onAdd} />}
 			<span className="tab-actions">{actions?.[active]}</span>
+			{beforePinned}
+			{all.slice(names.length).map(n => {
+				const label = labels[n] ?? n;
+				return <button key={n} type="button" role="tab" aria-selected={n === active} aria-label={label} title={label}
+					className={clsx('tab-pinned', { active: n === active, 'tab-pinned-icon': !!pinnedIcons[n] })} onClick={() => setActive(n)}>
+					{pinnedIcons[n] && <span className={`codicon codicon-${pinnedIcons[n]}`} aria-hidden="true" />}
+					<span className={pinnedIcons[n] ? 'tab-icon-label' : undefined}>{label}</span>
+				</button>;
+			})}
 			{end}
 			{maximize && <button type="button" className={clsx('icon pane-maximize codicon', maximize.on ? 'codicon-screen-normal' : 'codicon-screen-full')}
 				title={maximize.on ? '원래 크기로 복원' : '최대화'} aria-label={maximize.on ? '원래 크기로 복원' : '최대화'} aria-pressed={maximize.on} onClick={maximize.toggle} />}
@@ -250,7 +265,7 @@ export function Tabs({ items, labels = {}, actions, start, end, fixed, position 
 	return (
 		<>
 			{position === 'top' && bar}
-			{names.filter(n => n === active || (keepMounted.includes(n) && visited.includes(n))).map(n =>
+			{all.filter(n => n === active || (keepMounted.includes(n) && visited.includes(n))).map(n =>
 				<div key={n} className="tab-body" role="tabpanel" hidden={n !== active}>{items[n]}</div>)}
 			{position === 'bottom' && bar}
 		</>

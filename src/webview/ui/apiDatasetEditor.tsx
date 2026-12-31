@@ -1,20 +1,13 @@
 import { useState, type ReactNode } from 'react';
-import { decodeSsv, encodeSsv, SSV_ETX, SSV_RS, SSV_US } from '../../core/ssv';
-import { decodePlatformXml, encodePlatformXml } from '../../core/platformXml';
-import { decodeNexacroJson, encodeNexacroJson } from '../../core/nexacroJson';
-import { detectNexacroFormat, type NexacroDataset, type NexacroFormat, type NexacroPayload, type NexacroRow } from '../../core/nexacroData';
+import { SSV_ETX, SSV_RS, SSV_US } from '../../core/ssv';
+import {
+	decodeNexacroPayload, detectNexacroFormat, type NexacroDataset, type NexacroFormat, type NexacroPayload, type NexacroRow,
+} from '../../core/nexacroData';
 import type { BodyMode } from '../../core/apiTest';
 import { EmptyState } from './emptyState';
 import { notify } from '../store';
 
-const codecs = {
-	ssv: { decode: decodeSsv, encode: encodeSsv },
-	'platform-xml': { decode: decodePlatformXml, encode: encodePlatformXml },
-	'nexacro-json': { decode: decodeNexacroJson, encode: (payload: NexacroPayload) => encodeNexacroJson(payload, { pretty: true }) },
-};
-
-export const isDatasetMode = (mode: BodyMode): mode is NexacroFormat => Object.hasOwn(codecs, mode);
-export const encodeDatasetBody = (payload: NexacroPayload) => codecs[payload.format].encode(payload);
+export const isDatasetMode = (mode: BodyMode): mode is NexacroFormat => mode === 'ssv' || mode === 'platform-xml' || mode === 'nexacro-json';
 
 export function assertXmlBody(body: string) {
 	if (new DOMParser().parseFromString(body, 'application/xml').querySelector('parsererror')) {
@@ -28,11 +21,14 @@ export function decodeDatasetBody(format: NexacroFormat, body: string, editing =
 	if (format === 'nexacro-json' && detectNexacroFormat(body) !== format) {
 		throw new Error('Nexacro JSON의 Parameters 또는 Datasets 구조를 확인해 주세요.');
 	}
-	const payload = codecs[format].decode(body);
+	const payload = decodeNexacroPayload(format, body);
 	if (editing && payload.warnings?.length) { throw new Error(payload.warnings[0]); }
 	return payload;
 }
 
+/** 값을 바꾼 복사본. JSON의 숫자·null 원문은 열거되지 않는 속성에 있어 펼침 복사로는 사라진다 */
+const patched = <T extends object>(source: T, patch: Partial<T>): T =>
+	Object.assign(Object.defineProperties({}, Object.getOwnPropertyDescriptors(source)), patch) as T;
 const put = <T,>(list: T[], at: number, item: T) => list.map((old, index) => index === at ? item : old);
 const drop = <T,>(list: T[], at: number) => list.filter((_, index) => index !== at);
 const rowTypes: NexacroRow['type'][] = ['N', 'I', 'U', 'D'];
@@ -102,7 +98,7 @@ function Parameters({ payload, onChange }: { payload: NexacroPayload; onChange?:
 		{parameters.length ? <div className="api-table-scroll"><table className="api-test-table api-parameter-table">
 			<thead><tr><th scope="col">ID</th><th scope="col">Type</th><th scope="col">Value</th>{onChange && <th />}</tr></thead>
 			<tbody>{parameters.map((param, index) => {
-				const replace = (patch: Partial<typeof param>) => onChange?.({ ...payload, parameters: put(parameters, index, { ...param, ...patch }) });
+				const replace = (patch: Partial<typeof param>) => onChange?.({ ...payload, parameters: put(parameters, index, patched(param, patch)) });
 				const logical = !onChange && /^(errorcode|errormsg)$/i.test(param.id);
 				return <tr key={index} className={logical ? 'api-error-param' : undefined}>
 					<td>{onChange ? <Field label="Parameter ID" value={param.id} commit={id => replace({ id })}
@@ -119,7 +115,7 @@ function Parameters({ payload, onChange }: { payload: NexacroPayload; onChange?:
 }
 
 function Remove({ label, onClick }: { label: string; onClick(): void }) {
-	return <button type="button" className="api-icon codicon codicon-trash" aria-label={label} title={label} onClick={onClick} />;
+	return <button type="button" className="icon codicon codicon-trash" aria-label={label} title={label} onClick={onClick} />;
 }
 
 function ownValue(values: NexacroRow['values'], id: string) {
@@ -127,9 +123,9 @@ function ownValue(values: NexacroRow['values'], id: string) {
 }
 
 function remap(values: NexacroRow['values'], oldId: string, id?: string) {
-	const next = { ...values };
+	const next = patched(values, {});
 	delete next[oldId];
-	return id === undefined ? next : { ...next, [id]: ownValue(values, oldId) };
+	return id === undefined ? next : patched(next, { [id]: ownValue(values, oldId) });
 }
 
 function DatasetGrid({ dataset, format, onChange, tools }: {
@@ -192,32 +188,31 @@ function DatasetGrid({ dataset, format, onChange, tools }: {
 					const original = row.orgValues && ownValue(row.orgValues, col.id);
 					return <td key={colIndex}><GridValue value={value} label={`${index + 1}행 ${col.id}`}
 						ssvValue={format === 'ssv'} original={original} changed={row.type === 'U' && !!row.orgValues && original !== value}
-						onChange={onChange && (value => replace({ values: { ...row.values, [col.id]: value } }))} /></td>;
+						onChange={onChange && (value => replace({ values: patched(row.values, { [col.id]: value }) }))} /></td>;
 				})}{onChange && <td><Remove label={`${index + 1}행 삭제`}
 					onClick={() => onChange({ ...dataset, rows: drop(rows, index) })} /></td>}</tr>;
 			})}</tbody>
 		</table></div>
 		{!rows.length && <span className="api-muted">행이 없습니다.</span>}
 		{pages > 1 && <div className="api-test-row api-page">
-			<button type="button" className="api-icon codicon codicon-chevron-left" aria-label="이전 행 페이지"
+			<button type="button" className="icon codicon codicon-chevron-left" aria-label="이전 행 페이지"
 				disabled={!currentPage} onClick={() => setPage(currentPage - 1)} />
 			<span>{start + 1}–{Math.min(start + PAGE_SIZE, rows.length)} / {rows.length}</span>
-			<button type="button" className="api-icon codicon codicon-chevron-right" aria-label="다음 행 페이지"
+			<button type="button" className="icon codicon codicon-chevron-right" aria-label="다음 행 페이지"
 				disabled={currentPage + 1 === pages} onClick={() => setPage(currentPage + 1)} />
 		</div>}
 	</>;
 }
 
-export function ApiDatasetEditor({ payload, problem, onRaw, onChange, insert }: {
-	payload?: NexacroPayload; problem?: string; onRaw?(): void; onChange?(payload: NexacroPayload): void;
-	insert?: (onInserted: (id: string) => void) => ReactNode;
+/** onChange가 없으면 읽기 전용(응답). selected: 보고 있는 Dataset id, 없으면 첫 Dataset */
+export function ApiDatasetEditor({ payload, problem, selected, onSelect, onRaw, onChange }: {
+	payload?: NexacroPayload; problem?: string; selected: string; onSelect(id: string): void; onRaw?(): void; onChange?(payload: NexacroPayload): void;
 }) {
-	const [selected, setSelected] = useState('');
 	if (!payload) {
 		return <div className="api-test-warn" role="alert">
 			<span className="codicon codicon-warning" aria-hidden="true" />
 			{problem ? 'Dataset을 열 수 없습니다. ' + problem : 'Dataset이 없습니다.'}
-			{onRaw && <button type="button" className="api-test-link" onClick={onRaw}>Raw Body 열기</button>}
+			{onRaw && <button type="button" className="api-test-link" onClick={onRaw}>원문 보기</button>}
 		</div>;
 	}
 	const { datasets, format } = payload;
@@ -231,21 +226,20 @@ export function ApiDatasetEditor({ payload, problem, onRaw, onChange, insert }: 
 				{onChange && <button type="button" className="api-test-add" onClick={() => {
 					const id = nextId('Dataset', datasets);
 					onChange({ ...payload, datasets: [...datasets, { id, constColumns: [], columns: [{ id: 'col1', type: 'STRING' }], rows: [] }] });
-					setSelected(id);
+					onSelect(id);
 				}}><span className="codicon codicon-add" aria-hidden="true" />Dataset</button>}
-				{insert?.(setSelected)}
 			</div>
 			{dataset ? <>
 				<div className="api-test-tablist api-dataset-tabs" role="group" aria-label="Dataset 선택">
 					{datasets.map((ds, at) => <button key={at} type="button" className={at === index ? 'active' : ''}
-						aria-pressed={at === index} onClick={() => setSelected(ds.id)}>{ds.id} <span className="api-test-tab-count">{ds.rows.length}</span></button>)}
+						aria-pressed={at === index} onClick={() => onSelect(ds.id)}>{ds.id} <span className="api-test-tab-count">{ds.rows.length}</span></button>)}
 				</div>
 				<DatasetGrid key={dataset.id} dataset={dataset} format={format}
 					onChange={onChange && (next => onChange({ ...payload, datasets: put(datasets, index, next) }))}
 					tools={onChange && <>
 						<Field label="Dataset ID" value={dataset.id} validate={id => idError(id, drop(datasets, index), format)} commit={id => {
 							onChange({ ...payload, datasets: put(datasets, index, { ...dataset, id }) });
-							setSelected(id);
+							onSelect(id);
 						}} />
 						<Remove label={dataset.id + ' 삭제'} onClick={() => onChange({ ...payload, datasets: drop(datasets, index) })} />
 					</>} />

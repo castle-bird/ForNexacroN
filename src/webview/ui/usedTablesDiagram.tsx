@@ -1,6 +1,6 @@
 // From ForWebsquare5 2d25d28 (src/webview/ui/usedTablesDiagram.tsx).
 // ERD 그림(React Flow): 테이블(머리 + 컬럼 줄)·메모·그룹 틀·도형을 그림 안에서 바로 만들고 고친다
-import { useCallback, useEffect, useImperativeHandle, useMemo, useRef, useState, type MouseEvent as ReactMouseEvent, type Ref } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type MouseEvent as ReactMouseEvent } from 'react';
 import { Background, BackgroundVariant, ConnectionLineType, ConnectionMode, Controls, MiniMap, Panel, ReactFlow, ReactFlowProvider, useReactFlow, type Connection, type XYPosition } from '@xyflow/react';
 import { clsx } from 'clsx';
 import type { UsedTables } from '../../core/tables';
@@ -17,9 +17,7 @@ import { NODE_TYPES } from './usedTablesNodes';
 import { FIT, useDiagramDrag, useDiagramState, useShown, type FocusRequest } from './usedTablesState';
 import { HelpPanel, Toolbar } from './usedTablesToolbar';
 
-export interface DiagramHandle { saveImage(): void }
 interface DiagramProps {
-	ref?: Ref<DiagramHandle>;
 	data: UsedTables;
 	onChange: Edit;
 	onUndo(): void;
@@ -49,7 +47,7 @@ function useHelp() {
 	return [help, setHelp] as const;
 }
 
-function Diagram({ ref, data, onChange, onUndo, onRedo, canUndo, canRedo, focus }: DiagramProps) {
+function Diagram({ data, onChange, onUndo, onRedo, canUndo, canRedo, focus }: DiagramProps) {
 	const flow = useReactFlow<FlowNode, LinkEdge>();
 	const wrapper = useRef<HTMLDivElement>(null);
 	const { nodes, edges, setNodes, setEdges, latest, selectNext } = useDiagramState(data, focus);
@@ -82,11 +80,11 @@ function Diagram({ ref, data, onChange, onUndo, onRedo, canUndo, canRedo, focus 
 		if (!view || !latest.current.nodes.length) { return; }
 		actions.select(() => false);
 		setEditing(undefined);
+		setPlacing(undefined);
 		// 고른 표시가 풀린 화면을 찍게 두 프레임 기다림
 		await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
 		await saveDiagramImage(view, latest.current.nodes);
 	};
-	useImperativeHandle(ref, () => ({ saveImage: () => void saveImage() }));
 
 	// 안 바뀌게(노드들이 받는 context가 끄는 프레임마다 바뀌어 모든 노드를 다시 그리지 않게)
 	const openMenu = useCallback((e: ReactMouseEvent | MouseEvent, items: MenuEntry[]) => {
@@ -137,7 +135,8 @@ function Diagram({ ref, data, onChange, onUndo, onRedo, canUndo, canRedo, focus 
 				<MiniMap pannable zoomable nodeBorderRadius={6} nodeStrokeWidth={2} nodeClassName={n => n.type ?? ''} />
 				<Controls showInteractive={false} fitViewOptions={{ ...FIT, duration: 200 }}><ZoomLevel /></Controls>
 				<Toolbar placing={placing} onPick={pick} undo={canUndo ? onUndo : undefined} redo={canRedo ? onRedo : undefined} help={help} onHelp={() => setHelp(on => !on)} />
-				<Panel position="top-right">
+				<Panel position="top-right" className="flow-corner">
+					<button type="button" className="flow-export codicon codicon-file-media" title="이미지로 저장 (PNG)" aria-label="이미지로 저장" disabled={!nodes.length} onClick={() => void saveImage()} />
 					<button type="button" className={`flow-full codicon codicon-${full ? 'screen-normal' : 'screen-full'}`} title={full ? `${fullLabel} (Esc)` : fullLabel}
 						aria-label={fullLabel} aria-pressed={full} onClick={() => setFull(on => !on)} />
 				</Panel>

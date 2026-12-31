@@ -19,6 +19,27 @@ function textValue(value: unknown): string | undefined {
 	return undefined;
 }
 
+// The editor uses strings. Keep non-string JSON tokens invisible to structural equality and column IDs.
+const tokens = Symbol('jsonTokens');
+type WithTokens = { [tokens]?: JsonObject };
+function withTokens<T extends object>(target: T, source: JsonObject): T {
+	const entries = Object.entries(source).filter(([, v]) => v === null || typeof v === 'boolean' || v instanceof JsonNumber);
+	if (entries.length) {
+		Object.defineProperty(target, tokens, { value: Object.fromEntries(entries), enumerable: false, configurable: true });
+	}
+	return target;
+}
+
+function wireValues(fields: JsonObject & WithTokens) {
+	const result = { ...fields };
+	for (const [key, token] of Object.entries(fields[tokens] ?? {})) {
+		if (!Object.hasOwn(fields, key) || fields[key] !== textValue(token)) { continue; }
+		result[key] = token instanceof JsonNumber
+			? (JSON as JSON & { rawJSON?: (source: string) => unknown }).rawJSON?.(token.source) ?? token.source : token;
+	}
+	return result;
+}
+
 function fields({ id, type, size }: JsonObject) {
 	return { id: string(id) ?? '', type: string(type), size: wireSize(textValue(size)) };
 }
@@ -27,7 +48,7 @@ function typedValue(field: JsonObject): NexacroParam & { type: string } {
 	const info = fields(field);
 	const value = field.value;
 	const type = info.type ?? (value instanceof JsonNumber ? (/[.eE]/.test(value.source) ? 'FLOAT' : 'INT') : 'STRING');
-	return { ...info, type, value: textValue(value) };
+	return withTokens({ ...info, type, value: textValue(value) }, { value });
 }
 
 function readRows(data: unknown, columns: NexacroColumn[]): NexacroRow[] {
@@ -36,10 +57,10 @@ function readRows(data: unknown, columns: NexacroColumn[]): NexacroRow[] {
 	for (const record of Array.isArray(data) ? data : []) {
 		if (!isObject(record)) { updated = undefined; continue; }
 		const { _RowType_: type = 'N', ...cells } = record;
-		const values = Object.fromEntries([
+		const values = withTokens(Object.fromEntries([
 			...columns.map(col => [col.id, undefined] as const),
 			...Object.entries(cells).map(([id, value]) => [id, textValue(value)] as const),
-		]);
+		]), cells);
 		if (type === 'O' && updated) { updated.orgValues = values; }
 		if (type === 'N' || type === 'I' || type === 'U' || type === 'D') { rows.push({ type, values }); }
 		updated = type === 'U' ? rows.at(-1) : undefined;
@@ -72,14 +93,16 @@ export function decodeNexacroJson(text: string): NexacroPayload {
 }
 
 export function encodeNexacroJson(payload: NexacroPayload, opts?: { filters?: Record<string, NexacroFilter>; pretty?: boolean }): string {
-	const wireRow = (type: string, values: NexacroRow['values']) => ({ ...values, _RowType_: type });
+	const wireRow = (type: string, values: NexacroRow['values']) => ({ ...wireValues(values), _RowType_: type });
 	return JSON.stringify({
 		version: payload.version || '1.0',
-		Parameters: payload.parameters.map(param => ({ ...param, type: param.type ?? 'STRING' })),
+		Parameters: payload.parameters.map(param => wireValues(
+			Object.assign(Object.defineProperties({} as JsonObject & WithTokens, Object.getOwnPropertyDescriptors(param)), { type: param.type ?? 'STRING' }),
+		)),
 		Datasets: payload.datasets.map(dataset => ({
 			id: dataset.id,
 			ColumnInfo: {
-				...dataset.constColumns.length && { ConstColumn: dataset.constColumns },
+				...dataset.constColumns.length && { ConstColumn: dataset.constColumns.map(col => wireValues(col as unknown as JsonObject & WithTokens)) },
 				Column: dataset.columns,
 			},
 			Rows: filteredRows(dataset, opts?.filters).flatMap(row => [

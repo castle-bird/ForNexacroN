@@ -76,11 +76,13 @@ function ScriptTab() {
 	);
 }
 
-const fixed: EditorTab[] = ['design', 'script', 'source', 'api', 'erd'];
+const fixed: EditorTab[] = ['design', 'script', 'source', 'api'];
+const pinned: EditorTab[] = ['erd'];
+const pinnedIcons: Record<string, string> = { erd: 'type-hierarchy' };
 const fixedLabels = { design: 'Design', script: 'Script', source: 'Source', api: 'API', erd: 'ERD' };
 
 /** The tab bar of the screen and the editor of each tab. */
-export function EditorTabs({ start, end }: { start: ReactNode; end: ReactNode }) {
+export function EditorTabs({ start, beforePinned, end }: { start: ReactNode; beforePinned?: ReactNode; end: ReactNode }) {
 	const loaded = useEditorStore(state => Boolean(state.doc));
 	const isFdl = useEditorStore(state => state.doc?.isFdl);
 	const active = useEditorStore(state => state.activeTab);
@@ -90,13 +92,13 @@ export function EditorTabs({ start, end }: { start: ReactNode; end: ReactNode })
 	const linkTabs = useLinkStore(state => state.tabs);
 	const hints = useLinkHints();
 	const { onTabMenu, menu } = useLinkTabMenu();
-	const ids = [...fixed, ...linkTabs.map(tab => linkTarget(tab.id))];
+	const ids = [...fixed, ...linkTabs.map(tab => linkTarget(tab.id)), ...pinned];
 	const labels = { ...fixedLabels, ...Object.fromEntries(linkTabs.map(tab => [linkTarget(tab.id), tab.label])) };
 	useTabHistory(loaded ? active : undefined, id => setActive(id as EditorTab), id => (ids as string[]).includes(id));
 	const items = useMemo(() => {
 		if (!loaded) {
 			const loading = <EmptyState kind="loading">화면을 불러오고 있습니다…</EmptyState>;
-			return Object.fromEntries([...fixed, ...linkTabs.map(tab => linkTarget(tab.id))].map(id => [id, loading]));
+			return Object.fromEntries([...fixed, ...linkTabs.map(tab => linkTarget(tab.id)), ...pinned].map(id => [id, loading]));
 		}
 		return {
 			// Hidden, the canvas keeps its zoom and scroll position and stops listening to keys.
@@ -112,12 +114,12 @@ export function EditorTabs({ start, end }: { start: ReactNode; end: ReactNode })
 	}, [loaded, isFdl, active, linkTabs]);
 	return (
 		<>
-			<Tabs items={items} labels={labels} fixed={fixed} hints={hints} keepMounted={ids}
+			<Tabs items={items} labels={labels} fixed={fixed} pinned={pinned} pinnedIcons={pinnedIcons} hints={hints} keepMounted={ids}
 				// Design edits go through the Source editor, so both editors exist from the start.
 				preload={['source', 'script']}
 				position={tabPosition} order={tabOrder} onReorder={order => setView({ tabOrder: order })}
 				onTabMenu={onTabMenu} onAdd={() => post({ type: 'addTab' })}
-				active={active} onActive={id => setActive(id as EditorTab)} start={start} end={end} />
+				active={active} onActive={id => setActive(id as EditorTab)} start={start} beforePinned={beforePinned} end={end} />
 			{menu}
 		</>
 	);

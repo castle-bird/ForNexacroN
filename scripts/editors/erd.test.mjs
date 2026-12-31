@@ -248,10 +248,10 @@ export default async function (page) {
 	assert.deepEqual(await page.evaluate(() => window.sent.at(-1)), { type: 'openTransaction', url: 'svc::/users/list.do' });
 
 	// Tables of the linked mapper come beside what is there.
-	await barButton('매퍼에서 추출');
+	await barButton('매퍼 테이블');
 	await toastSays('연결된 MyBatis 매퍼 XML 파일이 없습니다.');
 	await page.evaluate(text => window.send({ type: 'linked', kind: 'mybatis', token: 3, path: 'mapper/UserMapper.xml', text, version: 1 }), MAPPER);
-	await barButton('매퍼에서 추출');
+	await barButton('매퍼 테이블');
 	await toastSays('매퍼에서 테이블 2개를 추가, 관계 1개를 연결했습니다.');
 	await waitStored(data => data.tables.length === 4);
 	const full = await stored();
@@ -260,13 +260,13 @@ export default async function (page) {
 	assert.equal(full.links.at(-1).label, 'DEPT_CD');
 	await settled();
 	apart(await rects('.react-flow__node-table, .react-flow__node-shape'), 'tables and cards');
-	await barButton('매퍼에서 추출');
+	await barButton('매퍼 테이블');
 	await toastSays('새로 추가하거나 갱신할 테이블이 없습니다.');
 
 	// The picture is made under the content security policy of the webview.
 	await setTheme('dark');
 	await page.$eval('.react-flow', node => node.style.setProperty('--xy-edge-stroke', 'rgb(1, 254, 1)'));
-	await barButton('PNG 저장');
+	await page.click('.flow-export');
 	await page.waitForFunction(() => window.getMockState().usedTables.image?.startsWith('data:image/png;base64,'));
 	const colors = await page.evaluate(async () => {
 		const image = new Image();

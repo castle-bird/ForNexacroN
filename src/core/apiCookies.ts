@@ -1,9 +1,5 @@
 import { getPublicSuffix } from 'tldts';
-import type { ApiCookie } from './apiTest';
-
-const str = (v: unknown) => typeof v === 'string' ? v : '';
-const list = (v: unknown): unknown[] => Array.isArray(v) ? v : [];
-const obj = (v: unknown): Record<string, unknown> => v && typeof v === 'object' ? v as Record<string, unknown> : {};
+import { list, obj, str, type ApiCookie } from './apiTest';
 
 export const readCookies = (v: unknown): ApiCookie[] => list(v).map(obj).flatMap(c => {
 	const name = str(c.name), value = str(c.value), domain = cookieDomain(str(c.domain));
@@ -119,6 +115,14 @@ export function cookieHeader(jar: readonly ApiCookie[], url: string, now: number
 	const own = (explicit ?? '').split(';').map(s => s.trim()).filter(Boolean);
 	const names = new Set(own.map(s => s.split('=')[0].trim()));
 	return [...own, ...matchCookies(jar, url, now).filter(c => !names.has(c.name)).map(c => `${c.name}=${c.value}`)].join('; ');
+}
+
+/** Cookies 탭 직접 입력이 있으면 헤더와 저장소를 모두 대체한다. */
+export function effectiveCookieHeader(
+	cookies: readonly ApiCookie[] | { header(url: string, explicit?: string): string },
+	url: string, now: number, manualCookie?: string, headerCookie?: string,
+): string {
+	return manualCookie || ('header' in cookies ? cookies.header(url, headerCookie) : cookieHeader(cookies, url, now, headerCookie));
 }
 
 /** 붙여 넣은 `a=1; b=2`(앞의 `Cookie:`는 무시) → 그 주소 호스트의 쿠키 */
