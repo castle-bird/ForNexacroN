@@ -2,9 +2,13 @@
 
 ## Unreleased
 
-- **프로젝트 설정 · Generate 사이드바**를 추가했습니다. 왼쪽 활동 막대의 ForNexacroN 아이콘에서 Tools·SDK·프로젝트·출력 경로가 제대로 인식됐는지 확인하고, `for-nexacro-n.*` 설정을 `settings.json`을 열지 않고 바꿀 수 있습니다. 현재 파일이나 전체 프로젝트를 `for-nexacro-n.generatePath` 폴더로 Generate하고, 저장할 때 자동으로 실행할 수도 있습니다. 출력 폴더의 다른 파일은 지우지 않으며, 스크립트에 문법 오류가 있으면 이전 결과를 그대로 둡니다.
-- **API 탭**을 추가했습니다. Script의 `transaction`(등록한 래퍼 포함)과 `DataObject` 호출에서 요청 초안을 만들고, SSV·Platform XML·Nexacro JSON 본문의 Dataset을 표로 편집해 보냅니다. HTTP 200으로 온 응답도 `ErrorCode`가 음수면 오류로 표시합니다. 환경 변수, 쿠키, cURL 가져오기, 공용 API를 지원합니다.
-- **ERD 탭**을 추가했습니다. 화면이 쓰는 테이블, 메모, 도형을 그림으로 잇고, 연결한 MyBatis 매퍼의 SQL에서 테이블·컬럼·조인을 읽어 오거나 화면의 데이터 흐름(요청 Dataset, Transaction, 응답 Dataset)을 그립니다. PNG로 저장할 수 있습니다.
+- **Design 탭**에서 `PopupDiv`를 선언된 순서대로 표시합니다. 겹친 곳에 마우스를 올리면 가려진 컴포넌트의 윤곽과 이름이 나타나며, 이름을 눌러 선택할 수 있습니다. 화면을 열 때 프로젝트 XCSS의 색·글꼴·배경과 `ImageViewer`의 로컬 이미지를 불러옵니다.
+- **QuickView**를 다시 열 때 바뀐 파일만 빌드하고, 바뀐 것이 없으면 빌드 없이 바로 엽니다. VS Code 밖에서 바뀐 파일과 저장하지 않은 편집, 되돌린 편집도 찾아 반영합니다. 같은 초에 두 번 저장한 파일이 이전 결과로 남거나, 테마 XCSS만 바꾸면 기본 스타일이 빠지던 문제도 QuickView와 Generate에서 함께 수정했습니다.
+- **프로젝트 설정 · Generate 사이드바**를 추가하고 가독성을 정돈했습니다. 왼쪽 활동 막대의 ForNexacroN 아이콘에서 상단 Generate 버튼과 상태 줄, 자동 인식된 Tools·SDK 요약 행, 접을 수 있는 보조 설정(편집기·빌드 옵션, 백엔드·프록시, Transaction 래퍼)을 한눈에 확인하고 `settings.json`을 열지 않고 바꿀 수 있습니다. 현재 파일이나 전체 프로젝트를 `for-nexacro-n.generatePath` 폴더로 Generate하고 저장할 때 자동으로 실행하며, 출력 폴더의 다른 파일은 지우지 않고 스크립트 문법 오류가 있으면 이전 결과를 유지합니다.
+- **API 탭**을 추가하고 `ForWebsquare5`의 2분할 크기 조절 레이아웃·2구간 목록(`화면 API`·`공용 API`)·400ms 자동 저장·`Ctrl+Enter` 전송·응답 헤더 환경 변수 저장·쿠키 파싱 편집·탭 내부 팝업 UI/UX에 맞췄습니다. Script의 `transaction`(인자 7~9 `nDataType`·GET/POST 판별 및 등록 래퍼 포함)과 `DataObject`(`load`/`request`)에서 초안을 만들고, 빈 Dataset에 가짜 행을 넣지 않으며 `:N`/`:A`/`:U` 전송 필터, SSV `US` 구분 변수·`ErrorCode` 판정, Nexacro JSON 숫자 정밀도·`null` 보존, 쿠키 미리보기 일치를 반영했습니다.
+- **ERD 탭**을 탭 줄 오른쪽 고정 아이콘(`type-hierarchy`)으로 배치했습니다. 화면이 쓰는 테이블, 메모, 도형을 그림으로 잇고, 연결한 MyBatis 매퍼의 SQL에서 테이블·컬럼·조인을 읽어 오거나 화면의 데이터 흐름(요청 Dataset, `transaction`·`DataObject`, 응답 Dataset·Grid·BindItem)을 Nexacro 전용 카드 색으로 그립니다. 캔버스 우상단 버튼으로 PNG 저장과 전체 화면을 실행할 수 있습니다.
+- **연결 파일 언어 서버 연동과 정의 이동**을 확장했습니다. 연결 탭(Java·XML 등)에서 Ctrl+클릭·F12로 정의를 따라갈 때 현재 화면에 연결된 파일이면 해당 탭으로 바로 열고, 아니면 VS Code 편집기에서 엽니다. VS Code 언어 서버의 자동완성·호버·인자 도움말·진단(탭 오류 표시)·Java 붙여넣기 자동 import와 Script·Source Ctrl+호버 밑줄, 앞·뒤 이동 기록을 지원합니다.
+- **SDK 메타정보 활용과 우측 패널 사용성**을 개선했습니다. Palette 기본 크기, `Bind` 대상(`ListView`·`DateRangePicker` 포함), Dataset 컬럼 타입, 속성 복합 열거형(`enuminfo2`·구분자)을 SDK `.info`에서 직접 읽고 `unused`/`deprecated` 메서드·이벤트를 새 제안에서 제외했습니다. 오른쪽 위·아래 패널 탭 순서를 끌어 바꿔 저장하며 Outline·Objects 전환 시 검색어와 선택 상태를 유지합니다.
 - 미니맵이 긴 줄과 커서를 가리던 문제를 수정했습니다.
 - **고급 레이아웃(Multi-Layout · Step · Panel · Fluid Layout)과 확장 컴포넌트**를 추가했습니다. 캔버스 위 Layout·Step 막대에서 보조 레이아웃을 추가·전환하고 위치·속성 오버라이드를 편집(신규 삽입 차단 안내 배너 포함)하며, `stepcount`가 2 이상인 화면에서 Step을 전환하고 `positionstep="-1"` 고정 컴포넌트를 표시합니다. `Panel`의 비소유 `PanelItem` 배치와 `horizontal`·`vertical`·`table` Fluid Layout(`spacing`·`horizontalgap`·`verticalgap`·정렬·래핑·`tabletemplate`·`tablecellarea`)을 캔버스에 반영하며, Palette와 캔버스에 `Panel`·`ListView`·`DateRangePicker`·차트 5종·`VideoPlayer`·`Sketch`·`GoogleMap` 등 11종(총 40종)을 추가했습니다.
 - **화면 점검(Screen Check)**을 추가했습니다. Outline 검색 줄의 점검 배지와 행별 오류·경고 아이콘으로 중복 ID, 예약어 ID, 깨진 상대좌표·순환 참조·Z-order 역전, 없는 Dataset·컬럼·바인딩 대상, 끊어진 `PanelItem`, 기본 Layout에 없는 보조 Layout ID, Script 미정의 이벤트 핸들러를 실시간 검사하며, 점검 창에서 심각도 필터와 Design 선택·Source 이동을 지원합니다.
