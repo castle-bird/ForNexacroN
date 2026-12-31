@@ -84,9 +84,9 @@ export default async function (page) {
 			option.querySelector('.cm-completionLabel').textContent === name), {}, options, label);
 	}
 	await complete('this.Gr', 'Grid00');
-	assert.deepEqual(await page.$$eval(options, nodes => nodes.slice(0, 2).map(option => [
-		option.querySelector('.cm-completionLabel').textContent, option.querySelector('.cm-completionDetail').textContent,
-	])), [['Grid00', 'Grid'], ['GridMethod', 'Form']]);
+	// 느린 PC에서는 `this.`까지의 목록이 먼저 보인다
+	await page.waitForFunction(selector => [...document.querySelectorAll(selector)].slice(0, 2).map(option =>
+		option.querySelector('.cm-completionLabel').textContent + ' ' + option.querySelector('.cm-completionDetail').textContent).join() === 'Grid00 Grid,GridMethod Form', {}, options);
 	await page.keyboard.press('Escape');
 	await complete('this.Grid00.', 'set_binddataset');
 	await page.keyboard.press('Escape');

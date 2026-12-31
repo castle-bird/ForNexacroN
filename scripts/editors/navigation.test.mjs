@@ -22,7 +22,8 @@ export default async function (page) {
 	const editor = name => '[data-testid="editor-' + name + '"] .cm-content';
 	// Put the cursor on a word through the same coordinates a user clicks.
 	async function on(name, word, control = false) {
-		const point = await page.evaluate((selector, value) => {
+		// The editor can still be drawing the line.
+		const found = await page.waitForFunction((selector, value) => {
 			const walker = document.createTreeWalker(document.querySelector(selector), NodeFilter.SHOW_TEXT);
 			while (walker.nextNode()) {
 				const index = walker.currentNode.data.indexOf(value);
@@ -34,8 +35,8 @@ export default async function (page) {
 					return [box.x + box.width / 2, box.y + box.height / 2];
 				}
 			}
-		}, editor(name), word);
-		assert.ok(point, word);
+		}, {}, editor(name), word);
+		const point = await found.jsonValue();
 		if (control) {
 			await page.keyboard.down('Control');
 		}

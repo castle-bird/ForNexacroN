@@ -102,7 +102,7 @@ export default async function (page) {
 	await page.click('.fnx-design-scroll', { offset: { x: 5, y: 5 } });
 	await page.waitForSelector(tab('Main/Tabs/Main2') + '[aria-selected=true]');
 	await renamePage('Main2', 'Main1');
-	assert.equal(await text(), before);
+	await page.waitForFunction(value => window.getMockState().docText === value, {}, before);
 
 	// Properties of any type come from the SDK, and clearing one removes the attribute.
 	await page.evaluate(() => window.send({ type: 'metainfo', source: 'parsed', meta: {
