@@ -96,12 +96,5 @@
 .jsapi-group-head:not(:hover, :focus-within) .jsapi-act { display: none; }
 .jsapi-missing { flex: none; font-size: 11px; font-weight: 400; color: var(--vscode-editorWarning-foreground, #cca700); }
 
-/* 함수 설명 */
-.ws-doc-sig { overflow-wrap: anywhere; font-family: var(--vscode-editor-font-family); font-weight: 600; margin-bottom: 6px; }
-.ws-doc-desc { margin-bottom: 8px; white-space: pre-wrap; }
-.ws-doc-section { font-weight: 600; margin: 10px 0 4px; }
-.ws-doc-param-item { margin: 3px 0 3px 4px; }
-.ws-doc-badge { display: inline-block; padding: 0 5px; border-radius: 3px; font-family: var(--vscode-editor-font-family); font-size: .92em; font-weight: 600; background: color-mix(in srgb, currentColor 12%, transparent); }
-/* 배지·타입은 VS Code 색 대신 지금 글자색에서: 코드 편집기 테마를 따로 골라도 어울리게 */
-.ws-doc-type { font-family: var(--vscode-editor-font-family); font-size: .92em; opacity: .7; }
-.ws-doc-param-desc { margin-left: 2px; white-space: pre-wrap; }
+/* 함수 설명(공통 .ws-doc-* 규칙은 editor.css에서 공유하고 패널 줄바꿈만 보완) */
+.jsapi-pane .ws-doc-sig { overflow-wrap: anywhere; }

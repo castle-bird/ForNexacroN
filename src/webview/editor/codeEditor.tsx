@@ -9,6 +9,7 @@ import { Compartment, EditorState, Transaction, type Extension } from '@codemirr
 import { EditorView } from '@codemirror/view';
 import type { SdkMetaIndex } from '../../core/metainfoTypes';
 import type { IncludedScriptInfo, JsVersion, ToExtension, ToWebview } from '../../core/protocol';
+import { scriptDefinition, sourceDefinition } from '../../core/definition';
 import { planMinimalReplace } from '../../core/xfdl';
 import { createSourceCompletion } from './completions';
 import { definitionKeys } from './definitions';
@@ -215,7 +216,9 @@ export const CodeEditor = forwardRef<CodeEditorHandle, CodeEditorProps>(function
 			));
 		}
 		// After the mode's own handlers, which know more about their calls.
-		extensions.push(definitionKeys((text, position) => onDefinitionRef.current(text, position)));
+		const hasDef = (state: EditorState, pos: number) =>
+			Boolean((mode === 'script' ? scriptDefinition : sourceDefinition)(state.doc.toString(), pos));
+		extensions.push(definitionKeys((text, position) => onDefinitionRef.current(text, position), hasDef));
 
 		const state = EditorState.create({
 			doc: initialRef.current.value.replace(/\r\n/g, '\n'),

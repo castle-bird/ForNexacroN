@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { isLikelyJavaMapper, javaHitAt, lineColAt, parseJavaMapper, parseXmlMapper, xmlHitAt } from '../core/mapperLink';
+import { inSqlComment } from '../core/sqlCompletion';
 
 const JAVA = `package sample.user;
 @Mapper
@@ -39,5 +40,10 @@ suite('MyBatis Mapper ↔ XML', () => {
 		assert.equal(isLikelyJavaMapper('interface UserService { void a(); }'), false);
 		assert.equal(isLikelyJavaMapper('interface UserDao { void a(); }'), true);
 		assert.deepEqual(lineColAt('a\r\nbc\r\nd', 5), { line: 1, ch: 2 });
+	});
+
+	test('knows SQL comments from text that only looks like one', () => {
+		const at = (sql: string) => inSqlComment(`<select>${sql}`, 8 + sql.length);
+		assert.deepEqual(['select 1 -- no', '/* open\n sel', 'a -- b\n sel', "'--' sel", '/* a */ sel', '<!-- -- --> sel'].map(at), [true, true, false, false, false, false]);
 	});
 });

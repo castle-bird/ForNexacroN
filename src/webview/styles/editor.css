@@ -5,27 +5,21 @@
 	min-height: 0;
 }
 
-.cm-mapper-gutter {
-	width: 0;
-}
-
-.cm-has-mapper-links .cm-mapper-gutter {
-	width: 18px;
-}
-
-.cm-mapper-icon {
-	display: block;
-	height: 100%;
-	padding: 0 2px;
-	border: 0;
-	color: var(--vscode-textLink-foreground, #4daafc);
-	background: transparent;
-	cursor: pointer;
-}
-
-.cm-mapper-icon svg {
-	display: block;
-}
+/* Mapper ↔ 매퍼 XML 줄 옆 아이콘(링크가 있을 때만 표시)과 Ctrl+hover 정의 이동 밑줄 */
+.code-editor .cm-editor:not(.cm-has-mapper-links) .cm-mapper-gutter { display: none !important; }
+.code-editor .cm-editor.cm-has-mapper-links .cm-gutter-lint:not(:has(.cm-lint-marker)) { width: 0; min-width: 0; overflow: hidden; }
+.code-editor .cm-mapper-gutter { width: 18px; margin-left: 2px; }
+.code-editor .cm-mapper-gutter .cm-gutterElement { display: flex; align-items: center; justify-content: center; padding: 0; }
+.code-editor .cm-mapper-icon { display: inline-flex; align-items: center; justify-content: center; width: 18px; height: 18px; padding: 0; border: 0; border-radius: 50%; background: transparent; cursor: pointer; opacity: .9; transition: opacity .12s, background-color .12s, transform .12s; }
+.code-editor .cm-mapper-icon:hover { opacity: 1; background: color-mix(in srgb, currentColor 18%, transparent); transform: scale(1.06); }
+.code-editor .cm-mapper-icon:active { transform: scale(.96); }
+.code-editor .cm-mapper-icon svg { display: block; width: 14px; height: 14px; }
+.code-editor .cm-mapper-to-xml { color: #38a169; }
+.code-editor .cm-mapper-to-java { color: #3b8eea; }
+body.vscode-light .code-editor:not(.custom-theme) .cm-mapper-to-xml, body.vscode-high-contrast-light .code-editor:not(.custom-theme) .cm-mapper-to-xml { color: #2b8a57; }
+body.vscode-light .code-editor:not(.custom-theme) .cm-mapper-to-java, body.vscode-high-contrast-light .code-editor:not(.custom-theme) .cm-mapper-to-java { color: #2872b8; }
+.code-editor .cm-def-hover { text-decoration: underline; text-underline-offset: 2px; cursor: pointer; color: var(--vscode-editorLink-activeForeground, var(--vscode-textLink-foreground, #4e94ce)); }
+.code-editor .cm-def-hover * { color: inherit; cursor: pointer; }
 
 .fnx-sql {
 	color: var(--vscode-editor-foreground, #d4d4d4);

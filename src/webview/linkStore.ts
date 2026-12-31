@@ -3,7 +3,7 @@ import { DEFAULT_CODE_OPTIONS, type CodeOptions } from '../core/codeOptions';
 import type { TransactionWrapperConfig } from '../core/calls';
 import { DEFAULT_LINK_TABS, linkTarget, type LinkKind, type LinkTab, type LinkToWebview, type TextSpan } from '../core/links';
 import type { ToWebview } from '../core/protocol';
-import { useEditorStore } from './store';
+import { notify, useEditorStore } from './store';
 
 type MessageOf<T extends LinkToWebview['type']> = Extract<LinkToWebview, { type: T }>;
 type ByKind<T> = Partial<Record<LinkKind, T>>;
@@ -16,6 +16,8 @@ interface LinkStore {
 	links: ByKind<MessageOf<'linked'>>;
 	files: ByKind<MessageOf<'linkFiles'>>;
 	marks: ByKind<MessageOf<'mapperLinks'>>;
+	/** VS Code가 연결 파일에 낸 문제 */
+	diagnostics: ByKind<MessageOf<'linkDiagnostics'>>;
 	/** 편집기가 열리면 보여 줄 자리 */
 	reveal?: { kind: LinkKind; range: TextSpan };
 	/** 공용 오류 배너는 Script·Source 편집이 반영될 때마다 지워지므로 따로 둔다 */
@@ -31,6 +33,7 @@ export const useLinkStore = create<LinkStore>(set => ({
 	links: {},
 	files: {},
 	marks: {},
+	diagnostics: {},
 	markDirty: kind => set(state => {
 		const link = state.links[kind];
 		return link && !link.dirty ? { links: { ...state.links, [kind]: { ...link, dirty: true } } } : state;
@@ -55,10 +58,16 @@ window.addEventListener('message', ({ data: msg }: MessageEvent<ToWebview | unde
 		set(state => ({ files: { ...state.files, [msg.kind]: msg } }));
 	} else if (msg?.type === 'mapperLinks') {
 		set(state => ({ marks: { ...state.marks, [msg.kind]: msg } }));
+	} else if (msg?.type === 'linkDiagnostics') {
+		set(state => ({ diagnostics: { ...state.diagnostics, [msg.kind]: msg } }));
 	} else if (msg?.type === 'revealLink') {
 		set({ reveal: { kind: msg.kind, range: msg.range }, notice: undefined });
 		useEditorStore.getState().setActiveTab(linkTarget(msg.kind));
 	} else if (msg?.type === 'linkNotice') {
-		set({ notice: msg.message });
+		if (msg.brief) {
+			notify(msg.message);
+		} else {
+			set({ notice: msg.message });
+		}
 	}
 });

@@ -131,4 +131,6 @@ export type ToExtension =
 	| { type: 'setCode'; requestId: number; target: 'source' | 'script'; version: number; text: string }
 	| { type: 'openInclude'; specifier: string; line?: number }
 	| { type: 'openQuickView' }
+	/** Mouse back and forward past the ends of the tab history move through the history of VS Code. */
+	| { type: 'navigate'; back: boolean }
 	| { type: 'setViewSettings'; values: Partial<ViewSettings> };

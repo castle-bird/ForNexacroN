@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { languageServer } from './linksLanguage.mjs';
 import { openTab } from './ui.mjs';
 
 const JAVA = `package sample.user;
@@ -159,14 +160,14 @@ export default async function (page) {
 	await page.evaluate(() => window.send({ type: 'mapperLinks', kind: 'mapper', token: 1, version: window.files.mapper.version, items: [{ line: 4, ch: 6, length: 10, direction: 'xml', targetFile: 'User.xml', id: 'selectUser' }] }));
 	await page.waitForSelector('.cm-mapper-icon');
 	await page.click('.cm-mapper-icon');
-	await waitSent('mapperJump', 1);
-	assert.deepEqual(await sent('mapperJump'), [{ type: 'mapperJump', kind: 'mapper', token: 1, version: await page.evaluate(() => window.files.mapper.version), line: 4, ch: 6 }]);
+	await waitSent('linkDefinition', 1);
+	assert.deepEqual(await sent('linkDefinition'), [{ type: 'linkDefinition', kind: 'mapper', token: 1, version: await page.evaluate(() => window.files.mapper.version), line: 4, ch: 6 }]);
 	await page.evaluate(() => window.send({ type: 'revealLink', kind: 'mybatis', range: { line: 1, ch: 13, endLine: 1, endCh: 23 } }));
 	await page.waitForSelector(cm('mybatis'), { visible: true });
 	await page.waitForFunction(() => String(getSelection()) === 'selectUser');
 	await page.keyboard.press('F12');
-	await waitSent('mapperJump', 2);
-	assert.equal((await sent('mapperJump'))[1].line, 1);
+	await waitSent('linkDefinition', 2);
+	assert.equal((await sent('linkDefinition'))[1].line, 1);
 
 	// 7. 매퍼 XML 안의 SQL 색과 방언(Oracle) 키워드 자동완성
 	assert.ok(await page.$$eval('[data-testid="editor-link-mybatis"] .cm-line', els => [...els[2].querySelectorAll('span')].some(el => el.textContent === 'select')));
@@ -232,4 +233,7 @@ export default async function (page) {
 	await openTab(page, 'Mybatis');
 	await visible('.canvas-frame [role="tab"].active');
 	await visible('.canvas-frame > .tab-bar > button');
+
+	await page.setViewport({ width: 1200, height: 800 });
+	await languageServer(page, { JAVA, XML, cm, sent, waitSent, textOf, tabs });
 }

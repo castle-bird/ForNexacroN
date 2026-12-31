@@ -53,6 +53,7 @@ const apiState = {
 	requests: [], shared: [], edits: {}, cookies: [],
 };
 window.apiResponder = null;
+window.languageReplies = { linkComplete: 'linkCompletions', linkHover: 'linkHoverResult', linkSignature: 'linkSignatureResult', linkAddImports: 'linkImports' };
 window.sendUsedTables = (extra = {}) => {
 	const { folder, data } = usedTables;
 	window.send({ type: 'usedTables', ...folder && { folder, file: folder + '/work/Form_Sample.json',
@@ -147,6 +148,13 @@ window.acquireVsCodeApi = () => ({
 					files: [{ specifier: 'lib::common.xjs', resolvedPath: '/common.xjs', symbols: [{ name: 'gfnAlert', params: ['msg'], doc: '공통 알림', line: 5 }] }],
 				});
 			}, 10);
+		} else if (msg && window.languageReplies[msg.type]) {
+			// Without a language server the host still answers, with nothing in it.
+			const reply = window.languageServer?.(msg);
+			setTimeout(() => window.send({ type: window.languageReplies[msg.type], id: msg.id, ...reply }), 0);
+			if (msg.type === 'linkComplete') {
+				setTimeout(() => window.send({ type: 'linkCompletionDetails', id: msg.id, items: reply?.details ?? [] }), 20);
+			}
 		} else if (msg && msg.type === 'loadUsedTables') {
 			setTimeout(window.sendUsedTables, 0);
 		} else if (msg && msg.type === 'chooseTablesFolder') {

@@ -37,6 +37,19 @@ export class LinkedSync {
 		return !this.inFlight && this.view.state.doc.toString() === this.baseText;
 	}
 
+	/** 확장 문서와 글이 같을 때의 버전. 보낸 편집이 아직 반영 전이면 위치가 어긋나므로 undefined */
+	get syncedVersion(): number | undefined {
+		return this.settled ? this.base : undefined;
+	}
+
+	/** 보낸 편집이 반영될 때까지 잠깐 기다린 뒤의 syncedVersion. whenSettled와 달리 거부된 편집을 다시 보내지 않는다 */
+	async whenSynced(): Promise<number | undefined> {
+		for (let i = 0; i < 50 && !this.settled; i++) {
+			await new Promise(resolve => setTimeout(resolve, 20));
+		}
+		return this.syncedVersion;
+	}
+
 	/** 지금까지 입력한 내용이 문서에 반영된 뒤 실행한다 */
 	whenSettled(action: () => void): void {
 		this.waiting.push(action);

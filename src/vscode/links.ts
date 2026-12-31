@@ -11,7 +11,8 @@ import { openTransaction } from './actionMapping';
 import { closeAutoTabs, isOpenByUser } from './autoTabs';
 import { applyTextEdit } from './documentEdit';
 import { addLinkTab, linkTabs, onTabsChanged, removeLinkTab, renameLinkTab } from './linkTabs';
-import { mapperDefinition, mapperLinksOf } from './mapperLink';
+import { answerQuery, findDefinition, remoteDiagnostics, spanOf } from './completion';
+import { mapperLinksOf } from './mapperLink';
 import { getEditorSettings } from './setup';
 import { LinkStore, onLinksMoved, retain, release } from './linkStore';
 import { keepInput, openLink, snapshot, type Link } from './linkDocument';
@@ -44,6 +45,8 @@ export class LinkedFiles {
 			// 내용이 그대로여도 저장 안 함 표시가 바뀌면 불린다
 			vscode.workspace.onDidChangeTextDocument(event => this.onDocument(event.document, 200)),
 			vscode.workspace.onDidSaveTextDocument(doc => this.onDocument(doc, 0)),
+			// Java 언어 서버 등이 낸 문제를 연결 탭에도 그대로 보인다
+			vscode.languages.onDidChangeDiagnostics(({ uris }) => new Set(uris.map(uri => this.kindOf(uri))).forEach(kind => kind && this.sendDiagnostics(kind))),
 			vscode.workspace.onDidChangeConfiguration(event => {
 				if (event.affectsConfiguration('for-nexacro-n')) {
 					void this.reload();
@@ -84,7 +87,12 @@ export class LinkedFiles {
 				}
 				return true;
 			}
-			case 'mapperJump': run(this.mapperJump(msg.kind, msg.token, msg.version, new vscode.Position(msg.line, msg.ch))); return true;
+			case 'linkDefinition': run(this.goToDefinition(msg.kind, msg.token, msg.version, new vscode.Position(msg.line, msg.ch))); return true;
+			// 읽기만 하므로 대기열에 넣지 않는다. 느린 언어 서버가 입력 반영을 막지 않게 한다
+			case 'linkComplete':
+			case 'linkHover':
+			case 'linkSignature':
+			case 'linkAddImports': answerQuery(msg, () => this.docAt(msg.kind, msg.token, msg.version), reply => this.post(reply)); return true;
 			case 'openTransaction': {
 				const prefix = msg.url.split('::')[0];
 				run(openTransaction(msg, this.project()?.services.get(prefix)?.url,
@@ -257,8 +265,16 @@ export class LinkedFiles {
 			return;
 		}
 		this.post({ type: 'linked', kind, token, path: shown, ...snapshot(link, doc), dirty: doc.isDirty });
+		this.sendDiagnostics(kind);
 		void this.sendMapperLinks(kind, link, doc);
 		this.refreshMapperLinks(kind);
+	}
+
+	private sendDiagnostics(kind: LinkKind): void {
+		const link = this.links.get(kind);
+		if (link?.doc && !link.doc.isClosed) {
+			this.post({ type: 'linkDiagnostics', kind, token: link.token, version: link.doc.version + link.offset, items: remoteDiagnostics(link.uri) });
+		}
 	}
 
 	private refreshMapperLinks(except?: LinkKind): void {
@@ -346,32 +362,31 @@ export class LinkedFiles {
 		this.schedule(kind, 0);
 	}
 
-	private async mapperJump(kind: LinkKind, token: number, version: number, position: vscode.Position): Promise<void> {
+	/** 웹뷰가 본 버전이 지금 문서와 같을 때만 그 문서. 보낸 편집이 아직 반영되지 않았으면 위치가 다르다 */
+	private async docAt(kind: LinkKind, token: number, version: number): Promise<vscode.TextDocument | undefined> {
 		const link = this.linkOf(kind, token);
 		const doc = link && await this.open(kind, link);
-		// 보낸 편집이 아직 반영되지 않았으면 위치가 다르다
-		if (!link || !doc || version !== doc.version + link.offset) {
-			return;
-		}
-		const targets = (await mapperDefinition(doc, position))?.targets ?? [];
-		if (!targets.length) {
-			this.post({ type: 'linkNotice', message: '연결된 Mapper 메서드나 매퍼 XML 문을 찾지 못했습니다.' });
-			return;
-		}
-		// DB마다 매퍼 XML이 따로 있으면 namespace가 같은 파일이 여럿이다
-		const target = targets.find(item => this.kindOf(item.uri)) ?? (targets.length === 1 ? targets[0] : (await vscode.window.showQuickPick(
-			targets.map(item => ({ label: path.basename(item.uri.fsPath), description: vscode.workspace.asRelativePath(item.uri), item })),
-			{ placeHolder: '열 파일을 선택해 주세요.' }))?.item);
-		if (target && !this.reveal(target.uri, target.range)) {
-			await vscode.window.showTextDocument(target.uri, { selection: target.range, preview: false });
+		return link && doc && version === doc.version + link.offset ? doc : undefined;
+	}
+
+	/** 연결된 파일이면(같은 파일 포함) 그 탭에서, 아니면 VS Code 편집기로 연다 */
+	private async goToDefinition(kind: LinkKind, token: number, version: number, position: vscode.Position): Promise<void> {
+		const doc = await this.docAt(kind, token, version);
+		const found = doc && await findDefinition(doc, position, uri => Boolean(this.kindOf(uri)));
+		if (found) {
+			if (!this.reveal(found.uri, found.range)) {
+				await vscode.window.showTextDocument(found.uri, { selection: found.range, preview: false });
+			}
+		} else if (doc && found === undefined) {
+			this.post({ type: 'linkNotice', message: '정의를 찾지 못했습니다.', brief: true });
 		}
 	}
 
 	/** 이 화면에 연결된 파일이면 그 탭에서 보여 준다 */
-	private reveal(uri: vscode.Uri, { start, end }: vscode.Range): boolean {
+	private reveal(uri: vscode.Uri, range: vscode.Range): boolean {
 		const kind = this.kindOf(uri);
 		if (kind) {
-			this.post({ type: 'revealLink', kind, range: { line: start.line, ch: start.character, endLine: end.line, endCh: end.character } });
+			this.post({ type: 'revealLink', kind, range: spanOf(range) });
 		}
 		return Boolean(kind);
 	}

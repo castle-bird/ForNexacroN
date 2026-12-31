@@ -468,7 +468,7 @@ suite('Linked files and backend navigation', function () {
 			send({ type: 'link', kind: 'mybatis', path: mapperXml });
 			await until(() => last('mapperLinks', 'mapper')?.items.length === 2 && last('mapperLinks', 'mybatis')?.items.length === 2, 'gutter icons');
 			const { version, token } = last('linked', 'mapper')!;
-			send({ type: 'mapperJump', kind: 'mapper', token: token!, version: version!, line: 2, ch: 8 });
+			send({ type: 'linkDefinition', kind: 'mapper', token: token!, version: version!, line: 2, ch: 8 });
 			assert.deepEqual((await until(() => last('revealLink', 'mybatis'), 'reveal')).range, { line: 1, ch: 13, endLine: 1, endCh: 23 });
 		} finally {
 			await files.dispose();

@@ -3,8 +3,10 @@
 import { useEffect, useMemo, useRef, useState, type RefObject, type KeyboardEvent } from 'react';
 import { clsx } from 'clsx';
 import fuzzysort from 'fuzzysort';
+import { EditorSelection } from '@codemirror/state';
 import { EditorView } from '@codemirror/view';
 import { extractSymbols, type CodeSymbol, type SymbolKind } from '../../core/symbols';
+import { jumped } from '../editor/jumps';
 
 const ICON: Record<SymbolKind, string> = {
 	class: 'symbol-class',
@@ -109,7 +111,16 @@ export function EditorSymbols({ editor, file }: { editor: RefObject<EditorView |
 	return items && <SymbolPicker symbols={items} onClose={close} onChoose={({ from, to }) => {
 		const view = editor.current;
 		if (view && to <= view.state.doc.length) {
-			view.dispatch({ selection: { anchor: from, head: to }, effects: EditorView.scrollIntoView(from, { y: 'center' }) });
+			const before = view.state.selection;
+			const after = EditorSelection.create([EditorSelection.range(from, to)]);
+			const show = (selection: EditorSelection) => {
+				if (view.dom.isConnected && selection.main.to <= view.state.doc.length) {
+					view.dispatch({ selection, effects: EditorView.scrollIntoView(selection.main.anchor, { y: 'center' }) });
+					view.focus();
+				}
+			};
+			show(after);
+			jumped(() => show(before), () => show(after));
 		}
 		close();
 	}} />;

@@ -11,16 +11,19 @@ const LinkedEditor = lazy(() => import('./linkedEditor'));
 
 type Post = (msg: LinkToExtension) => void;
 
-/** 탭 줄에 붙일 연결 상태: 연결 안 함은 흐리게, 저장 안 함은 점으로 표시한다 */
+/** 탭 줄에 붙일 연결 상태: 연결 안 함은 흐리게, 저장 안 함은 점으로, VS Code가 낸 오류는 빨갛게 표시한다 */
 export function useLinkHints(): Record<string, TabHint> {
 	const tabs = useLinkStore(state => state.tabs);
 	const links = useLinkStore(state => state.links);
+	const diagnostics = useLinkStore(state => state.diagnostics);
 	return useMemo(() => Object.fromEntries(tabs.map(({ id }) => {
 		const link = links[id];
 		const linked = link?.text !== undefined;
+		const problems = diagnostics[id];
+		const errors = linked && problems && problems.token === link.token ? problems.items.filter(item => item.severity === 'error').length : 0;
 		const title = !link?.path ? '연결된 파일이 없습니다. 눌러서 연결할 수 있습니다.' : linked ? link.path : `파일을 찾지 못했습니다: ${link.path}`;
-		return [linkTarget(id), { title, unlinked: !linked, dirty: linked && link.dirty }];
-	})), [tabs, links]);
+		return [linkTarget(id), { title: errors ? `${title} (오류 ${errors})` : title, unlinked: !linked, dirty: linked && link.dirty, error: errors > 0 }];
+	})), [tabs, links, diagnostics]);
 }
 
 export function LinkNotice() {

@@ -157,6 +157,8 @@ export class ScreenSession {
 			await this.resources.openIncludeFile(msg.specifier, msg.line);
 		} else if (msg.type === 'setViewSettings') {
 			await this.view.update(msg.values);
+		} else if (msg.type === 'navigate') {
+			await vscode.commands.executeCommand(msg.back ? 'workbench.action.navigateBack' : 'workbench.action.navigateForward');
 		} else if (msg.type === 'openSetting') {
 			await openSetting(msg.item, this.document.uri);
 		} else if (msg.type === 'openQuickView' && this.resources.project) {

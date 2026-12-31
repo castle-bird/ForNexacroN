@@ -2,6 +2,7 @@ import type { TransactionWrapperConfig } from './calls';
 import type { CodeOptions } from './codeOptions';
 import type { LinkSuggestion } from './linkSuggest';
 import type { MapperLinkMark } from './mapperLink';
+import type { SignatureInfo } from './protocol';
 
 /** 화면마다 서버 쪽 파일을 연결하는 탭. 탭 목록은 모든 화면이 같이 쓰고, 연결한 파일은 화면마다 다르다 */
 export interface LinkTab {
@@ -58,6 +59,31 @@ export interface TextSpan {
 	endCh: number;
 }
 
+/** 범위를 insert로 바꾸는 편집. 줄바꿈은 LF */
+export type RemoteEdit = TextSpan & { insert: string };
+/** VS Code가 연결 파일에 낸 문제 */
+export type RemoteDiagnostic = TextSpan & { severity: 'error' | 'warning' | 'info' | 'hint'; message: string; source?: string };
+/** 항목을 푼 뒤에야 아는 설명(마크다운)과 같이 넣을 편집(자동 import 등) */
+export interface RemoteCompletionDetail { label: string; info?: string; edits?: RemoteEdit[] }
+export interface RemoteCompletion extends RemoteCompletionDetail {
+	display: string;
+	/** CodeMirror 자동완성 아이콘 종류 */
+	type?: string;
+	detail?: string;
+	insert: string;
+	/** insert가 VS Code 스니펫 문법인지 */
+	snippet: boolean;
+	sort?: string;
+}
+export interface RemoteCompletions {
+	/** 바꿀 범위의 시작. 없으면 커서 앞 단어 */
+	from?: { line: number; ch: number };
+	incomplete?: boolean;
+	items: RemoteCompletion[];
+}
+/** 웹뷰가 본 버전(version)의 자리. 버전이 다르면 위치가 어긋나므로 답하지 않는다 */
+interface LinkPlace { kind: LinkKind; token: number; version: number; line: number; ch: number }
+
 export type LinkToWebview =
 	/** select는 방금 추가해 바로 보여 줄 탭 */
 	| { type: 'linkTabs'; tabs: LinkTab[]; select?: LinkKind }
@@ -69,7 +95,16 @@ export type LinkToWebview =
 	| { type: 'linkFiles'; kind: LinkKind; query: string; files: LinkSuggestion[]; suggestions: LinkSuggestion[] }
 	| { type: 'mapperLinks'; kind: LinkKind; token: number; version: number; items: MapperLinkMark[] }
 	| { type: 'revealLink'; kind: LinkKind; range: TextSpan }
-	| { type: 'linkNotice'; message: string };
+	| { type: 'linkDiagnostics'; kind: LinkKind; token: number; version: number; items: RemoteDiagnostic[] }
+	/** 언어 확장이 없거나 버전이 다르면 result가 없다 */
+	| { type: 'linkCompletions'; id: number; result?: RemoteCompletions }
+	/** 목록 앞쪽 항목을 푼 결과. 목록보다 늦게 온다 */
+	| { type: 'linkCompletionDetails'; id: number; items: RemoteCompletionDetail[] }
+	| { type: 'linkHoverResult'; id: number; text?: string }
+	| { type: 'linkSignatureResult'; id: number; signature?: SignatureInfo }
+	| { type: 'linkImports'; id: number; edit?: RemoteEdit }
+	/** brief면 잠깐 보였다 사라지는 알림, 아니면 닫을 때까지 남는 배너 */
+	| { type: 'linkNotice'; message: string; brief?: boolean };
 
 export type LinkToExtension =
 	/** path가 없으면 파일 선택 창 */
@@ -82,5 +117,9 @@ export type LinkToExtension =
 	| { type: 'setLinkText'; kind: LinkKind; token: number; requestId: number; version: number; base: string; text: string }
 	/** requestId의 확인을 기다리는 동안 더 입력한 최신 글. 웹뷰가 먼저 닫혀도 잃지 않게 바로 보낸다. text가 없으면 지운다 */
 	| { type: 'linkDraft'; kind: LinkKind; token: number; requestId: number; text?: string }
-	| { type: 'mapperJump'; kind: LinkKind; token: number; version: number; line: number; ch: number }
+	| ({ type: 'linkDefinition' } & LinkPlace)
+	| ({ type: 'linkComplete' | 'linkSignature'; id: number; trigger?: string } & LinkPlace)
+	| ({ type: 'linkHover'; id: number } & LinkPlace)
+	/** 붙여넣은 뒤 빠진 import를 묻는다 */
+	| { type: 'linkAddImports'; kind: LinkKind; token: number; version: number; id: number }
 	| { type: 'openTransaction'; url: string; inDatasets?: string; outDatasets?: string };
