@@ -134,7 +134,9 @@ suite('Isolated build', () => {
 		assert.deepEqual((await preview()).ran, ['full']);
 	});
 
-	test('builds everything when files move or anything but a source changes', async () => {
+	test('builds everything when files move or anything but a source changes', async function () {
+		// 프로젝트를 여러 번 복사하고 다시 빌드해, 커밋 훅의 다른 검사와 함께 돌면 기본 2초를 넘긴다
+		this.timeout(10_000);
 		await preview();
 		const changes: Array<() => Promise<unknown>> = [
 			() => writeFile(path.join(dir, 'image.png'), '2'),
