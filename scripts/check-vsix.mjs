@@ -37,6 +37,7 @@ for (const name of ['xcss', 'nexacro']) { assert.ok(entries.includes(`extension/
 for (const icon of ['xfdl', 'xcss', 'xjs']) {
 	for (const theme of ['light', 'dark']) { assert.ok(entries.includes(`extension/media/icons/${icon}-${theme}.svg`), `${icon} 아이콘 누락`); }
 }
+assert.ok(entries.includes('extension/media/logo.png'), '확장 아이콘 누락');
 assert.ok(entries.includes('extension/dist/THIRD-PARTY-NOTICES.txt'), 'THIRD-PARTY-NOTICES.txt 누락');
 console.log(`[check:vsix] OK (${entries.length} entries)`);
 
