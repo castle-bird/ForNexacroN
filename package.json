@@ -12,7 +12,7 @@
   },
   "homepage": "https://github.com/castle-bird/ForNexacroN#readme",
   "description": "넥사크로 N(Nexacro N) 비공식 VS Code 에디터 — XFDL 디자이너, Script, QuickView, MyBatis, API 테스트, ERD",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "preview": true,
   "icon": "media/logo.png",
   "galleryBanner": {
