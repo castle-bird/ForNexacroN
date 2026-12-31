@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, realpath, rm, symlink, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { analyzeFormCalls } from '../core/calls';
@@ -78,7 +78,10 @@ suite('common transaction functions', () => {
 	});
 
 	test('finds them in project scripts, the application, outside services and registered modules', async () => {
-		const dir = await mkdtemp(path.join(tmpdir(), 'fnx-common-'));
+		// 작업 폴더를 정션으로 열어도 include한 파일과 같은 파일로 알아본다
+		const real = await mkdtemp(path.join(tmpdir(), 'fnx-common-'));
+		const dir = real + '-link';
+		await symlink(real, dir, 'junction');
 		const root = path.join(dir, 'app');
 		const define = (name: string, prefix: string) => `this.${name} = function(id, url) { this.transaction(id, "${prefix}" + url); };`;
 		const xjs = (code: string) => `<?xml version="1.0" encoding="utf-8"?>\n<Script type="xscript5.1"><![CDATA[${code}]]></Script>`;
@@ -104,7 +107,7 @@ suite('common transaction functions', () => {
 			const names = async (first: string[] = []) => Object.fromEntries(chooseWrappers(await loadCommonScripts(project), first.map(resolvedPath => ({ specifier: '', resolvedPath, symbols: [] }))).map(({ name, fields }) => [name, fields.url![0]]));
 			const all = { gfnApp: 'app/', gfnExt: 'ext/', gfnModule: 'module/', gfnWork: 'work/', send: 'plain/' };
 			assert.deepEqual(await names(), { ...all, gfnSame: 'a/' });
-			assert.deepEqual(await names([path.join(root, 'lib', 'b.xjs')]), { ...all, gfnSame: 'b/' });
+			assert.deepEqual(await names([await realpath(path.join(root, 'lib', 'b.xjs'))]), { ...all, gfnSame: 'b/' });
 			await write('lib/a.xjs', xjs(define('gfnSame', 'changed/')));
 			assert.deepEqual(await names(), { ...all, gfnSame: 'changed/' });
 
@@ -120,6 +123,7 @@ suite('common transaction functions', () => {
 				['script/plain.js', 'toDate', 2, true], ['script/plain.js', 'gfnAll', 4, undefined]]);
 		} finally {
 			await rm(dir, { recursive: true, force: true });
+			await rm(real, { recursive: true, force: true });
 		}
 	});
 });

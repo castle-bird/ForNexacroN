@@ -1,4 +1,4 @@
-import { readFile, stat } from 'node:fs/promises';
+import { readFile, realpath, stat } from 'node:fs/promises';
 import path from 'node:path';
 import { commonSymbols } from '../core/commonSymbols';
 import { ParsedScripts } from '../core/jsAst';
@@ -75,7 +75,8 @@ async function readFiles(project: NexacroProject, files: readonly string[]): Pro
 		const symbols = isJs(file) || /\.prototype\b/.test(text) ? commonSymbols(await scripts.ast(index), text, isJs(file)) : [];
 		if (wrappers[index].length || symbols.length) {
 			const specifier = reverseServiceUri(project, file) ?? path.relative(project.rootDir, file).replaceAll(path.sep, '/');
-			found.push({ file, specifier, wrappers: wrappers[index], symbols });
+			// include는 실제 경로로 찾으므로 정션이나 짧은 경로로 연 폴더도 같게 맞춘다
+			found.push({ file: await realpath(file).catch(() => file), specifier, wrappers: wrappers[index], symbols });
 		}
 	}
 	return found;
